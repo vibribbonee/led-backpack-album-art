@@ -24,6 +24,8 @@ data class Settings(
     val defaultSlot: Int? = null,
     /** What the backpack was playing before we first showed a cover, as "mode,index,id,id,...". */
     val normalPlayback: String? = null,
+    /** The preview slot that is on show. Kept, as the backpack goes on showing it while this app restarts. */
+    val slotOnShow: Int = 0,
 )
 
 class SettingsStore private constructor(context: Context) {
@@ -47,6 +49,7 @@ class SettingsStore private constructor(context: Context) {
             blankWhenIdle = prefs.getBoolean("blankWhenIdle", d.blankWhenIdle),
             defaultSlot = prefs.getInt("defaultSlot", 0).takeIf { it > 0 },
             normalPlayback = prefs.getString("normalPlayback", null),
+            slotOnShow = prefs.getInt("slotOnShow", d.slotOnShow),
         )
     }
 
@@ -59,7 +62,7 @@ class SettingsStore private constructor(context: Context) {
             putBoolean("showWhilePaused", s.showWhilePaused); putBoolean("blankWhenIdle", s.blankWhenIdle)
             putBoolean("findMissing", s.findMissing); putBoolean("findAnimated", s.findAnimated)
             putString("lastFmKey", s.lastFmKey); putInt("defaultSlot", s.defaultSlot ?: 0)
-            putString("normalPlayback", s.normalPlayback)
+            putString("normalPlayback", s.normalPlayback); putInt("slotOnShow", s.slotOnShow)
         }
         _flow.value = s
     }

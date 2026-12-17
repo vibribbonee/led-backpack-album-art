@@ -81,8 +81,6 @@ class BackpackService : Service() {
 
     /** The file on the panel right now, so an unchanged cover is not sent twice. Null when unknown. */
     @Volatile private var onPanel: ByteArray? = null
-    /** The preview slot that is on show. The next picture goes in the other one. */
-    private var slotOnShow = Packets.OTHER_PREVIEW_ID
     private val redraw = MutableStateFlow(0)
 
     /** Finished online lookups, including ones that found nothing. */
@@ -155,7 +153,7 @@ class BackpackService : Service() {
                 if (w.song == null) {
                     // A pause between songs should not flash the normal picture. After a reconnect that is already showing.
                     delay(if (w.blank && onPanel == null) SKIP_GRACE_MS else PAUSE_GRACE_MS)
-                    if (w.blank) send(PanelPicture.black(w.size.first, w.size.second), w, Showing.BLANK) else showNormal()
+                    showIdle(w)
                 } else {
                     delay(SKIP_GRACE_MS) // skipping through songs should not send every cover
                     showCover(w, w.song.track)
@@ -184,7 +182,9 @@ class BackpackService : Service() {
         if (animated != null) return send(animated, w)
         if (local != null) return
         val found = if (!w.missing) null else lookup("still", w.key, track, online) { online.cover(track.title, track.artist, track.album) }?.let(pictures::decode)
-        if (found != null) send(found, w) else showNormal()
+        if (found != null) return send(found, w)
+        delay(ART_GRACE_MS) // players often name the song first and add its cover a moment later
+        showIdle(w)
     }
 
     /** Lookups carry on when the song changes, so a slow service never holds up the next cover. */
@@ -208,11 +208,12 @@ class BackpackService : Service() {
         if (!file.contentEquals(onPanel)) {
             onPanel = null
             val started = System.nanoTime()
-            val slot = if (slotOnShow == Packets.PREVIEW_ID) Packets.OTHER_PREVIEW_ID else Packets.PREVIEW_ID
+            // Clearing the slot on show would let the saved program through.
+            val slot = if (store.now.slotOnShow == Packets.OTHER_PREVIEW_ID) Packets.PREVIEW_ID else Packets.OTHER_PREVIEW_ID
             link.send(Packets.preview(p.width, p.height, file, slot)) { f -> _status.update { it.copy(progress = f) } }
-            Log.i(TAG, "Sent ${file.size} bytes, ${p.frames.size} frame(s), in ${(System.nanoTime() - started) / 1_000_000} ms")
+            Log.i(TAG, "Sent ${file.size} bytes to slot $slot, ${p.frames.size} frame(s), in ${(System.nanoTime() - started) / 1_000_000} ms")
             onPanel = file
-            slotOnShow = slot
+            store.update { it.copy(slotOnShow = slot) }
         }
         _status.update { it.copy(showing = what, picture = p, progress = null, message = null) }
     }
@@ -226,10 +227,14 @@ class BackpackService : Service() {
         store.update { it.copy(normalPlayback = (listOf(p.mode, p.index) + p.ids).joinToString(",")) }
     }
 
+    private suspend fun showIdle(w: Wanted) =
+        if (w.blank) send(PanelPicture.black(w.size!!.first, w.size.second), w, Showing.BLANK) else showNormal()
+
     private suspend fun showNormal() {
         val slot = store.now.defaultSlot
         val normal = store.now.normalPlayback?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size >= 3 }
             ?.let { Playback(it[0], it[1], it.drop(2)) }
+        Log.i(TAG, "Back to the normal picture")
         when {
             slot != null -> link.request(Packets.play(1, 0, listOf(slot)))
             normal != null -> link.request(Packets.play(normal.mode, normal.index, normal.ids))
@@ -295,6 +300,7 @@ class BackpackService : Service() {
         private const val CHANNEL = "link"
         private const val SKIP_GRACE_MS = 600L
         private const val PAUSE_GRACE_MS = 4000L
+        private const val ART_GRACE_MS = 1500L
 
         private val _status = MutableStateFlow(Status())
         val status: StateFlow<Status> = _status

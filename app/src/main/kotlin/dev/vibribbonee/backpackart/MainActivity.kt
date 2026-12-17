@@ -124,7 +124,7 @@ private fun App(resumed: Int) {
                     is LinkState.Ready -> if (status.progress != null) "Sending…" else when (status.showing) {
                         Showing.COVER -> track?.label?.ifBlank { null } ?: "Showing the current cover"
                         Showing.NORMAL -> "Showing its normal picture"
-                        Showing.BLANK -> "Dark until music plays"
+                        Showing.BLANK -> "Dark"
                         Showing.NOTHING -> "Nothing sent yet"
                     }
                     LinkState.Searching -> "Turn it on, and close LOY SPACE: only one app can be connected."
