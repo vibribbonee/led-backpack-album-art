@@ -68,6 +68,9 @@ class Director(
     private val covers: Covers,
     private val memory: Memory,
     private val status: MutableStateFlow<Status>,
+    /** Gets a copy of every picture that is saved on the backpack, with its key. */
+    private val keep: (String, PanelPicture) -> Unit = { _, _ -> },
+    private val clock: () -> Long = System::currentTimeMillis,
     private val log: (String) -> Unit = {},
 ) {
     /** The file on the panel right now, so an unchanged cover is not sent twice. Null when unknown. */
@@ -99,6 +102,8 @@ class Director(
         when {
             w.pinned is Pin.Picture -> showPinned(w.pinned.picture, w.gamma)
             w.pinned is Pin.Program -> showProgram(w.pinned.number)
+            w.pinned is Pin.Countdown -> run(w.pinned, Packets.countdown(((w.pinned.end - clock() + 500) / 1000).toInt().coerceAtLeast(0)))
+            w.pinned is Pin.Stopwatch -> run(w.pinned, Packets.stopwatch())
             w.dark -> show(PanelPicture.black(w.size.first, w.size.second), w.gamma, Showing.BLANK)
             w.song == null -> showIdle(w)
             else -> showCover(w)
@@ -121,6 +126,16 @@ class Director(
     suspend fun show(p: PanelPicture, gamma: Float, what: Showing = Showing.COVER) = turn.withLock { send(p, gamma, what) }
 
     private suspend fun send(p: PanelPicture, gamma: Float, what: Showing) {
+        try { sendOnce(p, gamma, what) } catch (e: BackpackException) {
+            if (e.code != NO_ROOM || p.encode(gamma).size <= Packets.CHUNK) throw e
+            // The picture on show takes memory too. A tiny black one in its place makes room for the next.
+            log("No room beside the picture on show, so that one goes first")
+            sendOnce(PanelPicture.black(p.width, p.height), gamma, what)
+            sendOnce(p, gamma, what)
+        }
+    }
+
+    private suspend fun sendOnce(p: PanelPicture, gamma: Float, what: Showing) {
         val file = p.encode(gamma)
         if (!file.contentEquals(onPanel)) {
             if (file.size > Packets.MAX_PREVIEW) throw BackpackException("This picture is too large to show without saving it")
@@ -144,6 +159,13 @@ class Director(
             onPanel = mark
             memory.update { it.copy(slotOnShow = number - 1) }
         }
+        status.update { it.copy(showing = Showing.PICTURE, picture = null, progress = null, message = null) }
+    }
+
+    /** A countdown or stopwatch, which the backpack does by itself. */
+    private suspend fun run(pin: Pin, start: Packets.Command) = turn.withLock {
+        val mark = pin.toString().toByteArray()
+        if (!mark.contentEquals(onPanel)) { forget(); panel.request(start); onPanel = mark }
         status.update { it.copy(showing = Showing.PICTURE, picture = null, progress = null, message = null) }
     }
 
@@ -193,7 +215,7 @@ class Director(
             // Replacing the program that is on show would let the saved one through.
             if (saved == null && slot - 1 == memory.now.slotOnShow) send(p.first(), gamma, status.value.showing)
             forget()
-            if (saved != null) panel.request(Packets.showStored(saved)) else store(slot, p, file, about + digest, stay = true)
+            if (saved != null) { panel.request(Packets.showStored(saved)); keep((about + digest).hex(), p) } else store(slot, p, file, about + digest, stay = true)
             onPanel = file
             memory.update { it.copy(slotOnShow = slot - 1, coverSlots = it.coverSlots - slot + slot) }
             log(if (saved != null) "Showing saved program $slot" else "Saved ${file.size} bytes as program $slot")
@@ -248,7 +270,7 @@ class Director(
 
     suspend fun programs(): List<Program> = turn.withLock {
         storedKeys().toSortedMap().map { (number, key) ->
-            Program(number, when {
+            Program(number, key = key.hex(), kind = when {
                 number == memory.now.defaultSlot -> Program.Kind.NORMAL
                 key.startsWith(MARK + COVER.toByte()) -> Program.Kind.COVER
                 key.startsWith(MARK) -> Program.Kind.SAVED
@@ -273,6 +295,16 @@ class Director(
         if (memory.now.defaultSlot == number) memory.update { it.copy(defaultSlot = null) }
     }
 
+    /** Plays [numbers] in turn when there is nothing else to show. */
+    suspend fun loop(numbers: List<Int>) = turn.withLock {
+        val ids = numbers.filter { it in storedKeys() }
+        if (ids.isEmpty()) throw BackpackException("Those programs are no longer on the backpack")
+        val p = Playback(0, 0, ids)
+        panel.play(p) // now, or the old list would be read back as the normal one
+        forget()
+        memory.update { it.copy(normalPlayback = p.text(), defaultSlot = null) }
+    }
+
     suspend fun useProgram(number: Int) = turn.withLock {
         if (number !in storedKeys()) throw BackpackException("That program is no longer on the backpack")
         memory.update { it.copy(defaultSlot = number) }
@@ -288,6 +320,7 @@ class Director(
     private suspend fun store(slot: Int, p: PanelPicture, file: ByteArray, key: ByteArray, stay: Boolean) {
         panel.send(Packets.store(slot, p.width, p.height, file, key, stay)) { f -> status.update { it.copy(progress = f) } }
         keys?.put(slot, key)
+        keep(key.hex(), p)
     }
 
     private suspend fun delete(slot: Int) {
@@ -327,10 +360,12 @@ class Director(
 
         // Our keys: a mark, what it is, whose it is (8 bytes), which version (8 bytes).
         private val MARK = byteArrayOf('B'.code.toByte(), 'P'.code.toByte(), 'A'.code.toByte())
+        private const val NO_ROOM = 10
         private const val DEFAULT = 1
         private const val COVER = 2
         private const val SAVED = 3
         private fun keyStart(kind: Int, name: String) = MARK + kind.toByte() + md5(name.toByteArray()).copyOf(8)
+        private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
         private fun md5(b: ByteArray) = MessageDigest.getInstance("MD5").digest(b)
         private fun ByteArray.startsWith(o: ByteArray) = size >= o.size && copyOf(o.size).contentEquals(o)
     }

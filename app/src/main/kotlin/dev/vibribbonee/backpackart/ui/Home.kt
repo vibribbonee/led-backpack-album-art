@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.Action
 import dev.vibribbonee.backpackart.BackpackService
 import dev.vibribbonee.backpackart.NowPlayingListener
 import dev.vibribbonee.backpackart.OwnCover
@@ -45,7 +46,10 @@ internal fun ColumnScope.Home(
     if (locked) Password(s, status, store)
     if (!canSeeMusic) MusicAccess()
     asking?.let { NewApp(it, store) }
-    (status.link as? LinkState.Ready)?.let { Brightness(it, s, status) }
+    (status.link as? LinkState.Ready)?.let {
+        if (!it.on) Button({ BackpackService.perform(Action.Power(true)) }, Modifier.fillMaxWidth()) { Text("Turn the screen on") }
+        Brightness(it, s, status)
+    }
 
     val pinned by BackpackService.pinned.collectAsState()
     if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text("Back to album art") }
@@ -85,7 +89,7 @@ private fun Settings.appsSummary(context: Context) =
 
 @Composable
 private fun ConnectionStatus(s: Settings, status: Status, track: Track?) = when (status.link) {
-    is LinkState.Ready -> Connection(Light.GOOD, "Backpack connected", if (status.progress != null) "Sending…" else when (status.showing) {
+    is LinkState.Ready -> Connection(Light.GOOD, "Backpack connected", if (!status.link.on) "Its screen is off" else if (status.progress != null) "Sending…" else when (status.showing) {
         Showing.COVER -> track?.label?.ifBlank { null } ?: "Showing the current cover"
         Showing.PICTURE -> "Showing what you chose"
         Showing.NORMAL -> "Showing its normal picture"

@@ -30,6 +30,8 @@ private class FakeBackpack : Panel {
     var sent = 0
     val keys = HashMap<Int, ByteArray>()
     var refuse = false
+    /** As after a timer: a full picture only fits once the one on show is gone. */
+    var tight = false
     var sendMs = 0L
 
     override suspend fun playback() = playing.also { asked++ }
@@ -37,6 +39,9 @@ private class FakeBackpack : Panel {
     override suspend fun send(commands: List<Packets.Command>, progress: (Float) -> Unit) {
         sent++
         if (refuse) throw BackpackException("No", 10)
+        val bytes = commands.sumOf { it.frame(1).size }
+        if (tight && bytes > 2000) throw BackpackException("No room", 10)
+        tight = false
         delay(sendMs)
         val packets = commands.map { it.frame(1) }
         packets.filter { it[10].toInt() == 0x35 }.forEach { keys[it[12] + 1] = it.copyOfRange(13, 33) }
@@ -272,7 +277,7 @@ class DirectorTest {
         backpack.keys[3] = ByteArray(20) { 7 }
         director.update(playing("One"))
         val n = director.saveProgram(still(5), 1f)
-        assertEquals(listOf(Program(3, Program.Kind.OTHER_APP), Program(n, Program.Kind.SAVED)), director.programs())
+        assertEquals(listOf(3 to Program.Kind.OTHER_APP, n to Program.Kind.SAVED), director.programs().map { it.number to it.kind })
         director.update(playing("One").copy(pinned = Pin.Program(3)))
         assertEquals(2, backpack.onShow)
         director.useProgram(n)
@@ -280,5 +285,25 @@ class DirectorTest {
         director.deleteProgram(n)
         assertEquals(setOf(3), backpack.keys.keys)
         assertEquals(null, memory.now.defaultSlot)
+    }
+
+    @Test fun `a chosen loop becomes the normal picture`() = runTest {
+        backpack.keys[3] = ByteArray(20) { 7 }; backpack.keys[9] = ByteArray(20) { 8 }
+        covers.local = still(1); director.update(playing("One"))
+        director.loop(listOf(9, 3, 40))
+        assertEquals(Playback(0, 0, listOf(9, 3)), backpack.playing)
+        director.update(playing("Two")); director.update(idle(false))
+        assertEquals("a song in between does not change it", "0,0,9,3", memory.now.normalPlayback)
+        assertEquals(Playback(0, 0, listOf(9, 3)), backpack.playing)
+    }
+
+    @Test fun `makes room when the backpack has none, without showing the saved program`() = runTest {
+        covers.local = still(1); director.update(playing("One"))
+        director.update(playing("One").copy(pinned = Pin.Countdown(5000)))
+        backpack.tight = true
+        covers.local = PanelPicture(64, 64, listOf(GifEncoder.Frame(IntArray(4096) { it }, 0)))
+        director.update(playing("Two"))
+        assertEquals(Showing.COVER, status.value.showing)
+        assertEquals(0, backpack.flashes)
     }
 }

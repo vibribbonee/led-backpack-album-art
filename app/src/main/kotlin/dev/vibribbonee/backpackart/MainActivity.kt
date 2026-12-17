@@ -28,6 +28,7 @@ import dev.vibribbonee.backpackart.ui.MusicApps
 import dev.vibribbonee.backpackart.ui.OnlineCovers
 import dev.vibribbonee.backpackart.ui.OwnCoverPage
 import dev.vibribbonee.backpackart.ui.Page
+import dev.vibribbonee.backpackart.ui.Panel
 import dev.vibribbonee.backpackart.ui.Password
 import dev.vibribbonee.backpackart.ui.Picker
 import dev.vibribbonee.backpackart.ui.PictureLook
@@ -106,13 +107,14 @@ private fun App(resumed: Int) {
                 Page.SHOW -> ShowNow(settings, status, store)
                 Page.OWN -> OwnCoverPage(track, settings, status)
                 Page.DAY -> DayPage(settings, store)
-                Page.PROGRAMS -> Programs(status)
+                Page.PROGRAMS -> Programs(settings, status)
                 Page.LOOK -> PictureLook(settings, status, track, store)
                 Page.APPS -> MusicApps(settings, store)
                 Page.IDLE -> DefaultPicture(settings, status, store)
                 Page.ONLINE -> OnlineCovers(settings, status, store)
                 Page.BACKPACK -> {
                     Text(settings.name ?: "No backpack chosen", style = MaterialTheme.typography.titleMedium)
+                    Panel(status)
                     Password(settings, status, store)
                     OutlinedButton(::choose) { Text(if (settings.address == null) "Choose backpack" else "Use a different backpack") }
                 }

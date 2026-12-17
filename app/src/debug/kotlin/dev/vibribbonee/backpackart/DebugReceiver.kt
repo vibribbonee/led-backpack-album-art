@@ -21,6 +21,7 @@ import kotlin.concurrent.thread
  * adb shell am broadcast -n dev.vibribbonee.backpackart/.DebugReceiver --es hex 033600
  * Separate several with commas. Or show a made-up animation until the next song: --ei frames 20
  * --es song "Title|Artist|Album" pretends to be a music app. --es text "HELLO" [--ez scroll true] shows text, --es text "" stops it.
+ * --ez screen false turns the LEDs off, --ei countdown 10 counts down.
  * --ez clock true shows the clock, --ez programs true lists what is saved.
  * --ez save true saves a test picture, --ei delete 60 removes a program, if this app saved it.
  * --es apple "Title|Artist|Album" shows the moving cover Apple Music has.
@@ -29,6 +30,8 @@ import kotlin.concurrent.thread
 class DebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         intent.getStringExtra("text")?.let { BackpackService.pin(if (it.isEmpty()) null else Pin.Picture(TextPicture.draw(it, 0xFF8000, intent.hasExtra("scroll"), 64, 64))); return }
+        if (intent.hasExtra("screen")) return BackpackService.perform(Action.Power(intent.getBooleanExtra("screen", true)))
+        intent.getIntExtra("countdown", 0).takeIf { it > 0 }?.let { return BackpackService.pin(Pin.Countdown(System.currentTimeMillis() + it * 1000L)) }
         if (intent.hasExtra("clock")) return BackpackService.pin(Pin.Clock)
         if (intent.hasExtra("save")) return BackpackService.perform(Action.SaveProgram(TextPicture.draw("TEST", 0x20E040, false, 64, 64)))
         intent.getIntExtra("delete", 0).takeIf { n -> BackpackService.status.value.programs?.any { it.number == n && it.kind == Program.Kind.SAVED } == true }

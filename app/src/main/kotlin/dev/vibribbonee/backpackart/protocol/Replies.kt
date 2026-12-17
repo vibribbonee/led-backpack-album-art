@@ -6,6 +6,9 @@ class Reply(val sno: Int, val error: Int?, val fields: Map<Int, ByteArray>, val 
     val info: List<String>? get() = fields[0x0A]?.toString(Charsets.US_ASCII)?.split(',')
     val size: Pair<Int, Int>? get() = fields[0x1B]?.takeIf { it.size >= 5 }?.let { it.le16At(1) to it.le16At(3) }
     val brightness: Int? get() = fields[0x06]?.takeIf { it.size == 2 && it.u8(0) == 0 }?.u8(1)
+    val power: Boolean? get() = fields[0x04]?.takeIf { it.size == 2 && it.u8(0) == 0 }?.let { it.u8(1) != 0 }
+    /** Quarter turns. */
+    val rotation: Int? get() = fields[0x2F]?.takeIf { it.size == 1 }?.u8(0)
     val playback: Playback? get() = fields[0x36]?.takeIf { it.size >= 2 }
         ?.let { Playback(it.u8(0), it.u8(1), it.drop(2).map { b -> (b.toInt() and 0xFF) + 1 }) }
 

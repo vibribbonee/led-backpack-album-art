@@ -8,7 +8,10 @@ sealed interface Pin {
     /** One that is saved on the backpack, by its number. The app does not know what it looks like. */
     data class Program(val number: Int) : Pin
     data object Clock : Pin
+    /** These two run on the backpack itself. @param end when it is at zero, in milliseconds since 1970 */
+    data class Countdown(val end: Long) : Pin
+    data class Stopwatch(val start: Long) : Pin
 }
 
 /** A picture saved on the backpack. */
-data class Program(val number: Int, val kind: Kind) { enum class Kind { OTHER_APP, COVER, NORMAL, SAVED } }
+data class Program(val number: Int, val kind: Kind, val key: String = "") { enum class Kind { OTHER_APP, COVER, NORMAL, SAVED } }

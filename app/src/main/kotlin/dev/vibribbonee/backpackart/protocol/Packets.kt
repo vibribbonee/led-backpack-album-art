@@ -63,6 +63,13 @@ object Packets {
         Command(TYPE_SET, bytes(0x36) + length(ids.size + 2) + bytes(mode, index) + ids.map { (it - 1).toByte() }.toByteArray())
 
     fun brightness(level: Int) = set(0x06, 2, 0, level.coerceIn(1, 15))
+    fun power(on: Boolean) = set(0x04, 2, 0, if (on) 1 else 0)
+    fun getRotation() = get(0x2F, 0)
+    /** @param quarters quarter turns, 0 to 3 */
+    fun rotate(quarters: Int) = set(0x2F, 1, quarters.mod(4))
+    /** Runs on the backpack, at most 99:59:59. */
+    fun countdown(seconds: Int) = seconds.coerceIn(0, 359_999).let { set(0x33, 5, 1, 0, it / 3600, it / 60 % 60, it % 60) }
+    fun stopwatch() = set(0x33, 2, 2, 0)
     fun setPassword(password: String): Command {
         require(password.length == 6 && password.all { it in '0'..'9' }) { "The backpack takes a 6-digit password" }
         return Command(TYPE_SET, bytes(0x37, 1 + password.length, 1) + password.toByteArray(Charsets.US_ASCII))

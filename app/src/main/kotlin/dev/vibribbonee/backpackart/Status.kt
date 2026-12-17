@@ -36,6 +36,10 @@ sealed interface Action {
     /** Back to the daily brightness, after one set by hand. */
     data object DayBrightness : Action
     data object ListPrograms : Action
+    /** Plays these saved programs one after the other when there is nothing else to show. */
+    class Loop(val numbers: List<Int>) : Action
+    class Power(val on: Boolean) : Action
+    class Rotate(val quarters: Int) : Action
     class SaveProgram(val picture: PanelPicture) : Action
     class DeleteProgram(val number: Int) : Action
     /** Makes a saved program the one for when nothing is playing. */

@@ -41,7 +41,7 @@ import java.time.LocalDateTime
 
 private val COLOURS = listOf("White" to 0xFFFFFF, "Red" to 0xFF2020, "Orange" to 0xFF8000, "Yellow" to 0xFFE000, "Green" to 0x20E040, "Blue" to 0x2070FF, "Pink" to 0xFF40B0)
 
-private enum class Tool(val title: String) { TEXT("Text"), FILE("Picture"), DRAW("Draw"), CLOCK("Clock"), SCORE("Scoreboard") }
+private enum class Tool(val title: String) { TEXT("Text"), FILE("Picture"), DRAW("Draw"), CLOCK("Clock"), SCORE("Scoreboard"), TIMER("Timer") }
 
 /** Puts something on the backpack right away. It stays until the user goes back to album art. */
 @Composable
@@ -60,6 +60,7 @@ internal fun ShowNow(s: Settings, status: Status, store: SettingsStore) {
             Tool.DRAW -> DrawTool(s, status, size)
             Tool.CLOCK -> ClockTool(s, status, size, store)
             Tool.SCORE -> ScoreTool(s, status, size)
+            Tool.TIMER -> TimerTool(status)
         }
     }
 }
@@ -177,6 +178,33 @@ internal fun ClockLook(s: Settings, store: SettingsStore) {
     Colours(s.clockColour) { c -> store.update { it.copy(clockColour = c) } }
     Toggle("Show the date", null, s.clockDate) { on -> store.update { it.copy(clockDate = on) } }
     Hint("Your phone sends the time every minute, which uses some extra battery.")
+}
+
+/** Both run on the backpack itself, which decides how they look. */
+@Composable
+private fun TimerTool(status: Status) {
+    val pinned by BackpackService.pinned.collectAsState()
+    val ready = status.link is LinkState.Ready
+    var minutes by rememberSaveable { mutableStateOf("5") }
+    var seconds by rememberSaveable { mutableStateOf("0") }
+    val total = (minutes.toIntOrNull() ?: 0) * 60 + (seconds.toIntOrNull() ?: 0)
+    val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(200) } }
+    fun text(ms: Long) = (ms.coerceAtLeast(0) / 1000).let { if (it >= 3600) "%d:%02d:%02d".format(it / 3600, it / 60 % 60, it % 60) else "%d:%02d".format(it / 60, it % 60) }
+    val on = pinned
+    if (on is Pin.Countdown || on is Pin.Stopwatch) {
+        Text(if (on is Pin.Countdown) text(on.end - now + 999) else text(now - (on as Pin.Stopwatch).start), style = MaterialTheme.typography.displayMedium)
+        Hint("The backpack counts by itself. A lost connection restarts a stopwatch.")
+    }
+    if (on != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text("Back to album art") }
+    Heading("Countdown")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((label, value, set) in listOf(Triple("Minutes", minutes) { v: String -> minutes = v }, Triple("Seconds", seconds) { v: String -> seconds = v }))
+            OutlinedTextField(value, { v -> set(v.filter { it in '0'..'9' }.take(if (label == "Minutes") 4 else 2)) }, Modifier.weight(1f), label = { Text(label) }, singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+    }
+    Button({ BackpackService.pin(Pin.Countdown(System.currentTimeMillis() + total * 1000L)) }, Modifier.fillMaxWidth(), enabled = ready && total in 1..359_999) { Text("Start countdown") }
+    Heading("Stopwatch")
+    Button({ BackpackService.pin(Pin.Stopwatch(System.currentTimeMillis())) }, Modifier.fillMaxWidth(), enabled = ready) { Text(if (on is Pin.Stopwatch) "Start over" else "Start stopwatch") }
 }
 
 @Composable

@@ -29,6 +29,12 @@ class PacketsTest {
         check("pwd_set", 9, Packets.setPassword("123456"))
         check("pwd_off", 9, Packets.removePassword())
         check("del", 6, Packets.deleteStored(12))
+        check("power", 2, Packets.power(true))
+        check("power_off", 2, Packets.power(false))
+        check("get_rotate", 3, Packets.getRotation())
+        check("rotate", 3, Packets.rotate(3))
+        check("countdown", 4, Packets.countdown(3723))
+        check("stopwatch", 4, Packets.stopwatch())
     }
 
     @Test fun programs() {

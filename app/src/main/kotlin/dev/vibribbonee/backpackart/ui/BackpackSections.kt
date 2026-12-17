@@ -39,6 +39,21 @@ internal fun Brightness(ready: LinkState.Ready, s: Settings, status: Status) {
     }
 }
 
+/** What the backpack does with everything it shows, whichever app sent it. */
+@Composable
+internal fun Panel(status: Status) {
+    val ready = status.link as? LinkState.Ready ?: return
+    Toggle("Screen", "Off turns the LEDs off. The backpack stays connected", ready.on) { BackpackService.perform(Action.Power(it)) }
+    ready.rotation?.let { now ->
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Rotation")
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                for (i in 0..3) SegmentedButton(now == i, { BackpackService.perform(Action.Rotate(i)) }, SegmentedButtonDefaults.itemShape(i, 4)) { Text("${i * 90}°") }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun Password(s: Settings, status: Status, store: SettingsStore) {
     val ready = status.link as? LinkState.Ready

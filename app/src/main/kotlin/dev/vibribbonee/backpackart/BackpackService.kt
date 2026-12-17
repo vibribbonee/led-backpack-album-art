@@ -67,9 +67,10 @@ class BackpackService : Service() {
                 override suspend fun storedKeys() = link.storedKeys()
             },
             PhoneCovers(scope, contentResolver, ownCovers, _status) { Log.i(TAG, it) },
-            store, _status,
+            store, _status, keep = { key, p -> store.now.address?.let { programs.keep(it, key, p) } },
         ) { Log.i(TAG, it) }
     }
+    private val programs by lazy { ProgramStore.get(this) }
     private val ownCovers by lazy { OwnCoverStore.get(this) }
 
     override fun onBind(intent: Intent?) = null
@@ -95,6 +96,7 @@ class BackpackService : Service() {
             scope.launch { managePicture() }
             scope.launch { manageCast() }
             scope.launch { manageBrightness() }
+            scope.launch { endCountdown() }
             // Left behind when the app stopped while showing a long one. Not if one was chosen just now.
             if (_pinned.value == null) director.dropSaved(Director.PINNED)
             scope.launch { store.flow.map { it.nearby }.distinctUntilChanged().collect { if (!it) Nearby.clear() } }
@@ -155,6 +157,13 @@ class BackpackService : Service() {
                 if (link.state.value is LinkState.Ready) { delay(5000); redraw.value++ }
             }
         }
+    }
+
+    /** Back to album art once everyone has seen the zeros. */
+    private suspend fun endCountdown() = _pinned.collectLatest { p ->
+        if (p !is Pin.Countdown) return@collectLatest
+        delay((p.end - System.currentTimeMillis()).coerceAtLeast(0) + 20_000)
+        _pinned.compareAndSet(p, null)
     }
 
     private class Screen(val redraw: Int, val pin: Pin?, val dark: Boolean, val clock: PanelPicture?)
@@ -249,6 +258,9 @@ class BackpackService : Service() {
                     redraw.value++
                     listPrograms()
                 }
+                is Action.Loop -> { director.loop(a.numbers); redraw.value++; listPrograms() }
+                is Action.Power -> link.setPower(a.on)
+                is Action.Rotate -> link.rotate(a.quarters)
                 is Action.UseProgram -> { director.useProgram(a.number); director.forget(); redraw.value++; listPrograms() }
                 is Action.SaveDefault -> {
                     director.saveDefault(a.picture, store.now.gamma)
@@ -284,7 +296,7 @@ class BackpackService : Service() {
         }
     }
 
-    private suspend fun listPrograms() = director.programs().let { all -> Log.i(TAG, "Programs: ${all.groupingBy { it.kind }.eachCount()}"); _status.update { it.copy(programs = all) } }
+    private suspend fun listPrograms() = director.programs().let { all -> Log.i(TAG, "Programs: ${all.groupingBy { it.kind }.eachCount()}"); store.now.address?.let { programs.tidy(it, all.map(Program::key).toSet()) }; _status.update { it.copy(programs = all) } }
 
     private suspend fun quietly(block: suspend () -> Unit) = try { block() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
 

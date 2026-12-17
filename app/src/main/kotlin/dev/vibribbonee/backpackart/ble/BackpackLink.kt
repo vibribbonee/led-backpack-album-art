@@ -35,7 +35,7 @@ sealed interface LinkState {
     data object Searching : LinkState
     data object PasswordNeeded : LinkState
     data object PasswordWrong : LinkState
-    data class Ready(val width: Int, val height: Int, val brightness: Int, val canHavePassword: Boolean) : LinkState
+    data class Ready(val width: Int, val height: Int, val brightness: Int, val canHavePassword: Boolean, val on: Boolean = true, /** Quarter turns, or null when it cannot. */ val rotation: Int? = null) : LinkState
 }
 
 class BackpackException(message: String, val code: Int? = null) : IOException(message)
@@ -94,12 +94,22 @@ class BackpackLink(private val context: Context) {
         val info = r.info ?: throw BackpackException("No device info")
         session?.fast = info.any { it.startsWith("HS") }
         val (w, h) = r.size ?: throw BackpackException("No panel size")
-        return LinkState.Ready(w, h, r.brightness ?: 8, "pwd" in info)
+        return LinkState.Ready(w, h, r.brightness ?: 8, "pwd" in info, r.power ?: true, try { request(Packets.getRotation()).rotation } catch (e: BackpackException) { if (e.code == null) throw e; null })
     }
 
     suspend fun setBrightness(level: Int) {
         request(Packets.brightness(level))
         (_state.value as? LinkState.Ready)?.let { _state.value = it.copy(brightness = level) }
+    }
+
+    suspend fun setPower(on: Boolean) {
+        request(Packets.power(on))
+        (_state.value as? LinkState.Ready)?.let { _state.value = it.copy(on = on) }
+    }
+
+    suspend fun rotate(quarters: Int) {
+        request(Packets.rotate(quarters))
+        (_state.value as? LinkState.Ready)?.let { _state.value = it.copy(rotation = quarters) }
     }
 
     suspend fun playback(): Playback? = request(Packets.getPlayback()).playback

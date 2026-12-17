@@ -13,6 +13,8 @@ Worked out by reading LOY SPACE 1.2.19 and LOY PLAY 1.7.15. Unless marked **seen
 - **Seen:** clearing the preview that is on show makes the backpack fall back to its saved program. The app therefore alternates between 127 and 126; both are accepted.
 - **Seen:** previews (number 127) show on the panel, and the saved programs stay listed.
 - **Seen:** a preview can be at most 20 data packets (19,200 bytes) on a 64x64 backpack. With 21 the first data packet is refused with status 10. A saved program of 68,610 bytes was fine.
+- There is no command to read a picture back. The vendor app sends the 20-byte keys of saved programs to its own server, which answers with the pictures.
+- **Seen:** after a countdown or stopwatch, a full preview can be refused with status 10 while another is on show. Showing a one-colour picture first makes room, and later previews are fine again.
 - **Seen:** `18 06 02 num 00 01 FF 7F` starts a saved program at once.
 
 ## Packet
@@ -43,7 +45,12 @@ Program numbers are one lower on the wire than in the app.
 | --- | --- | --- |
 | Hello and login | get | `0A len password`, `1B 00`, `04 00`, `06 00` |
 | Brightness, 1 to 15 | set | `06 02 00 level` |
-| Power | set | `04 02 00 on` |
+| Power | set | `04 02 00 on`. **Seen:** the connection stays up |
+| Rotation | get, set | `2F 00`, `2F 01 quarters`. **Seen** |
+| Countdown | set | `33 05 01 00 h m s`. **Seen** |
+| Stopwatch | set | `33 02 02 00`. **Seen** |
+| Scoreboard | set | `33 06 03 00 red(2) blue(2)`. **Seen:** accepted |
+| Mirror, time | set | `3A 01 on`, `05 09 year(2) month day h m s ms(2)`. **Seen:** status 3 on a 64x64 backpack, so not supported |
 | What is playing | get | `36 00`. Reply: mode, index, program numbers |
 | Play | set | `36 len mode index numbers…`. Mode 0 loops the list, 1 stays on one |
 | Saved programs | get | `35 n numbers…`. Reply: 21 bytes each, number and 20-byte key, blank if unused. **Seen:** ask for 10 at a time; all 60 at once got no answer and the connection dropped |
