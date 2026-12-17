@@ -5,7 +5,7 @@ import dev.vibribbonee.backpackart.image.PanelPicture
 import dev.vibribbonee.backpackart.protocol.Packets
 
 /** PICTURE is one the user chose to show now. */
-enum class Showing { NOTHING, COVER, PICTURE, NORMAL, BLANK }
+enum class Showing { NOTHING, COVER, PICTURE, NORMAL, BLANK, CLOCK }
 
 data class Status(
     val link: LinkState = LinkState.Off,
@@ -16,6 +16,10 @@ data class Status(
     val message: String? = null,
     /** How Last.fm last answered. Null until it has been asked. */
     val lastFm: LastFm? = null,
+    /** What is saved on the backpack. Null until asked for with [Action.ListPrograms]. */
+    val programs: List<Program>? = null,
+    /** Until when a brightness set by hand goes before the daily one, in milliseconds since 1970. */
+    val handUntil: Long? = null,
 )
 
 /** @param problem why it refused [key], or null when it works. */
@@ -29,6 +33,13 @@ sealed interface Action {
     /** Frees the space a removed cover took on the backpack. */
     class DropCover(val key: String) : Action
     class Brightness(val level: Int) : Action
+    /** Back to the daily brightness, after one set by hand. */
+    data object DayBrightness : Action
+    data object ListPrograms : Action
+    class SaveProgram(val picture: PanelPicture) : Action
+    class DeleteProgram(val number: Int) : Action
+    /** Makes a saved program the one for when nothing is playing. */
+    class UseProgram(val number: Int) : Action
     class SetPassword(val password: String) : Action
     data object RemovePassword : Action
     /** Only sent by the debug build. */

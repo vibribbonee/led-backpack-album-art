@@ -112,6 +112,8 @@ class Pictures(private val width: Int, private val height: Int, private val crop
             start += d
             if (frames.size >= MAX_FRAMES * 3) break
         }
+        // Time of frames dropped at the end.
+        if (carried > 0 && frames.isNotEmpty()) frames += frames.removeAt(frames.lastIndex).let { GifEncoder.Frame(it.rgb, it.delayMs + carried) }
         bitmap.recycle()
         // Cutting a long one off would make it jump when it starts over.
         return if (frames.isEmpty()) null else panel(LoopFinder.shorten(frames, MAX_FRAMES / 2, MAX_FRAMES))
@@ -124,10 +126,11 @@ class Pictures(private val width: Int, private val height: Int, private val crop
     }
 
     /** A short loop out of a looping video in memory. Short, because it is sent while the song is already playing. */
-    fun loop(data: ByteArray): PanelPicture? {
+    fun loop(data: ByteArray, smooth: Boolean = false): PanelPicture? {
+        val step = if (smooth) MIN_FRAME_MS else COVER_FRAME_MS
         val frames = ArrayList<GifEncoder.Frame>()
-        VideoFrames.read(data, LONGEST_LOOP_MS, COVER_FRAME_MS) { frames += GifEncoder.Frame(scale(it), COVER_FRAME_MS) }
-        return if (frames.isEmpty()) null else panel(LoopFinder.shorten(frames, 24, 48))
+        VideoFrames.read(data, LONGEST_LOOP_MS, step) { frames += GifEncoder.Frame(scale(it), step) }
+        return if (frames.isEmpty()) null else panel(LoopFinder.shorten(frames, 3000 / step, 6000 / step))
     }
 
     private fun frames(r: MediaMetadataRetriever, length: Long, step: Int): PanelPicture? {

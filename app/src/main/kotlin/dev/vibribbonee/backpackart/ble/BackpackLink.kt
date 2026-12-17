@@ -31,6 +31,7 @@ import java.util.UUID
 
 sealed interface LinkState {
     data object Off : LinkState
+    data object BluetoothOff : LinkState
     data object Searching : LinkState
     data object PasswordNeeded : LinkState
     data object PasswordWrong : LinkState
@@ -51,10 +52,12 @@ class BackpackLink(private val context: Context) {
 
     /** Connects, and reconnects whenever the backpack comes back into range. Returns only on a password problem. */
     suspend fun run(address: String, password: String) {
-        val device = context.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice(address)
+        val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+        val device = adapter.getRemoteDevice(address)
         var direct = true
         try {
             while (true) {
+                if (!adapter.isEnabled) { _state.value = LinkState.BluetoothOff; direct = true; delay(2000); continue }
                 _state.value = LinkState.Searching
                 val s = Session(device)
                 try {

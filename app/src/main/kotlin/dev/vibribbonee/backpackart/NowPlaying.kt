@@ -84,6 +84,8 @@ class NowPlayingListener : NotificationListenerService() {
         _connected.value = true
         scope?.cancel()
         scope = MainScope().also { s -> s.launch { store.flow.map { Triple(it.allowedApps, it.ignoredApps, it.newAppsOn) }.distinctUntilChanged().collect { refresh() } } }
+        // A song may have been named before this started, or before it was turned on.
+        scope?.launch { store.flow.map { it.nearby }.distinctUntilChanged().collect { on -> if (on) runCatching { activeNotifications?.forEach(::onNotificationPosted) } } }
     }
 
     override fun onListenerDisconnected() {
@@ -94,8 +96,8 @@ class NowPlayingListener : NotificationListenerService() {
     }
 
     // Android hands over every silent notification. All but the one from Now Playing are dropped unread.
-    override fun onNotificationPosted(n: StatusBarNotification) {
-        if (!store.now.nearby || !Nearby.isSong(n.packageName, n.notification.channelId)) return
+    override fun onNotificationPosted(n: StatusBarNotification?) {
+        if (n == null || !store.now.nearby || !Nearby.isSong(n.packageName, n.notification.channelId)) return
         Nearby.heard(n.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(), Nearby.format(this))
         forgetNearby?.cancel()
         // It does not say when a song ends, only when the next one starts.

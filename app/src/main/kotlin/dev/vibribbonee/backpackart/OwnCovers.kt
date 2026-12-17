@@ -34,10 +34,14 @@ class OwnCoverStore private constructor(context: Context) {
     private val _flow = MutableStateFlow(load())
     val flow: StateFlow<Map<String, OwnCover>> = _flow
 
+    /** What it is for, in words. Covers from before 0.5.0 only have a key without spaces. */
+    fun label(c: OwnCover) = prefs.getString("label ${c.key}", null) ?: c.key.substringAfter('|')
+
     fun read(c: OwnCover): ByteArray? = runCatching { File(dir, c.file).readBytes() }.getOrNull()
 
     @Synchronized
-    fun save(key: String, data: ByteArray) {
+    fun save(key: String, data: ByteArray, label: String) {
+        prefs.edit { putString("label $key", label) }
         val name = "${System.currentTimeMillis()}-${Integer.toHexString(key.hashCode())}"
         File(dir, name).writeBytes(data)
         val old = _flow.value[key]
@@ -47,6 +51,7 @@ class OwnCoverStore private constructor(context: Context) {
 
     @Synchronized
     fun remove(c: OwnCover) {
+        prefs.edit { remove("label ${c.key}") }
         store(_flow.value - c.key)
         File(dir, c.file).delete()
     }

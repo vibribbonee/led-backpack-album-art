@@ -237,15 +237,48 @@ class DirectorTest {
     @Test fun `what the user shows stays over the music and leaves nothing behind`() = runTest {
         covers.local = still(1); director.update(playing("One"))
         val mine = large(5)
-        director.update(playing("Two").copy(pinned = mine))
+        director.update(playing("Two").copy(pinned = Pin.Picture(mine)))
         assertEquals(Showing.PICTURE, status.value.showing)
         assertEquals(1, backpack.keys.size)
-        director.update(playing("Three").copy(pinned = large(6)))
+        director.update(playing("Three").copy(pinned = Pin.Picture(large(6))))
         assertEquals("the next one takes the same program", 1, backpack.keys.size)
         director.dropSaved(Director.PINNED)
         director.update(playing("Three"))
         assertEquals(Showing.COVER, status.value.showing)
         assertEquals(0, backpack.keys.size)
         assertEquals(0, backpack.flashes)
+    }
+
+    @Test fun `a dark hour hides music but not what the user shows`() = runTest {
+        covers.local = still(1)
+        director.update(playing("One").copy(dark = true))
+        assertEquals(Showing.BLANK, status.value.showing)
+        director.update(playing("One").copy(dark = true, pinned = Pin.Picture(still(2))))
+        assertEquals(Showing.PICTURE, status.value.showing)
+        director.update(playing("One"))
+        assertEquals(Showing.COVER, status.value.showing)
+    }
+
+    @Test fun `the clock takes the place of the normal picture and moves on without a wait`() = runTest {
+        director.update(idle(true).copy(clock = still(1)))
+        assertEquals(Showing.CLOCK, status.value.showing)
+        val before = currentTime
+        director.update(idle(true).copy(clock = still(2)))
+        assertTrue(currentTime - before < 1000)
+        assertEquals(0, backpack.flashes)
+    }
+
+    @Test fun `saves, lists, shows and deletes programs`() = runTest {
+        backpack.keys[3] = ByteArray(20) { 7 }
+        director.update(playing("One"))
+        val n = director.saveProgram(still(5), 1f)
+        assertEquals(listOf(Program(3, Program.Kind.OTHER_APP), Program(n, Program.Kind.SAVED)), director.programs())
+        director.update(playing("One").copy(pinned = Pin.Program(3)))
+        assertEquals(2, backpack.onShow)
+        director.useProgram(n)
+        assertEquals(Program.Kind.NORMAL, director.programs().last().kind)
+        director.deleteProgram(n)
+        assertEquals(setOf(3), backpack.keys.keys)
+        assertEquals(null, memory.now.defaultSlot)
     }
 }

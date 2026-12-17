@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -21,10 +22,18 @@ import dev.vibribbonee.backpackart.ble.scanForBackpacks
 import kotlin.math.roundToInt
 
 @Composable
-internal fun Brightness(ready: LinkState.Ready) {
+internal fun Brightness(ready: LinkState.Ready, s: Settings, status: Status) {
     var level by remember(ready.brightness) { mutableFloatStateOf(ready.brightness.toFloat()) }
     Column {
         Text("Brightness")
+        if (s.dayOn) {
+            val until = status.handUntil
+            if (until == null) Hint(if (s.day.levelAt(nowMinute()) == 0) "Dark at this time of day. Move the slider to light it up." else "Follows the time of day.")
+            else Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Hint("Set by you until ${timeText(java.time.Instant.ofEpochMilli(until).atZone(java.time.ZoneId.systemDefault()).let { it.hour * 60 + it.minute })}.") }
+                TextButton({ BackpackService.perform(Action.DayBrightness) }) { Text("Follow the day") }
+            }
+        }
         Slider(level, { level = it }, valueRange = 1f..15f, steps = 13,
             onValueChangeFinished = { BackpackService.perform(Action.Brightness(level.roundToInt())) })
     }
@@ -61,14 +70,15 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
 internal fun Picker(close: () -> Unit, pick: (String, String) -> Unit) {
     val context = LocalContext.current
     val found by remember { scanForBackpacks(context) }.collectAsState(emptyList())
+    val off = remember(found) { context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled != true }
     AlertDialog(
         onDismissRequest = close,
         title = { Text("Choose your backpack") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (found.isEmpty()) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text("Turn the backpack on and disconnect it in LOY SPACE.", Modifier.padding(top = 12.dp))
+                    if (!off) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(if (off) "Bluetooth is off. Turn it on, then choose your backpack again." else "Turn the backpack on and disconnect it in LOY SPACE.", Modifier.padding(top = 12.dp))
                 }
                 found.forEach { b ->
                     Text(b.name, Modifier.fillMaxWidth().clickable { pick(b.name, b.address) }.padding(vertical = 14.dp), style = MaterialTheme.typography.bodyLarge)

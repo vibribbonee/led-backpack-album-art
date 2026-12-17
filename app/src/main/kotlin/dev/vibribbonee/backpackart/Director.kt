@@ -49,8 +49,13 @@ data class Wanted(
     val lastFmKey: String = "",
     val blankWhenIdle: Boolean = false,
     val autoContrast: Boolean = false,
-    /** Something the user chose to show now, whatever is playing. */
-    val pinned: PanelPicture? = null,
+    val smoothCovers: Boolean = false,
+    /** Something the user chose to show now. The clock arrives here as a picture. */
+    val pinned: Pin? = null,
+    /** The daily brightness is at its lowest: nothing but [pinned] shows. */
+    val dark: Boolean = false,
+    /** Goes instead of the normal picture when nothing is playing. */
+    val clock: PanelPicture? = null,
     val redraw: Int = 0,
 )
 
@@ -80,7 +85,8 @@ class Director(
         if (w.size != lastSize) { forget(); keys = null; refused.clear(); lastSize = w.size }
         if (w.size == null) return status.update { it.copy(showing = Showing.NOTHING, picture = null, progress = null) }
         val wait = when {
-            w.pinned != null -> 0L
+            w.pinned != null -> PIN_GRACE_MS
+            w.dark || status.value.showing == Showing.CLOCK && w.song == null -> SKIP_GRACE_MS
             w.song != null -> SKIP_GRACE_MS // skipping through songs should not send every cover
             // After a reconnect the saved program is already showing, so there is nothing to keep up.
             w.blankWhenIdle && onPanel == null -> SKIP_GRACE_MS
@@ -90,7 +96,13 @@ class Director(
             launch { rememberNormal() }
             delay(wait)
         }
-        if (w.pinned != null) showPinned(w.pinned, w.gamma) else if (w.song == null) showIdle(w) else showCover(w)
+        when {
+            w.pinned is Pin.Picture -> showPinned(w.pinned.picture, w.gamma)
+            w.pinned is Pin.Program -> showProgram(w.pinned.number)
+            w.dark -> show(PanelPicture.black(w.size.first, w.size.second), w.gamma, Showing.BLANK)
+            w.song == null -> showIdle(w)
+            else -> showCover(w)
+        }
         dropUnwanted()
     }
 
@@ -122,6 +134,17 @@ class Director(
             memory.update { it.copy(slotOnShow = slot) }
         }
         status.update { it.copy(showing = what, picture = p, progress = null, message = null) }
+    }
+
+    private suspend fun showProgram(number: Int) = turn.withLock {
+        val mark = byteArrayOf(number.toByte()) // we do not have its file, only its number
+        if (!mark.contentEquals(onPanel)) {
+            forget()
+            panel.request(Packets.showStored(number))
+            onPanel = mark
+            memory.update { it.copy(slotOnShow = number - 1) }
+        }
+        status.update { it.copy(showing = Showing.PICTURE, picture = null, progress = null, message = null) }
     }
 
     private suspend fun showPinned(p: PanelPicture, gamma: Float) {
@@ -223,6 +246,38 @@ class Director(
         memory.update { it.copy(defaultSlot = slot, slotOnShow = slot - 1) }
     }
 
+    suspend fun programs(): List<Program> = turn.withLock {
+        storedKeys().toSortedMap().map { (number, key) ->
+            Program(number, when {
+                number == memory.now.defaultSlot -> Program.Kind.NORMAL
+                key.startsWith(MARK + COVER.toByte()) -> Program.Kind.COVER
+                key.startsWith(MARK) -> Program.Kind.SAVED
+                else -> Program.Kind.OTHER_APP
+            })
+        }
+    }
+
+    /** Saves a picture as a program of its own, without showing it for longer than the backpack insists on. */
+    suspend fun saveProgram(p: PanelPicture, gamma: Float): Int = turn.withLock {
+        val file = p.encode(gamma)
+        val slot = (Packets.PROGRAMS downTo 1).firstOrNull { it !in storedKeys() } ?: throw BackpackException("The backpack has no free program left")
+        forget()
+        store(slot, p, file, MARK + SAVED.toByte() + md5(file), stay = false)
+        memory.update { it.copy(slotOnShow = slot - 1) }
+        slot
+    }
+
+    suspend fun deleteProgram(number: Int) = turn.withLock {
+        if (memory.now.slotOnShow == number - 1) forget()
+        delete(number)
+        if (memory.now.defaultSlot == number) memory.update { it.copy(defaultSlot = null) }
+    }
+
+    suspend fun useProgram(number: Int) = turn.withLock {
+        if (number !in storedKeys()) throw BackpackException("That program is no longer on the backpack")
+        memory.update { it.copy(defaultSlot = number) }
+    }
+
     suspend fun removeDefault() = turn.withLock {
         val slot = memory.now.defaultSlot ?: return@withLock
         // Someone may have put another picture there in the vendor app.
@@ -245,7 +300,8 @@ class Director(
 
     private suspend fun showIdle(w: Wanted) {
         val (width, height) = w.size ?: return
-        if (w.blankWhenIdle) show(PanelPicture.black(width, height), w.gamma, Showing.BLANK) else showNormal()
+        if (w.clock != null) show(w.clock, w.gamma, Showing.CLOCK)
+        else if (w.blankWhenIdle) show(PanelPicture.black(width, height), w.gamma, Showing.BLANK) else showNormal()
     }
 
     /** Notes what the backpack plays by itself. Only worth asking while it is doing that. */
@@ -258,6 +314,8 @@ class Director(
     }
 
     companion object {
+        /** Enough to send a score or drawing once instead of at every tap. */
+        const val PIN_GRACE_MS = 150L
         const val SKIP_GRACE_MS = 600L
         const val PAUSE_GRACE_MS = 4000L
         const val ART_GRACE_MS = 1500L
@@ -271,6 +329,7 @@ class Director(
         private val MARK = byteArrayOf('B'.code.toByte(), 'P'.code.toByte(), 'A'.code.toByte())
         private const val DEFAULT = 1
         private const val COVER = 2
+        private const val SAVED = 3
         private fun keyStart(kind: Int, name: String) = MARK + kind.toByte() + md5(name.toByteArray()).copyOf(8)
         private fun md5(b: ByteArray) = MessageDigest.getInstance("MD5").digest(b)
         private fun ByteArray.startsWith(o: ByteArray) = size >= o.size && copyOf(o.size).contentEquals(o)

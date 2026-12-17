@@ -9,14 +9,16 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Shows the current cover from the music apps you choose, read on the phone. No account or internet needed.
 - Asks the first time an app plays whether its covers should show, so videos do not end up on your backpack by surprise.
 - Turns on and off from Quick Settings (add the **Backpack Art** tile) or its notification.
-- Returns to the backpack's normal picture when the music stops, or goes dark if you prefer.
+- Returns to the backpack's normal picture when the music stops, or goes dark or shows the time if you prefer.
 - Saves your own image, GIF or short video on the backpack as that normal picture.
 - Your own GIF, picture or video for a song or a whole album, from a file or a link.
-- Shows text, a picture, a GIF or a video right away, without a song.
+- Shows text, a picture, a GIF, a video, your own drawing, a clock or a scoreboard right away, without a song.
 - Three picture styles: sharp (the default), smooth, and pixel for pixel art. Contrast is adjustable, with a preview.
 - Can follow songs playing around you (Pixel phones with Now Playing) and what is being cast on your Wi-Fi. Both are new, off by default and not yet tried with a real song or Cast device.
 - Optionally looks for missing covers online (Deezer, TheAudioDB, MusicBrainz) and animated ones (Apple Music, no account needed; many albums have none). Last.fm is an extra source for animated covers if you have an API key from a paid Last.fm Pro account. All off by default.
-- Sets the brightness, and sets, uses or removes the backpack's own 6-digit password.
+- Sets the brightness, or lets it follow a curve through the day that you draw yourself. Moving the slider holds until the next time point.
+- Shows, deletes and adds pictures saved on the backpack, or uses one for when nothing is playing.
+- Sets, uses or removes the backpack's own 6-digit password.
 
 Covers are sent as a temporary preview and do not use up your saved programs. Animations over about 19 KB do not fit in a preview, so the app saves up to 8 of them in free programs and reuses those.
 

@@ -22,7 +22,7 @@ import dev.vibribbonee.backpackart.Track
 import dev.vibribbonee.backpackart.ble.LinkState
 
 internal enum class Page(val title: String) {
-    SHOW("Show something now"), OWN("Your own cover"), LOOK("Picture look"), APPS("Music sources"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Backpack")
+    SHOW("Show something now"), OWN("Your own covers"), DAY("Brightness through the day"), PROGRAMS("Saved on the backpack"), LOOK("Picture look"), APPS("Music sources"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Backpack")
 }
 
 /** What you need every day. Everything that is set once has its own page. */
@@ -45,27 +45,33 @@ internal fun ColumnScope.Home(
     if (locked) Password(s, status, store)
     if (!canSeeMusic) MusicAccess()
     asking?.let { NewApp(it, store) }
-    (status.link as? LinkState.Ready)?.let { Brightness(it) }
+    (status.link as? LinkState.Ready)?.let { Brightness(it, s, status) }
 
     val pinned by BackpackService.pinned.collectAsState()
     if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text("Back to album art") }
 
     Card(Modifier.fillMaxWidth()) {
         PageRow(Page.SHOW.title, if (pinned != null) "On your backpack now" else "Text, a picture, a GIF or a video") { open(Page.SHOW) }
-        if (track != null && OwnCover.songKey(track) != null) {
+        run {
             val own by remember { OwnCoverStore.get(context) }.flow.collectAsState()
-            PageRow(Page.OWN.title, if (OwnCover.find(own, track) != null) "In use for ${track.title}" else "Choose one for ${track.title}") { open(Page.OWN) }
+            PageRow(Page.OWN.title, when {
+                track == null || OwnCover.songKey(track) == null -> if (own.isEmpty()) "Play a song to choose one" else "${own.size} saved"
+                OwnCover.find(own, track) != null -> "In use for ${track.title}"
+                else -> "Choose one for ${track.title}"
+            }) { open(Page.OWN) }
         }
         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        PageRow(Page.DAY.title, if (s.dayOn) "On, ${s.day.points.size} time points" else "Off") { open(Page.DAY) }
         PageRow(Page.LOOK.title, s.lookSummary()) { open(Page.LOOK) }
         PageRow(Page.APPS.title, remember(s) { s.appsSummary(context) }) { open(Page.APPS) }
-        PageRow(Page.IDLE.title, if (s.blankWhenIdle) "Dark screen" else if (s.defaultSlot != null) "Your own picture" else "The backpack's normal picture") { open(Page.IDLE) }
+        PageRow(Page.IDLE.title, if (s.clockWhenIdle) "Clock" else if (s.blankWhenIdle) "Dark screen" else if (s.defaultSlot != null) "Your own picture" else "The backpack's normal picture") { open(Page.IDLE) }
         PageRow(Page.ONLINE.title, when {
             s.findMissing && s.findAnimated -> "Missing and animated covers"
             s.findMissing -> "Missing covers"
             s.findAnimated -> "Animated covers"
             else -> "Off"
         }) { open(Page.ONLINE) }
+        if (s.address != null) PageRow(Page.PROGRAMS.title, status.programs?.let { "${it.size} pictures" } ?: "See, show and delete pictures") { open(Page.PROGRAMS) }
         PageRow(Page.BACKPACK.title, if (s.address == null) "Not chosen yet" else if (s.password.isEmpty()) "No password" else "Password on") { open(Page.BACKPACK) }
     }
 }
@@ -84,9 +90,11 @@ private fun ConnectionStatus(s: Settings, status: Status, track: Track?) = when 
         Showing.PICTURE -> "Showing what you chose"
         Showing.NORMAL -> "Showing its normal picture"
         Showing.BLANK -> "Dark"
+        Showing.CLOCK -> "Showing the time"
         Showing.NOTHING -> "Nothing sent yet"
     })
     LinkState.Searching -> Connection(Light.WAITING, "Looking for the backpack", "Turn it on, and close LOY SPACE: only one app can be connected.")
+    LinkState.BluetoothOff -> Connection(Light.BAD, "Bluetooth is off", "Turn it on to reach your backpack.")
     LinkState.PasswordNeeded -> Connection(Light.BAD, "Backpack locked", "Enter its password below.")
     LinkState.PasswordWrong -> Connection(Light.BAD, "Backpack locked", "That password is not right. Enter it again below.")
     LinkState.Off -> Connection(Light.OFF, "Backpack not connected", if (s.address == null) "Choose your backpack to start." else "LOY SPACE can connect now.")
@@ -113,4 +121,5 @@ internal fun OwnCoverPage(track: Track?, s: Settings, status: Status) {
     var last by remember { mutableStateOf(track) }
     LaunchedEffect(track) { if (track != null) last = track }
     last?.let { OwnCoverSection(it, s, status) } ?: Hint("Play a song first, then choose a cover for it here.")
+    OwnCoverList(s)
 }

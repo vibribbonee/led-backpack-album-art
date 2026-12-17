@@ -43,7 +43,7 @@ class PhoneCovers(
 
     override suspend fun animated(w: Wanted) = if (!w.findAnimated) null else lookup("gif", w) { art, t ->
         val started = System.nanoTime()
-        var moving = art.appleVideo(t.title, t.artist, t.album)?.let { data -> runCatching { pictures(w).loop(data) }.getOrNull() }?.takeIf { it.animated }
+        var moving = art.appleVideo(t.title, t.artist, t.album)?.let { data -> runCatching { pictures(w).loop(data, w.smoothCovers) }.getOrNull() }?.takeIf { it.animated }
         if (moving != null) log("Moving cover ready: ${moving.frames.size} frames after ${(System.nanoTime() - started) / 1_000_000} ms")
         else art.animated(t.title, t.artist, t.album) { data -> pictures(w).decode(data)?.takeIf { it.animated }.also { moving = it } != null }
         moving
@@ -57,7 +57,7 @@ class PhoneCovers(
 
     private suspend fun lookup(kind: String, w: Wanted, find: (OnlineArt, Track) -> PanelPicture?): PanelPicture? {
         val t = w.song?.track ?: return null
-        val id = listOf(kind, w.lastFmKey, w.size, w.crop, w.scaling, w.autoContrast, t.title, t.artist, t.album, t.artUri).joinToString("\u0000")
+        val id = listOf(kind, w.lastFmKey, w.size, w.crop, w.scaling, w.autoContrast, w.smoothCovers, t.title, t.artist, t.album, t.artUri).joinToString("\u0000")
         finished.get(id)?.let { return it.picture }
         return running.getOrPut(id) {
             scope.async(Dispatchers.IO, CoroutineStart.LAZY) { // await starts it, once it is in the list

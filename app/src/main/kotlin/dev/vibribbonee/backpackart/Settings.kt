@@ -45,6 +45,15 @@ data class Settings(
     val cast: Boolean = false,
     /** Make pale or dark covers use the panel's full range. */
     val autoContrast: Boolean = false,
+    /** Show the time when nothing is playing. */
+    val clockWhenIdle: Boolean = false,
+    val clockColour: Int = 0xFFFFFF,
+    val clockDate: Boolean = true,
+    /** More frames per second for covers found online, which take longer to send. */
+    val smoothCovers: Boolean = false,
+    /** Let the brightness follow [day]. */
+    val dayOn: Boolean = false,
+    val day: DayBrightness = DayBrightness(DayBrightness.DAYLIGHT),
 ) {
     fun follows(app: String) = app in allowedApps || (newAppsOn && app !in ignoredApps)
     fun asksAbout(app: String) = !newAppsOn && app !in allowedApps && app !in ignoredApps
@@ -88,6 +97,15 @@ class SettingsStore private constructor(context: Context) : Memory {
             allowedApps = prefs.getStringSet("allowedApps", null).orEmpty().toSet(),
             nearby = prefs.getBoolean("nearby", d.nearby),
             cast = prefs.getBoolean("cast", d.cast),
+            clockWhenIdle = prefs.getBoolean("clockWhenIdle", d.clockWhenIdle),
+            clockColour = prefs.getInt("clockColour", d.clockColour),
+            clockDate = prefs.getBoolean("clockDate", d.clockDate),
+            smoothCovers = prefs.getBoolean("smoothCovers", d.smoothCovers),
+            dayOn = prefs.getBoolean("dayOn", d.dayOn),
+            day = DayBrightness(
+                DayBrightness.parse(prefs.getString("dayPoints", null)) ?: d.day.points,
+                DayShape.entries.firstOrNull { it.name == prefs.getString("dayShape", null) } ?: d.day.shape,
+            ),
             autoContrast = prefs.getBoolean("autoContrast", d.autoContrast),
             askInNotification = prefs.getBoolean("notifyNewApps", d.askInNotification),
             newAppsOn = prefs.getBoolean("newAppsOn", d.newAppsOn),
@@ -108,6 +126,9 @@ class SettingsStore private constructor(context: Context) : Memory {
             putString("coverSlots", s.coverSlots.joinToString(","))
             putStringSet("seenApps", s.seenApps); putStringSet("ignoredApps", s.ignoredApps)
             putBoolean("nearby", s.nearby); putBoolean("cast", s.cast); putBoolean("autoContrast", s.autoContrast)
+            putBoolean("clockWhenIdle", s.clockWhenIdle); putInt("clockColour", s.clockColour); putBoolean("clockDate", s.clockDate)
+            putBoolean("smoothCovers", s.smoothCovers); putBoolean("dayOn", s.dayOn)
+            putString("dayPoints", s.day.text()); putString("dayShape", s.day.shape.name)
             putStringSet("allowedApps", s.allowedApps); putBoolean("newAppsOn", s.newAppsOn); putBoolean("notifyNewApps", s.askInNotification)
         }
         _flow.value = s

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.ui.DayPage
 import dev.vibribbonee.backpackart.ui.DefaultPicture
 import dev.vibribbonee.backpackart.ui.Home
 import dev.vibribbonee.backpackart.ui.MusicApps
@@ -30,6 +31,7 @@ import dev.vibribbonee.backpackart.ui.Page
 import dev.vibribbonee.backpackart.ui.Password
 import dev.vibribbonee.backpackart.ui.Picker
 import dev.vibribbonee.backpackart.ui.PictureLook
+import dev.vibribbonee.backpackart.ui.Programs
 import dev.vibribbonee.backpackart.ui.ShowNow
 
 class MainActivity : ComponentActivity() {
@@ -101,8 +103,10 @@ private fun App(resumed: Int) {
         ) {
             when (page) {
                 null -> Home(settings, status, track, store, nearby, canSeeMusic, ::choose) { page = it }
-                Page.SHOW -> ShowNow(settings, status)
+                Page.SHOW -> ShowNow(settings, status, store)
                 Page.OWN -> OwnCoverPage(track, settings, status)
+                Page.DAY -> DayPage(settings, store)
+                Page.PROGRAMS -> Programs(status)
                 Page.LOOK -> PictureLook(settings, status, track, store)
                 Page.APPS -> MusicApps(settings, store)
                 Page.IDLE -> DefaultPicture(settings, status, store)
@@ -119,7 +123,7 @@ private fun App(resumed: Int) {
         picking = false
         store.update {
             if (it.address == address) it.copy(enabled = true)
-            else it.copy(address = address, name = name, enabled = true, password = "", defaultSlot = null, normalPlayback = null, coverSlots = emptyList())
+            else it.copy(address = address, name = name, enabled = true, password = "", defaultSlot = null, normalPlayback = null, coverSlots = emptyList(), slotOnShow = 0)
         }
         BackpackService.start(context)
     }

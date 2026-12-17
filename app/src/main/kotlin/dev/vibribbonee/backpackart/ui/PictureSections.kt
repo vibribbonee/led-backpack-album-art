@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -53,23 +54,29 @@ internal fun DefaultPicture(settings: Settings, status: Status, store: SettingsS
         if (uri == null || ready == null) return@rememberLauncherForActivityResult
         reading = true; failed = false
         scope.launch {
-            chosen = readPicked(context, uri, Pictures(ready.width, ready.height, settings.crop, settings.scaling))?.picture
+            chosen = readPicked(context, uri, Pictures(ready.width, ready.height, settings.crop, settings.scaling, settings.autoContrast))?.picture
             reading = false; failed = chosen == null
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Toggle("Keep the cover while paused", null, settings.showWhilePaused) { on -> store.update { it.copy(showWhilePaused = on) } }
-        Toggle("Dark screen", "The backpack stays on and lights up with the next song", settings.blankWhenIdle) { on -> store.update { it.copy(blankWhenIdle = on) } }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            val now = if (settings.clockWhenIdle) 2 else if (settings.blankWhenIdle) 1 else 0
+            listOf("Picture", "Dark", "Clock").forEachIndexed { i, name ->
+                SegmentedButton(now == i, { store.update { it.copy(blankWhenIdle = i == 1, clockWhenIdle = i == 2) } }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(name) }
+            }
+        }
+        if (settings.clockWhenIdle) return@Column ClockLook(settings, store)
         Text(
             when {
                 reading -> "Preparing your picture…"
                 failed -> "That file could not be read. Try another one."
-                settings.blankWhenIdle -> "Your normal picture returns when you switch this off."
+                settings.blankWhenIdle -> "The backpack stays on and lights up with the next song."
                 settings.defaultSlot != null -> "Your own picture, saved on the backpack (program ${settings.defaultSlot})."
                 else -> "Whatever the backpack normally shows."
             },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!settings.blankWhenIdle) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ open.launch(PICTURE_TYPES) }, enabled = ready != null && !reading) { Text("Pick image, GIF or video") }
             if (settings.defaultSlot != null) TextButton({ BackpackService.perform(Action.UseNormal) }, enabled = ready != null) { Text("Remove") }
         }
@@ -101,7 +108,7 @@ internal fun OwnCoverSection(track: Track, settings: Settings, status: Status) {
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val ready = status.link as? LinkState.Ready
-    val pictures = Pictures(ready?.width ?: 64, ready?.height ?: 64, settings.crop, settings.scaling)
+    val pictures = Pictures(ready?.width ?: 64, ready?.height ?: 64, settings.crop, settings.scaling, settings.autoContrast)
 
     fun read(failure: String, find: suspend () -> Picked?) {
         busy = true; problem = null
@@ -164,7 +171,7 @@ internal fun OwnCoverSection(track: Track, settings: Settings, status: Status) {
     if (found != null && target != null) {
         val album = OwnCover.albumKey(target)
         val song = OwnCover.songKey(target)
-        fun save(key: String) { picked = null; scope.launch(Dispatchers.IO) { store.save(key, found.file) } }
+        fun save(key: String) { picked = null; scope.launch(Dispatchers.IO) { store.save(key, found.file, if (key == song) target.label else "${OnlineArt.artists(target.artist).lastOrNull().orEmpty()} – ${target.album}") } }
         AlertDialog(
             onDismissRequest = { picked = null },
             title = { Text("Use this cover?") },
@@ -178,5 +185,24 @@ internal fun OwnCoverSection(track: Track, settings: Settings, status: Status) {
             },
             confirmButton = { TextButton({ picked = null }) { Text("Cancel") } },
         )
+    }
+}
+
+/** Every own cover, so that one can be removed without playing its song. */
+@Composable
+internal fun OwnCoverList(s: Settings) {
+    val store = OwnCoverStore.get(LocalContext.current)
+    val all by store.flow.collectAsState()
+    if (all.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Heading("All your covers")
+        for (c in all.values.sortedBy { store.label(it).lowercase() }) key(c.file) {
+            val picture by produceState<PanelPicture?>(null, c) { value = withContext(Dispatchers.IO) { store.read(c)?.let(Pictures(64, 64, s.crop, s.scaling)::decode) } }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(56.dp)) { PanelPreview(picture?.first()) }
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(store.label(c)); Hint(if (c.wholeAlbum) "Album" else "Song") }
+                TextButton({ store.remove(c); BackpackService.perform(Action.DropCover(c.key)) }) { Text("Remove") }
+            }
+        }
     }
 }

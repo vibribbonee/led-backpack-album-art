@@ -117,6 +117,7 @@ internal fun OnlineCovers(s: Settings, status: Status, store: SettingsStore) {
         Hint("Covers normally come from your music app. These look further, and are off unless you turn them on.")
         Toggle("Find missing covers online", "Sends the song and artist to Deezer, TheAudioDB and MusicBrainz", s.findMissing) { on -> store.update { it.copy(findMissing = on) } }
         Toggle("Look for animated covers", "Sends the artist and album to Apple Music. Many albums have none. Longer ones are saved in free programs on your backpack", s.findAnimated) { on -> store.update { it.copy(findAnimated = on) } }
+        if (s.findAnimated) Toggle("Smoother movement", "More frames per second. Covers take longer to send the first time", s.smoothCovers) { on -> store.update { it.copy(smoothCovers = on) } }
         if (s.findAnimated || s.lastFmKey.isNotEmpty()) {
             var key by remember { mutableStateOf(s.lastFmKey) }
             OutlinedTextField(key, { key = it.trim(); store.update { o -> o.copy(lastFmKey = key) } }, Modifier.fillMaxWidth(),

@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only held while the clock is on the backpack. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Names of the apps in the Music apps list, and how Now Playing words its songs. -->
     <queries>
