@@ -1,0 +1,68 @@
+# Bluetooth protocol
+
+Worked out by reading LOY SPACE 1.2.19 and LOY PLAY 1.7.15. Unless marked **seen**, a fact has not been confirmed on hardware.
+
+## Connection
+
+- Names start with `YS` or `TL`.
+- Service `FFF0`, write to `FFF2`, notifications on `FFF1`. Ask for a large MTU; the firmware takes pieces of at most 509 bytes.
+- Notifications starting with the text `AT` are not replies.
+
+## Packet
+
+All numbers are little endian.
+
+| Offset | Size | Value |
+| --- | --- | --- |
+| 0 | 2 | `AA 55` |
+| 2 | 2 | `FF FF` |
+| 4 | 2 | Length of everything after this field |
+| 6 | 2 | Sequence number, repeated in the reply |
+| 8 | 1 | `C1`. Bit 7 means there is a checksum, bit 6 asks for a reply |
+| 9 | 1 | `02` set, `03` get |
+| 10 | n | Fields: tag, length, value |
+| end | 2 | Sum of all bytes before it |
+
+Lengths of 128 to 255 are written `81 nn`, longer ones `82 nn nn`.
+
+Reply types: `82` and `84` carry a status byte (0 is fine), `83` carries fields, `06` is sent by the backpack on its own.
+Status 13: wrong password. 14: password needed. 10: bad data. 111: not supported. 3: the vendor app ignores it.
+
+## Commands
+
+Program numbers are one lower on the wire than in the app.
+
+| What | Type | Fields |
+| --- | --- | --- |
+| Hello and login | get | `0A len password`, `1B 00`, `04 00`, `06 00` |
+| Brightness, 1 to 15 | set | `06 02 00 level` |
+| Power | set | `04 02 00 on` |
+| What is playing | get | `36 00`. Reply: mode, index, program numbers |
+| Play | set | `36 len mode index numbers…`. Mode 0 loops the list, 1 stays on one |
+| Saved programs | get | `35 00`. Reply: 21 bytes each, number and 20-byte key |
+| Delete one | set | `08 02 00 number` |
+| Set password, 6 digits | set | `37 07 01 digits` |
+| Remove password | set | `37 01 02` |
+
+Hello returns `0A` (text: id, version, …, options), `1B` (byte, width, height), `04` and `06`. Options seen in the code: `pwd`, `HS:n` (fast transfer), `MTU:n`, `SYNC`.
+
+## Sending a picture
+
+One packet each, in this order. `save` is 1 to keep it, 0 for a preview. Previews use number 127.
+
+1. Clear and describe: `08 02 00 num`, `09 01 save`, `0C 01 num`, `1C …` (how long to play), `0D 01 00`, `1D 09 x y w h 00`
+2. Item: `09 01 save`, `0C 01 num`, `0D 01 00`, `0E 01 00`, `14 03 effect speed stay`, `11 04 00 01 00 0A`
+3. Data, 960 bytes at a time: the same four target fields, then `12 07 count index 960 00`, `13 len data`
+4. Show it: `18 04 02 num 00 FF`
+5. Saved programs only, optional: `35 19 num key(20) time(4)`
+
+Data is either a GIF file as it is, or this format:
+
+| Offset | Value |
+| --- | --- |
+| 0 | `YSTP01` |
+| 6 | Width, height, frame count, scroll length (2 bytes each) |
+| 14 | Bits per pixel: 24, or 1 to 8 with a palette following |
+| 15 | Pixels, R G B, from the top left |
+
+Without `HS`, wait for each reply before the next packet. With `HS`, wait for the first reply, then keep several packets in flight and resend those that get none.

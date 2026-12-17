@@ -1,0 +1,125 @@
+package dev.vibribbonee.backpackart.protocol
+
+import java.io.ByteArrayOutputStream
+
+/**
+ * Builds the packets the backpack understands. See docs/PROTOCOL.md for the layout.
+ * Everything here is plain Kotlin and is checked byte for byte in PacketsTest.
+ */
+object Packets {
+    const val CHUNK = 960
+    /** Program slot the firmware treats as a preview: shown at once, not kept in storage. */
+    const val PREVIEW_ID = 128 - 1
+
+    private const val TYPE_SET = 0x02
+    private const val TYPE_GET = 0x03
+
+    fun frame(sno: Int, type: Int, payload: ByteArray): ByteArray {
+        val out = ByteArray(payload.size + 12)
+        out[0] = 0xAA.toByte(); out[1] = 0x55
+        out[2] = 0xFF.toByte(); out[3] = 0xFF.toByte()
+        out.putLe16(4, payload.size + 6)
+        out.putLe16(6, sno)
+        out[8] = 0xC1.toByte(); out[9] = type.toByte()
+        payload.copyInto(out, 10)
+        var sum = 0
+        for (i in 0 until out.size - 2) sum += out[i].toInt() and 0xFF
+        out.putLe16(out.size - 2, sum)
+        return out
+    }
+
+    /** A command before it gets its sequence number. */
+    class Command(private val type: Int, private val payload: ByteArray) {
+        fun frame(sno: Int) = frame(sno, type, payload)
+    }
+
+    private fun set(vararg b: Int) = Command(TYPE_SET, bytes(*b))
+    private fun get(vararg b: Int) = Command(TYPE_GET, bytes(*b))
+
+    /** Device info, panel size, power and brightness. Also how a connection proves it knows the password. */
+    fun hello(password: String): Command {
+        val key = password.toByteArray(Charsets.US_ASCII)
+        return Command(TYPE_GET, bytes(0x0A, key.size) + key + bytes(0x1B, 0, 0x04, 0, 0x06, 0))
+    }
+
+    fun getPlayback() = get(0x36, 0)
+    fun getStoredKeys() = get(0x35, 0)
+
+    /** @param raw mode and index exactly as reported by [getPlayback]; [ids] are 1-based program numbers. */
+    fun play(mode: Int, index: Int, ids: List<Int>) =
+        Command(TYPE_SET, bytes(0x36) + length(ids.size + 2) + bytes(mode, index) + ids.map { (it - 1).toByte() }.toByteArray())
+
+    fun brightness(level: Int) = set(0x06, 2, 0, level.coerceIn(1, 15))
+    fun setPassword(password: String): Command {
+        require(password.length == 6 && password.all { it in '0'..'9' }) { "The backpack takes a 6-digit password" }
+        return Command(TYPE_SET, bytes(0x37, 1 + password.length, 1) + password.toByteArray(Charsets.US_ASCII))
+    }
+    fun removePassword() = set(0x37, 1, 2)
+    fun deleteStored(id: Int) = set(0x08, 2, 0, id - 1)
+
+    /** Shows [image] (a GIF file or [Ystp] picture) straight away without writing it to storage. */
+    fun preview(width: Int, height: Int, image: ByteArray) = program(
+        id = PREVIEW_ID, stored = false, width = width, height = height, image = image, key = null,
+    )
+
+    /** Saves [image] in the backpack as program [id] (1-based) and plays it. [key] lets us recognise it later. */
+    fun store(id: Int, width: Int, height: Int, image: ByteArray, key: ByteArray?) = program(
+        id = id - 1, stored = true, width = width, height = height, image = image, key = key,
+    )
+
+    private fun program(
+        id: Int, stored: Boolean, width: Int, height: Int, image: ByteArray, key: ByteArray?,
+    ): List<Command> {
+        val save = if (stored) 1 else 0
+        val playMode = if (stored) bytes(0x1C, 6, 0, 0, 1, 0, 3, 0) else bytes(0x1C, 4, 0, 2, 3, 0)
+        val header = bytes(0x08, 2, 0, id, 0x09, 1, save, 0x0C, 1, id) + playMode +
+            bytes(0x0D, 1, 0, 0x1D, 9) + le16(0) + le16(0) + le16(width) + le16(height) + bytes(0)
+        val target = bytes(0x09, 1, save, 0x0C, 1, id, 0x0D, 1, 0, 0x0E, 1, 0)
+        val stay = if (isGif(image)) 3 else 0
+        val item = target + bytes(0x14, 3, 1, 13, stay, 0x11, 4, 0, 1, 0, 0x0A)
+
+        val parts = ArrayList<ByteArray>()
+        parts += header
+        parts += item
+        val count = (image.size + CHUNK - 1) / CHUNK
+        for (i in 0 until count) {
+            val chunk = image.copyOfRange(i * CHUNK, minOf(image.size, (i + 1) * CHUNK))
+            parts += target + bytes(0x12, 7) + le16(count) + le16(i) + le16(CHUNK) +
+                bytes(0, 0x13) + length(chunk.size) + chunk
+        }
+        parts += bytes(0x18, 4, 2, id, 0, 0xFF)
+        if (key != null) {
+            require(key.size == 20)
+            parts += bytes(0x35, 25, id) + key + bytes(0, 0, 0, 0)
+        }
+        return parts.map { Command(TYPE_SET, it) }
+    }
+
+    fun isGif(b: ByteArray) =
+        b.size > 3 && b[0] == 'G'.code.toByte() && b[1] == 'I'.code.toByte() && b[2] == 'F'.code.toByte()
+
+    private fun length(n: Int) = when {
+        n < 128 -> bytes(n)
+        n < 256 -> bytes(129, n)
+        else -> bytes(130) + le16(n)
+    }
+}
+
+/** The vendor's uncompressed picture format, used for still covers because it keeps full colour. */
+object Ystp {
+    /** @param argb row by row from the top left. */
+    fun still(width: Int, height: Int, argb: IntArray): ByteArray {
+        val out = ByteArrayOutputStream(15 + width * height * 3)
+        out.write("YSTP01".toByteArray(Charsets.US_ASCII))
+        out.write(le16(width)); out.write(le16(height)); out.write(le16(1)); out.write(le16(width))
+        out.write(24)
+        for (p in argb) { out.write(p shr 16); out.write(p shr 8); out.write(p) }
+        return out.toByteArray()
+    }
+}
+
+internal fun bytes(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
+internal fun le16(v: Int) = bytes(v, v shr 8)
+internal fun ByteArray.putLe16(at: Int, v: Int) { this[at] = v.toByte(); this[at + 1] = (v shr 8).toByte() }
+internal fun ByteArray.u8(at: Int) = this[at].toInt() and 0xFF
+internal fun ByteArray.le16At(at: Int) = u8(at) or (u8(at + 1) shl 8)

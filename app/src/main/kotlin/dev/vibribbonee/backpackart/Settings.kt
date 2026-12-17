@@ -1,0 +1,70 @@
+package dev.vibribbonee.backpackart
+
+import android.content.Context
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+data class Settings(
+    val enabled: Boolean = false,
+    val address: String? = null,
+    val name: String? = null,
+    val password: String = "",
+    /** Cut the edges off instead of adding black bars when a cover is not square. */
+    val crop: Boolean = true,
+    /** 1.0 sends colours as they are; higher values darken mid-tones, which LEDs show too bright. */
+    val gamma: Float = 1.6f,
+    val showWhilePaused: Boolean = false,
+    val findMissing: Boolean = false,
+    val findAnimated: Boolean = false,
+    val lastFmKey: String = "",
+    /** Program number holding the user's own default picture, or null to return to whatever was playing. */
+    val defaultSlot: Int? = null,
+    /** What the backpack was playing before we first showed a cover, as "mode,index,id,id,...". */
+    val normalPlayback: String? = null,
+)
+
+class SettingsStore private constructor(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val _flow = MutableStateFlow(load())
+    val flow: StateFlow<Settings> = _flow
+    val now get() = _flow.value
+
+    private fun load() = Settings().let { d ->
+        Settings(
+            enabled = prefs.getBoolean("enabled", d.enabled),
+            address = prefs.getString("address", null),
+            name = prefs.getString("name", null),
+            password = prefs.getString("password", "").orEmpty(),
+            crop = prefs.getBoolean("crop", d.crop),
+            gamma = prefs.getFloat("gamma", d.gamma),
+            showWhilePaused = prefs.getBoolean("showWhilePaused", d.showWhilePaused),
+            findMissing = prefs.getBoolean("findMissing", d.findMissing),
+            findAnimated = prefs.getBoolean("findAnimated", d.findAnimated),
+            lastFmKey = prefs.getString("lastFmKey", "").orEmpty(),
+            defaultSlot = prefs.getInt("defaultSlot", 0).takeIf { it > 0 },
+            normalPlayback = prefs.getString("normalPlayback", null),
+        )
+    }
+
+    @Synchronized
+    fun update(change: (Settings) -> Settings) {
+        val s = change(_flow.value)
+        prefs.edit {
+            putBoolean("enabled", s.enabled); putString("address", s.address); putString("name", s.name)
+            putString("password", s.password); putBoolean("crop", s.crop); putFloat("gamma", s.gamma)
+            putBoolean("showWhilePaused", s.showWhilePaused)
+            putBoolean("findMissing", s.findMissing); putBoolean("findAnimated", s.findAnimated)
+            putString("lastFmKey", s.lastFmKey); putInt("defaultSlot", s.defaultSlot ?: 0)
+            putString("normalPlayback", s.normalPlayback)
+        }
+        _flow.value = s
+    }
+
+    companion object {
+        @Volatile private var instance: SettingsStore? = null
+        fun get(context: Context) = instance ?: synchronized(this) {
+            instance ?: SettingsStore(context.applicationContext).also { instance = it }
+        }
+    }
+}

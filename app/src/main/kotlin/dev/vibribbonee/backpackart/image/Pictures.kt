@@ -1,0 +1,118 @@
+package dev.vibribbonee.backpackart.image
+
+import android.content.ContentResolver
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ImageDecoder
+import android.graphics.Movie
+import android.graphics.Paint
+import android.graphics.Rect
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import dev.vibribbonee.backpackart.protocol.Ystp
+import java.nio.ByteBuffer
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+/** A picture already scaled to the panel. One frame means still. Colours are what the user sees, before gamma. */
+class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.Frame>) {
+    val animated get() = frames.size > 1
+
+    /** The file that goes to the backpack. Stills keep full colour; animations share 256. */
+    fun encode(gamma: Float): ByteArray {
+        val table = IntArray(256) { ((it / 255f).pow(gamma) * 255).roundToInt() }
+        fun adjust(px: IntArray) = IntArray(px.size) { i ->
+            val c = px[i]
+            (table[c shr 16 and 255] shl 16) or (table[c shr 8 and 255] shl 8) or table[c and 255]
+        }
+        return if (!animated) Ystp.still(width, height, adjust(frames[0].rgb))
+        else GifEncoder.encode(width, height, frames.map { GifEncoder.Frame(adjust(it.rgb), it.delayMs) })
+    }
+}
+
+/** Turns bitmaps, GIFs and videos into [PanelPicture]s. */
+class Pictures(private val width: Int, private val height: Int, private val crop: Boolean) {
+
+    fun still(bitmap: Bitmap) = PanelPicture(width, height, listOf(GifEncoder.Frame(scale(bitmap), 0)))
+
+    /** Any image file. GIFs keep their animation; null when Android cannot read it. */
+    fun decode(data: ByteArray): PanelPicture? {
+        val delays = GifTiming.delays(data)
+        if (delays.size > 1) animatedGif(data, delays)?.let { return it }
+        return try {
+            still(ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data))) { d, info, _ ->
+                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                d.setTargetSampleSize(maxOf(1, minOf(info.size.width / (width * 2), info.size.height / (height * 2))))
+            })
+        } catch (_: Exception) { null }
+    }
+
+    @Suppress("DEPRECATION") // Movie is the only built-in way to draw a GIF at a chosen moment
+    private fun animatedGif(data: ByteArray, delays: List<Int>): PanelPicture? {
+        val movie = Movie.decodeByteArray(data, 0, data.size) ?: return null
+        if (movie.width() <= 0 || movie.height() <= 0) return null
+        val bitmap = Bitmap.createBitmap(movie.width(), movie.height(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val frames = ArrayList<GifEncoder.Frame>()
+        var start = 0; var carried = 0
+        for (d in delays) {
+            // Drop frames closer together than the panel can be fed, keeping the overall speed.
+            carried += d
+            if (carried >= MIN_FRAME_MS) {
+                movie.setTime(start)
+                canvas.drawColor(Color.BLACK)
+                movie.draw(canvas, 0f, 0f)
+                frames += GifEncoder.Frame(scale(bitmap), carried)
+                carried = 0
+            }
+            start += d
+            if (frames.size >= MAX_FRAMES) break
+        }
+        bitmap.recycle()
+        return if (frames.isEmpty()) null else PanelPicture(width, height, frames)
+    }
+
+    fun video(resolver: ContentResolver, uri: Uri): PanelPicture? = MediaMetadataRetriever().use { r ->
+        resolver.openFileDescriptor(uri, "r")!!.use { r.setDataSource(it.fileDescriptor) }
+        val length = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return null
+        val frames = (0 until minOf(length, MAX_FRAMES * MIN_FRAME_MS.toLong()) step MIN_FRAME_MS.toLong()).mapNotNull { ms ->
+            r.getScaledFrameAtTime(ms * 1000, MediaMetadataRetriever.OPTION_CLOSEST, width * 4, height * 4)
+                ?.let { b -> GifEncoder.Frame(scale(b), MIN_FRAME_MS).also { b.recycle() } }
+        }
+        if (frames.isEmpty()) null else PanelPicture(width, height, frames)
+    }
+
+    /** Scales in halves first: one big jump to 64 pixels would skip most of the source. */
+    private fun scale(source: Bitmap): IntArray {
+        var b = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
+        val ratio = width.toFloat() / height
+        val src = if (!crop) Rect(0, 0, b.width, b.height) else {
+            val w = minOf(b.width, (b.height * ratio).roundToInt()).coerceAtLeast(1)
+            val h = minOf(b.height, (b.width / ratio).roundToInt()).coerceAtLeast(1)
+            Rect((b.width - w) / 2, (b.height - h) / 2, (b.width + w) / 2, (b.height + h) / 2)
+        }
+        val fit = minOf(width.toFloat() / src.width(), height.toFloat() / src.height())
+        val w = (src.width() * fit).roundToInt().coerceIn(1, width)
+        val h = (src.height() * fit).roundToInt().coerceIn(1, height)
+        var cw = src.width(); var ch = src.height()
+        b = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888).also {
+            Canvas(it).apply { drawColor(Color.BLACK); drawBitmap(b, src, Rect(0, 0, cw, ch), null) }
+        }
+        while (cw >= w * 2 && ch >= h * 2) { cw /= 2; ch /= 2; b = Bitmap.createScaledBitmap(b, cw, ch, true) }
+        val panel = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        Canvas(panel).apply {
+            drawColor(Color.BLACK)
+            val x = (width - w) / 2; val y = (height - h) / 2
+            drawBitmap(b, Rect(0, 0, b.width, b.height), Rect(x, y, x + w, y + h), Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+        return IntArray(width * height).also { panel.getPixels(it, 0, width, 0, 0, width, height); panel.recycle() }
+            .also { for (i in it.indices) it[i] = it[i] and 0xFFFFFF }
+    }
+
+    private companion object {
+        const val MIN_FRAME_MS = 80
+        /** About ten seconds, and a few hundred KB: what Bluetooth can move in a reasonable time. */
+        const val MAX_FRAMES = 120
+    }
+}
