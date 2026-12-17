@@ -6,30 +6,44 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.NowPlayingListener
 import dev.vibribbonee.backpackart.Settings
 import dev.vibribbonee.backpackart.SettingsStore
 
-/** Lets the user leave out apps. Lists only those that have played something, not everything installed. */
+/** Asks about an app the first time it plays something. */
+@Composable
+internal fun NewApp(app: String, store: SettingsStore) {
+    val context = LocalContext.current
+    val label = remember(app) { NowPlayingListener.label(context, app) } ?: return
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Show covers from $label?", style = MaterialTheme.typography.titleSmall)
+            Text("It is playing now. You can change this later under Music apps.")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ store.update { it.answer(app, true) } }) { Text("Show") }
+                OutlinedButton({ store.update { it.answer(app, false) } }) { Text("Don't show") }
+            }
+        }
+    }
+}
+
+/** Which apps count. Lists only those that have played something, not everything installed. */
 @Composable
 internal fun MusicApps(s: Settings, store: SettingsStore) {
-    val packages = LocalContext.current.packageManager
+    val context = LocalContext.current
     val apps = remember(s.seenApps) {
-        s.seenApps.mapNotNull { id ->
-            // Fails for apps that were removed since.
-            runCatching { id to packages.getApplicationLabel(packages.getApplicationInfo(id, 0)).toString() }.getOrNull()
-        }.sortedBy { it.second.lowercase() }
+        s.seenApps.mapNotNull { id -> NowPlayingListener.label(context, id)?.let { id to it } }.sortedBy { it.second.lowercase() }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Heading("Music apps")
         Text(
-            if (apps.isEmpty()) "Apps appear here once they play something. You can then turn off the ones you do not want on your backpack."
-            else "Turn off the apps you do not want on your backpack. New ones appear once they play something.",
+            "Only apps that are on reach your backpack. An app appears here once it plays something.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        for ((id, label) in apps) key(id) {
-            Toggle(label, null, id !in s.ignoredApps) { on ->
-                store.update { it.copy(ignoredApps = if (on) it.ignoredApps - id else it.ignoredApps + id) }
-            }
+        Toggle("Turn on new apps automatically", if (s.newAppsOn) "Turn off the ones you do not want" else "Off: you are asked the first time an app plays", s.newAppsOn) { on ->
+            store.update { it.copy(newAppsOn = on) }
         }
+        if (apps.isNotEmpty()) HorizontalDivider()
+        for ((id, label) in apps) key(id) { Toggle(label, null, s.follows(id)) { on -> store.update { it.answer(id, on) } } }
     }
 }

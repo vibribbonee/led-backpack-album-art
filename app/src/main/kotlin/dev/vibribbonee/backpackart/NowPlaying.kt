@@ -44,8 +44,8 @@ class Song(val track: Track) {
 data class Player(val app: String, val playing: Boolean)
 
 /** Which of [players] to follow, as an index. Android lists the most relevant one first. */
-fun choosePlayer(players: List<Player>, ignored: Set<String>): Int? {
-    val wanted = players.indices.filter { players[it].app !in ignored }
+fun choosePlayer(players: List<Player>, settings: Settings): Int? {
+    val wanted = players.indices.filter { settings.follows(players[it].app) }
     return wanted.firstOrNull { players[it].playing } ?: wanted.firstOrNull()
 }
 
@@ -68,7 +68,7 @@ class NowPlayingListener : NotificationListenerService() {
         watch(sessions.getActiveSessions(me))
         _connected.value = true
         scope?.cancel()
-        scope = MainScope().also { s -> s.launch { store.flow.map { it.ignoredApps }.distinctUntilChanged().collect { refresh() } } }
+        scope = MainScope().also { s -> s.launch { store.flow.map { Triple(it.allowedApps, it.ignoredApps, it.newAppsOn) }.distinctUntilChanged().collect { refresh() } } }
     }
 
     override fun onListenerDisconnected() {
@@ -98,7 +98,8 @@ class NowPlayingListener : NotificationListenerService() {
         val players = all.map { Player(it.packageName, it.isPlaying()) }
         val new = players.filter { it.playing }.map { it.app } - store.now.seenApps
         if (new.isNotEmpty()) store.update { it.copy(seenApps = it.seenApps + new) }
-        val c = choosePlayer(players, store.now.ignoredApps)?.let { all[it] }
+        _asking.value = players.firstOrNull { it.playing && store.now.asksAbout(it.app) }?.app
+        val c = choosePlayer(players, store.now)?.let { all[it] }
         _track.value = c?.metadata?.let { m ->
             fun s(vararg keys: String) = keys.firstNotNullOfOrNull { m.getString(it)?.trim()?.ifEmpty { null } }.orEmpty()
             Track(
@@ -122,8 +123,16 @@ class NowPlayingListener : NotificationListenerService() {
     companion object {
         private val _track = MutableStateFlow<Track?>(null)
         val track: StateFlow<Track?> = _track
+        private val _asking = MutableStateFlow<String?>(null)
+        /** An app that is playing while the user has not said yet whether it counts. */
+        val asking: StateFlow<String?> = _asking
         private val _connected = MutableStateFlow(false)
         val connected: StateFlow<Boolean> = _connected
+
+        /** The name people know an app by, or null when it is not installed. */
+        fun label(context: Context, app: String): String? = context.packageManager.run {
+            runCatching { getApplicationLabel(getApplicationInfo(app, 0)).toString() }.getOrNull()
+        }
 
         fun component(context: Context) = ComponentName(context, NowPlayingListener::class.java)
     }

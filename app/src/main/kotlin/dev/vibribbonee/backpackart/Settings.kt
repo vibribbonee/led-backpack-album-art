@@ -32,9 +32,17 @@ data class Settings(
     val coverSlots: List<Int> = emptyList(),
     /** Package names of apps that have played something, so the user can pick from them. */
     val seenApps: Set<String> = emptySet(),
-    /** The ones the backpack should not react to. */
+    /** The user's answer per app. One in neither set has not been answered yet; [newAppsOn] decides for those. */
+    val allowedApps: Set<String> = emptySet(),
     val ignoredApps: Set<String> = emptySet(),
-)
+    val newAppsOn: Boolean = false,
+) {
+    fun follows(app: String) = app in allowedApps || (newAppsOn && app !in ignoredApps)
+    fun asksAbout(app: String) = !newAppsOn && app !in allowedApps && app !in ignoredApps
+    fun answer(app: String, on: Boolean) =
+        if (on) copy(allowedApps = allowedApps + app, ignoredApps = ignoredApps - app)
+        else copy(allowedApps = allowedApps - app, ignoredApps = ignoredApps + app)
+}
 
 /** Settings that can be read and changed. */
 interface Memory {
@@ -68,6 +76,8 @@ class SettingsStore private constructor(context: Context) : Memory {
             slotOnShow = prefs.getInt("slotOnShow", d.slotOnShow),
             coverSlots = prefs.getString("coverSlots", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() },
             seenApps = prefs.getStringSet("seenApps", null).orEmpty().toSet(),
+            allowedApps = prefs.getStringSet("allowedApps", null).orEmpty().toSet(),
+            newAppsOn = prefs.getBoolean("newAppsOn", d.newAppsOn),
             ignoredApps = prefs.getStringSet("ignoredApps", null).orEmpty().toSet(),
         )
     }
@@ -84,6 +94,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             putString("normalPlayback", s.normalPlayback); putInt("slotOnShow", s.slotOnShow)
             putString("coverSlots", s.coverSlots.joinToString(","))
             putStringSet("seenApps", s.seenApps); putStringSet("ignoredApps", s.ignoredApps)
+            putStringSet("allowedApps", s.allowedApps); putBoolean("newAppsOn", s.newAppsOn)
         }
         _flow.value = s
     }

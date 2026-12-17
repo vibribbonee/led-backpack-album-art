@@ -28,6 +28,7 @@ import dev.vibribbonee.backpackart.ui.Connection
 import dev.vibribbonee.backpackart.ui.DefaultPicture
 import dev.vibribbonee.backpackart.ui.Light
 import dev.vibribbonee.backpackart.ui.MusicApps
+import dev.vibribbonee.backpackart.ui.NewApp
 import dev.vibribbonee.backpackart.ui.OwnCoverSection
 import dev.vibribbonee.backpackart.ui.PanelPreview
 import dev.vibribbonee.backpackart.ui.Password
@@ -67,6 +68,7 @@ private fun App(resumed: Int) {
     val settings by store.flow.collectAsState()
     val status by BackpackService.status.collectAsState()
     val track by NowPlayingListener.track.collectAsState()
+    val asking by NowPlayingListener.asking.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     var picking by remember { mutableStateOf(false) }
     var asked by remember { mutableIntStateOf(0) }
@@ -136,6 +138,7 @@ private fun App(resumed: Int) {
                     }) { Text("Open settings") }
                 }
             }
+            asking?.let { NewApp(it, store) }
             (status.link as? LinkState.Ready)?.let { Brightness(it) }
             track?.let { OwnCoverSection(it, settings, status) }
             DefaultPicture(settings, status, store)

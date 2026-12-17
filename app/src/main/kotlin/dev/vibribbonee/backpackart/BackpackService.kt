@@ -1,6 +1,7 @@
 package dev.vibribbonee.backpackart
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -64,12 +65,17 @@ class BackpackService : Service() {
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        startForeground(1, notification(NowPlayingListener.asking.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         lastStart = startId
-        if (intent?.action == TURN_OFF) store.update { it.copy(enabled = false) }
+        val app = intent?.getStringExtra(APP)
+        when (intent?.action) {
+            TURN_OFF -> store.update { it.copy(enabled = false) }
+            SHOW_APP, HIDE_APP -> if (app != null) store.update { it.answer(app, intent.action == SHOW_APP) }
+        }
         if (!started) {
             started = true
             scope.launch { link.state.collect { s -> _status.update { it.copy(link = s) } } }
+            scope.launch { NowPlayingListener.asking.collect { getSystemService(NotificationManager::class.java).notify(1, notification(it)) } }
             scope.launch { manageLink() }
             scope.launch { managePicture() }
             scope.launch { for (a in actions) perform(a) }
@@ -163,23 +169,33 @@ class BackpackService : Service() {
 
     private suspend fun quietly(block: suspend () -> Unit) = try { block() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
 
-    private fun notification() = android.app.Notification.Builder(this, CHANNEL)
-        .setSmallIcon(R.drawable.ic_backpack)
-        .setContentTitle("Album art on your backpack")
-        .setOngoing(true)
-        .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-        .addAction(
-            android.app.Notification.Action.Builder(
-                null, "Turn off",
-                PendingIntent.getService(this, 1, Intent(this, BackpackService::class.java).setAction(TURN_OFF), PendingIntent.FLAG_IMMUTABLE),
-            ).build(),
-        )
-        .build()
+    /** Also asks about an app that plays for the first time, as the phone is usually in a pocket by then. */
+    private fun notification(asking: String? = null): Notification {
+        val label = asking?.let { NowPlayingListener.label(this, it) }
+        fun button(text: String, action: String, id: Int) = Notification.Action.Builder(
+            null, text,
+            PendingIntent.getService(
+                this, id, Intent(this, BackpackService::class.java).setAction(action).putExtra(APP, asking),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ),
+        ).build()
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_backpack)
+            .setContentTitle(if (label == null) "Album art on your backpack" else "Show covers from $label?")
+            .setOngoing(true)
+            .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .apply { if (label != null) { addAction(button("Show", SHOW_APP, 2)); addAction(button("Don't show", HIDE_APP, 3)) } }
+            .addAction(button("Turn off", TURN_OFF, 1))
+            .build()
+    }
 
     companion object {
         private const val TAG = "BackpackService"
         private const val CHANNEL = "link"
         private const val TURN_OFF = "dev.vibribbonee.backpackart.TURN_OFF"
+        private const val SHOW_APP = "dev.vibribbonee.backpackart.SHOW_APP"
+        private const val HIDE_APP = "dev.vibribbonee.backpackart.HIDE_APP"
+        private const val APP = "app"
 
         private val _status = MutableStateFlow(Status())
         val status: StateFlow<Status> = _status
