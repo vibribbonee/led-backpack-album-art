@@ -28,7 +28,10 @@ class Media private constructor(private val resolver: ContentResolver, private v
             val from = indexAt(start); val to = indexAt(start + long - 1).coerceAtLeast(from)
             return Clip(all.frames.subList(from, to + 1), all.delays.subList(from, to + 1))
         }
-        val frames = retriever { r -> (start until minOf(length, start + long) step step.toLong()).mapNotNull { r.frame(it) } }.orEmpty()
+        val frames = ArrayList<Bitmap>()
+        runCatching { resolver.openFileDescriptor(uri, "r")!!.use { VideoFrames.read(it.fileDescriptor, start, long, step, VIDEO) { b -> frames += b.copy(Bitmap.Config.ARGB_8888, false) } } }
+        // Some videos only the slower way can read.
+        if (frames.isEmpty()) retriever { r -> (start until minOf(length, start + long) step step.toLong()).mapNotNull { r.frame(it) } }?.let { frames += it }
         return if (frames.isEmpty()) null else Clip(frames, frames.map { step })
     }
 

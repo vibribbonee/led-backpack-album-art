@@ -11,6 +11,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.vibribbonee.backpackart.Action
 import dev.vibribbonee.backpackart.BackpackService
@@ -23,7 +25,9 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun Brightness(ready: LinkState.Ready, s: Settings, status: Status) {
-    var level by remember(ready.brightness) { mutableFloatStateOf(ready.brightness.toFloat()) }
+    // Its least is 1, so 0 turns the screen off.
+    val now = if (ready.on) ready.brightness else 0
+    var level by remember(now) { mutableFloatStateOf(now.toFloat()) }
     Column {
         Text("Brightness")
         if (s.dayOn) {
@@ -34,8 +38,12 @@ internal fun Brightness(ready: LinkState.Ready, s: Settings, status: Status) {
                 TextButton({ BackpackService.perform(Action.DayBrightness) }) { Text("Follow the day") }
             }
         }
-        Slider(level, { level = it }, valueRange = 1f..15f, steps = 13,
-            onValueChangeFinished = { BackpackService.perform(Action.Brightness(level.roundToInt())) })
+        Slider(level, { level = it }, valueRange = 0f..15f, steps = 14, onValueChangeFinished = {
+            val to = level.roundToInt()
+            if (to == 0) BackpackService.perform(Action.Power(false))
+            else { if (!ready.on) BackpackService.perform(Action.Power(true)); BackpackService.perform(Action.Brightness(to)) }
+        })
+        if (now == 0) Hint("The screen is off.")
     }
 }
 
@@ -61,16 +69,25 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
     if (!locked && ready?.canHavePassword != true) return
     var typed by remember(locked) { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Heading("Password")
         if (!locked) Text(if (s.password.isEmpty()) "Stops other people from changing your backpack. LOY SPACE will ask for it too." else "Your backpack asks every app for a password.")
         if (locked || s.password.isEmpty()) {
             OutlinedTextField(typed, { v -> typed = v.filter { it in '0'..'9' }.take(6) }, label = { Text("6 digits") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = { TextButton({ visible = !visible }) { Text(if (visible) "Hide" else "Show") } })
             Button({ if (locked) store.update { it.copy(password = typed) } else confirm = true }, enabled = typed.length == 6) {
                 Text(if (locked) "Unlock" else "Set password")
             }
-        } else OutlinedButton({ BackpackService.perform(Action.RemovePassword) }) { Text("Remove password") }
+        } else {
+            if (visible) Text(s.password, style = MaterialTheme.typography.headlineSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ BackpackService.perform(Action.RemovePassword) }) { Text("Remove password") }
+                TextButton({ visible = !visible }) { Text(if (visible) "Hide password" else "Show password") }
+            }
+        }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
