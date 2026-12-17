@@ -5,7 +5,7 @@ Finished items are removed; the worklog and git history keep them.
 ## Next
 
 - The remaining hardware checks in the worklog.
-- Try songs playing nearby with a real Now Playing notification, and casting with a real Cast device.
+- Try casting with a real Cast device.
 
 ## Worth doing
 

@@ -45,7 +45,7 @@ class Updater private constructor(private val context: Context) {
 
     fun setAutomatic(on: Boolean) { prefs.edit { putBoolean("automatic", on) }; _automatic.value = on }
 
-    /** Called whenever the app is opened; looks at most twice a day. */
+    /** Called whenever the app is opened; looks at most twice a day, until there is something new. */
     fun opened() {
         val age = System.currentTimeMillis() - prefs.getLong("checked", 0)
         if (_automatic.value && _status.value.newer == null && age !in 0..HALF_DAY) check(quiet = true)
@@ -57,7 +57,8 @@ class Updater private constructor(private val context: Context) {
         _status.update { it.copy(checking = true, message = null) }
         scope.launch {
             val result = runCatching { latest() }
-            result.onSuccess { prefs.edit { putLong("checked", System.currentTimeMillis()) } }
+            // Not after finding one, or it would be forgotten until the next look once the app restarts.
+            result.onSuccess { r -> if (r == null || !isNewer(r.version, installed)) prefs.edit { putLong("checked", System.currentTimeMillis()) } }
                 .onFailure { Log.w(TAG, "Could not look for a new version: $it") }
             val release = result.getOrNull()
             _status.value = UpdateStatus(
