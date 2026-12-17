@@ -7,7 +7,7 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 ## What it does
 
 - Shows the current cover from any music app, read on the phone. No account or internet needed.
-- Returns to the backpack's normal picture when the music stops.
+- Returns to the backpack's normal picture when the music stops, or goes dark if you prefer.
 - Saves your own image, GIF or short video on the backpack as that normal picture.
 - Optionally looks for missing covers online (Deezer, TheAudioDB, MusicBrainz) and animated ones (Last.fm, needs an API key from a paid Last.fm Pro account since December 2026). Both are off by default.
 - Sets the brightness, and sets, uses or removes the backpack's own 6-digit password.

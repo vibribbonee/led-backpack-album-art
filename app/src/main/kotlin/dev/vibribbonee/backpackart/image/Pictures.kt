@@ -19,6 +19,10 @@ import kotlin.math.roundToInt
 class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.Frame>) {
     val animated get() = frames.size > 1
 
+    companion object {
+        fun black(width: Int, height: Int) = PanelPicture(width, height, listOf(GifEncoder.Frame(IntArray(width * height), 0)))
+    }
+
     /** The file that goes to the backpack. Stills keep full colour; animations share 256. */
     fun encode(gamma: Float): ByteArray {
         val table = IntArray(256) { ((it / 255f).pow(gamma) * 255).roundToInt() }

@@ -121,9 +121,10 @@ private fun App(resumed: Int) {
                     LinkState.Off -> "Backpack not connected"
                 },
                 when (status.link) {
-                    is LinkState.Ready -> if (status.progress != null) "Sending the cover…" else when (status.showing) {
+                    is LinkState.Ready -> if (status.progress != null) "Sending…" else when (status.showing) {
                         Showing.COVER -> track?.label?.ifBlank { null } ?: "Showing the current cover"
                         Showing.NORMAL -> "Showing its normal picture"
+                        Showing.BLANK -> "Dark until music plays"
                         Showing.NOTHING -> "Nothing sent yet"
                     }
                     LinkState.Searching -> "Turn it on, and close LOY SPACE: only one app can be connected."
@@ -149,7 +150,7 @@ private fun App(resumed: Int) {
                 }
             }
             (status.link as? LinkState.Ready)?.let { Brightness(it) }
-            DefaultPicture(settings, status)
+            DefaultPicture(settings, status, store)
             ArtSettings(settings, status, store)
             if (settings.address != null) {
                 Password(settings, status, store)
@@ -233,7 +234,7 @@ private fun Brightness(ready: LinkState.Ready) {
 }
 
 @Composable
-private fun DefaultPicture(settings: Settings, status: Status) {
+private fun DefaultPicture(settings: Settings, status: Status, store: SettingsStore) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var chosen by remember { mutableStateOf<PanelPicture?>(null) }
@@ -256,10 +257,12 @@ private fun DefaultPicture(settings: Settings, status: Status) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Heading("When nothing is playing")
+        Toggle("Dark screen", "The backpack stays on and lights up with the next song", settings.blankWhenIdle) { on -> store.update { it.copy(blankWhenIdle = on) } }
         Text(
             when {
                 reading -> "Preparing your picture…"
                 failed -> "That file could not be read. Try another one."
+                settings.blankWhenIdle -> "Your normal picture returns when you switch this off."
                 settings.defaultSlot != null -> "Your own picture, saved on the backpack (program ${settings.defaultSlot})."
                 else -> "Whatever the backpack normally shows."
             },

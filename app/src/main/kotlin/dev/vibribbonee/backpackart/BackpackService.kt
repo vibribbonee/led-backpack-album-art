@@ -45,7 +45,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.MessageDigest
 
-enum class Showing { NOTHING, COVER, NORMAL }
+enum class Showing { NOTHING, COVER, NORMAL, BLANK }
 
 data class Status(
     val link: LinkState = LinkState.Off,
@@ -126,7 +126,7 @@ class BackpackService : Service() {
 
     private data class Wanted(
         val size: Pair<Int, Int>?, val song: Song?, val crop: Boolean, val gamma: Float,
-        val missing: Boolean, val animated: Boolean, val key: String, val redraw: Int,
+        val missing: Boolean, val animated: Boolean, val key: String, val blank: Boolean, val redraw: Int,
     )
     private class Song(val track: Track) {
         private val look = track.art?.let(::fingerprint) ?: 0
@@ -144,7 +144,7 @@ class BackpackService : Service() {
         var lastSize: Pair<Int, Int>? = null
         combine(size, NowPlayingListener.track, store.flow, redraw) { sz, t, s, n ->
             val song = t?.takeIf { s.enabled && (it.playing || s.showWhilePaused) }?.let(::Song)
-            Wanted(sz, song, s.crop, s.gamma, s.findMissing, s.findAnimated, s.lastFmKey, n)
+            Wanted(sz, song, s.crop, s.gamma, s.findMissing, s.findAnimated, s.lastFmKey, s.blankWhenIdle, n)
         }.distinctUntilChanged().collectLatest { w ->
             if (w.size != lastSize) { onPanel = null; lastSize = w.size }
             if (w.size == null) { _status.update { it.copy(showing = Showing.NOTHING, picture = null, progress = null) }; return@collectLatest }
@@ -152,7 +152,7 @@ class BackpackService : Service() {
                 rememberNormal()
                 if (w.song == null) {
                     delay(PAUSE_GRACE_MS) // a pause between songs should not flash the normal picture
-                    showNormal()
+                    if (w.blank) send(PanelPicture.black(w.size.first, w.size.second), w, Showing.BLANK) else showNormal()
                 } else {
                     delay(SKIP_GRACE_MS) // skipping through songs should not send every cover
                     showCover(w, w.song.track)
@@ -200,7 +200,7 @@ class BackpackService : Service() {
         else runCatching { contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() } }.getOrNull()
     }
 
-    private suspend fun send(p: PanelPicture, w: Wanted) {
+    private suspend fun send(p: PanelPicture, w: Wanted, what: Showing = Showing.COVER) {
         val file = p.encode(w.gamma)
         if (!file.contentEquals(onPanel)) {
             onPanel = null
@@ -209,7 +209,7 @@ class BackpackService : Service() {
             Log.i(TAG, "Sent ${file.size} bytes, ${p.frames.size} frame(s), in ${(System.nanoTime() - started) / 1_000_000} ms")
             onPanel = file
         }
-        _status.update { it.copy(showing = Showing.COVER, picture = p, progress = null, message = null) }
+        _status.update { it.copy(showing = what, picture = p, progress = null, message = null) }
     }
 
     /** Notes what the backpack plays by itself, unless that is our own preview. */

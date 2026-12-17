@@ -18,6 +18,8 @@ data class Settings(
     val findMissing: Boolean = false,
     val findAnimated: Boolean = false,
     val lastFmKey: String = "",
+    /** Go dark when nothing is playing, instead of showing the default picture. */
+    val blankWhenIdle: Boolean = false,
     /** Program number holding the user's own default picture, or null to return to whatever was playing. */
     val defaultSlot: Int? = null,
     /** What the backpack was playing before we first showed a cover, as "mode,index,id,id,...". */
@@ -42,6 +44,7 @@ class SettingsStore private constructor(context: Context) {
             findMissing = prefs.getBoolean("findMissing", d.findMissing),
             findAnimated = prefs.getBoolean("findAnimated", d.findAnimated),
             lastFmKey = prefs.getString("lastFmKey", "").orEmpty(),
+            blankWhenIdle = prefs.getBoolean("blankWhenIdle", d.blankWhenIdle),
             defaultSlot = prefs.getInt("defaultSlot", 0).takeIf { it > 0 },
             normalPlayback = prefs.getString("normalPlayback", null),
         )
@@ -53,7 +56,7 @@ class SettingsStore private constructor(context: Context) {
         prefs.edit {
             putBoolean("enabled", s.enabled); putString("address", s.address); putString("name", s.name)
             putString("password", s.password); putBoolean("crop", s.crop); putFloat("gamma", s.gamma)
-            putBoolean("showWhilePaused", s.showWhilePaused)
+            putBoolean("showWhilePaused", s.showWhilePaused); putBoolean("blankWhenIdle", s.blankWhenIdle)
             putBoolean("findMissing", s.findMissing); putBoolean("findAnimated", s.findAnimated)
             putString("lastFmKey", s.lastFmKey); putInt("defaultSlot", s.defaultSlot ?: 0)
             putString("normalPlayback", s.normalPlayback)

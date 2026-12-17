@@ -23,3 +23,4 @@ Do not send `rt_show` without a program number of its own: it addresses program 
 - 2026-12-17, Claude: First version. Protocol, connection, covers, online search, default picture, brightness, password and screen. Unit tests only; not yet run on a phone or backpack.
 - 2026-12-17, Claude: First run on a real 64×64 backpack. The owner confirmed that a cover shows. Fixed: reconnecting ("Not a supported backpack"), lost replies, reading used programs, and how long a cover stays. Added connection status for the backpack and Last.fm (built and installed, screen not looked at).
 - 2026-12-17, Claude: Last.fm answers error 33 ("Pro Required") to `album.getInfo`, `track.getInfo` and `album.search`, so animated covers do not work with a free key. The GIF path after that is untested.
+- 2026-12-17, Claude: Added "Dark screen" for when nothing is playing. It sends a black preview; the backpack stays on. Unit tests and install only, not yet seen on the panel.
