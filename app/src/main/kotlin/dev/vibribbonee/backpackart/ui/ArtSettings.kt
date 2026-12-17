@@ -28,18 +28,25 @@ import dev.vibribbonee.backpackart.image.Scaling
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** How covers are drawn. */
+/** How covers are drawn. Changes show in the preview only until applied, as each one makes the backpack load its picture again. */
 @Composable
-internal fun PictureLook(s: Settings, status: Status, track: Track?, store: SettingsStore) {
-    var gamma by remember(s.gamma) { mutableFloatStateOf(s.gamma) }
+internal fun PictureLook(saved: Settings, status: Status, track: Track?, store: SettingsStore) {
+    fun look(of: Settings) = Look(of.crop, of.scaling, of.autoContrast, of.gamma)
+    var draft by remember { mutableStateOf(look(saved)) }
+    val s = draft.on(saved)
+    val changed = draft != look(saved)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        LookPreview(s, gamma, status, track)
-        Toggle("Fill the panel", "Cuts off the edges of covers that are not square", s.crop) { on -> store.update { it.copy(crop = on) } }
+        LookPreview(s, s.gamma, status, track)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button({ store.update { draft.on(it) } }, Modifier.weight(1f), enabled = changed) { Text(if (changed) "Apply" else "Applied") }
+            if (changed) OutlinedButton({ draft = look(saved) }) { Text("Undo") }
+        }
+        Toggle("Fill the panel", "Cuts off the edges of covers that are not square", s.crop) { draft = draft.copy(crop = it) }
         Column {
             Text("Picture style")
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Scaling.entries.forEachIndexed { i, style ->
-                    SegmentedButton(s.scaling == style, { store.update { it.copy(scaling = style) } }, SegmentedButtonDefaults.itemShape(i, Scaling.entries.size)) {
+                    SegmentedButton(s.scaling == style, { draft = draft.copy(scaling = style) }, SegmentedButtonDefaults.itemShape(i, Scaling.entries.size)) {
                         Text(when (style) { Scaling.SMOOTH -> "Smooth"; Scaling.SHARP -> "Sharp"; Scaling.PIXEL -> "Pixel" })
                     }
                 }
@@ -53,12 +60,17 @@ internal fun PictureLook(s: Settings, status: Status, track: Track?, store: Sett
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Toggle("Auto contrast", "Brightens dull covers so they stand out more", s.autoContrast) { draft = draft.copy(autoContrast = it) }
         Column {
             Text("Contrast")
-            Slider(gamma, { gamma = it }, valueRange = 1f..2.6f, onValueChangeFinished = { store.update { it.copy(gamma = gamma) } })
+            Slider(s.gamma, { draft = draft.copy(gamma = it) }, valueRange = 1f..2.6f)
             Text("Higher makes colours deeper, lower makes them paler.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+private data class Look(val crop: Boolean, val scaling: Scaling, val autoContrast: Boolean, val gamma: Float) {
+    fun on(s: Settings) = s.copy(crop = crop, scaling = scaling, autoContrast = autoContrast, gamma = gamma)
 }
 
 /** Drawn here from the original cover, so it follows every change at once and works without a backpack. */
@@ -70,9 +82,9 @@ private fun LookPreview(s: Settings, gamma: Float, status: Status, track: Track?
     val own = track?.let { OwnCover.find(all, it) }
     val ready = status.link as? LinkState.Ready
     val (width, height) = (ready?.width ?: 64) to (ready?.height ?: 64)
-    val picture by produceState<PanelPicture?>(null, own, track?.art, width, height, s.crop, s.scaling) {
+    val picture by produceState<PanelPicture?>(null, own, track?.art, width, height, s.crop, s.scaling, s.autoContrast) {
         value = withContext(Dispatchers.Default) {
-            val pictures = Pictures(width, height, s.crop, s.scaling)
+            val pictures = Pictures(width, height, s.crop, s.scaling, s.autoContrast)
             own?.let(covers::read)?.let(pictures::decode) ?: pictures.still(track?.art ?: sample())
         }
     }
@@ -104,15 +116,15 @@ internal fun OnlineCovers(s: Settings, status: Status, store: SettingsStore) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Hint("Covers normally come from your music app. These look further, and are off unless you turn them on.")
         Toggle("Find missing covers online", "Sends the song and artist to Deezer, TheAudioDB and MusicBrainz", s.findMissing) { on -> store.update { it.copy(findMissing = on) } }
-        Toggle("Look for animated covers", "Sends every song to Last.fm. Needs an API key from a paid Last.fm Pro account", s.findAnimated) { on -> store.update { it.copy(findAnimated = on) } }
+        Toggle("Look for animated covers", "Sends the artist and album to Apple Music. Many albums have none. Longer ones are saved in free programs on your backpack", s.findAnimated) { on -> store.update { it.copy(findAnimated = on) } }
         if (s.findAnimated || s.lastFmKey.isNotEmpty()) {
             var key by remember { mutableStateOf(s.lastFmKey) }
             OutlinedTextField(key, { key = it.trim(); store.update { o -> o.copy(lastFmKey = key) } }, Modifier.fillMaxWidth(),
-                label = { Text("Last.fm API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                supportingText = { Text("Create one at last.fm/api/account/create") })
+                label = { Text("Last.fm API key (optional)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                supportingText = { Text("Also looks on Last.fm. Needs a key from a paid Last.fm Pro account") })
             val answer = status.lastFm?.takeIf { it.key == s.lastFmKey }
             when {
-                s.lastFmKey.isEmpty() -> Connection(Light.OFF, "Last.fm not connected", "Enter a key to look for animated covers.")
+                s.lastFmKey.isEmpty() -> Unit
                 answer == null -> Connection(Light.WAITING, "Last.fm not checked yet", "The key is tried with the next song.")
                 answer.problem == null -> Connection(Light.GOOD, "Last.fm connected", null)
                 else -> Connection(Light.BAD, "Last.fm refused the key", "Its reason: ${answer.problem}.")

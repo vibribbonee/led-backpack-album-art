@@ -6,19 +6,37 @@ import android.content.Intent
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.util.Log
+import dev.vibribbonee.backpackart.art.OnlineArt
 import dev.vibribbonee.backpackart.image.GifEncoder
 import dev.vibribbonee.backpackart.image.PanelPicture
+import dev.vibribbonee.backpackart.image.Pictures
+import dev.vibribbonee.backpackart.image.Scaling
+import dev.vibribbonee.backpackart.image.TextPicture
 import dev.vibribbonee.backpackart.protocol.Packets
+import kotlin.concurrent.thread
 
 /**
  * Sends hand-written commands to a connected backpack, each as type byte plus payload in hex:
  * adb shell am broadcast -n dev.vibribbonee.backpackart/.DebugReceiver --es hex 033600
  * Separate several with commas. Or show a made-up animation until the next song: --ei frames 20
- * --es song "Example Song" pretends to be a music app.
+ * --es song "Title|Artist|Album" pretends to be a music app. --es text "HELLO" [--ez scroll true] shows text, --es text "" stops it.
+ * --es apple "Title|Artist|Album" shows the moving cover Apple Music has.
  * A long one is saved in a free program; --ez drop true removes it again.
  */
 class DebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        intent.getStringExtra("text")?.let { BackpackService.pin(if (it.isEmpty()) null else TextPicture.draw(it, 0xFF8000, intent.hasExtra("scroll"), 64, 64)); return }
+        intent.getStringExtra("apple")?.split('|')?.let { (title, artist, album) ->
+            return thread {
+                val began = System.nanoTime()
+                fun say(m: String) = Log.i("BackpackService", "$m, ${(System.nanoTime() - began) / 1_000_000} ms")
+                val art = OnlineArt("") { say(it) }
+                val p = art.appleVideo(title, artist, album)?.let { Pictures(64, 64, true, Scaling.SHARP).loop(it) }
+                say("${p?.frames?.size} frames, ${p?.frames?.map { it.rgb.contentHashCode() }?.distinct()?.size} different, ${p?.encode(1.6f)?.size} bytes")
+                if (p != null) BackpackService.pin(p)
+            }.let { }
+        }
         intent.getStringExtra("song")?.let { return pretend(context.applicationContext, it) }
         intent.getIntExtra("frames", 0).takeIf { it > 0 }?.let { n ->
             return BackpackService.perform(Action.Show(animation(n), "debug"))
@@ -44,7 +62,8 @@ class DebugReceiver : BroadcastReceiver() {
         player?.release(); player = null
         if (title.isEmpty()) return
         player = MediaSession(context, "pretend").apply {
-            setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title).putString(MediaMetadata.METADATA_KEY_ARTIST, "Example Artist").build())
+            setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title.substringBefore('|')).putString(MediaMetadata.METADATA_KEY_ARTIST, title.substringAfter('|', "Example Artist").substringBefore('|'))
+                .putString(MediaMetadata.METADATA_KEY_ALBUM, title.substringAfter('|', "").substringAfter('|', "")).build())
             setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 0, 1f).build())
             isActive = true
         }

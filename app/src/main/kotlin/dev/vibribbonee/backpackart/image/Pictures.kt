@@ -18,11 +18,13 @@ import kotlin.math.roundToInt
 /** A picture already scaled to the panel. One frame means still. Colours are what the user sees, before gamma. */
 class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.Frame>) {
     val animated get() = frames.size > 1
+    fun first() = PanelPicture(width, height, frames.take(1))
 
     fun gif() = GifEncoder.encode(width, height, frames)
 
     companion object {
         const val LED_GAMMA = 1.6f
+        private const val MAX_GAIN = 1.8f
         fun black(width: Int, height: Int) = PanelPicture(width, height, listOf(GifEncoder.Frame(IntArray(width * height), 0)))
     }
 
@@ -41,8 +43,27 @@ class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.
      */
     fun asSeen(gamma: Float) = if (gamma == LED_GAMMA) this else darkened(gamma / LED_GAMMA)
 
+    /**
+     * Stretches brightness so the darkest parts are black and the brightest full, ignoring the outermost 1%.
+     * All colours and frames change alike, which keeps hues and does not flicker. Limited, so a black cover stays black.
+     */
+    fun stretched(): PanelPicture {
+        val count = IntArray(256)
+        for (f in frames) for (c in f.rgb) count[(c shr 16 and 255) * 77 + (c shr 8 and 255) * 150 + (c and 255) * 29 shr 8]++
+        val edge = frames.size * width * height / 100
+        fun from(steps: IntProgression): Int { var seen = 0; for (i in steps) { seen += count[i]; if (seen > edge) return i }; return steps.last }
+        val low = from(0..255).coerceAtMost(64); val high = from(255 downTo 0)
+        val gain = (255f / (high - low).coerceAtLeast(1)).coerceAtMost(MAX_GAIN)
+        if (low == 0 && gain <= 1f) return this
+        return mapped { ((it - low) * gain).roundToInt().coerceIn(0, 255) }
+    }
+
     private fun darkened(gamma: Float): PanelPicture {
-        val table = IntArray(256) { ((it / 255f).pow(gamma) * 255).roundToInt() }
+        return mapped { ((it / 255f).pow(gamma) * 255).roundToInt() }
+    }
+
+    private fun mapped(change: (Int) -> Int): PanelPicture {
+        val table = IntArray(256, change)
         return PanelPicture(width, height, frames.map { f ->
             GifEncoder.Frame(IntArray(f.rgb.size) { i ->
                 val c = f.rgb[i]
@@ -53,9 +74,10 @@ class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.
 }
 
 /** Turns bitmaps, GIFs and videos into [PanelPicture]s. */
-class Pictures(private val width: Int, private val height: Int, private val crop: Boolean, private val scaling: Scaling) {
+class Pictures(private val width: Int, private val height: Int, private val crop: Boolean, private val scaling: Scaling, private val autoContrast: Boolean = false) {
+    private fun panel(frames: List<GifEncoder.Frame>) = PanelPicture(width, height, frames).let { if (autoContrast) it.stretched() else it }
 
-    fun still(bitmap: Bitmap) = PanelPicture(width, height, listOf(GifEncoder.Frame(scale(bitmap), 0)))
+    fun still(bitmap: Bitmap) = panel(listOf(GifEncoder.Frame(scale(bitmap), 0)))
 
     /** Any image file. GIFs keep their animation; null when Android cannot read it. */
     fun decode(data: ByteArray): PanelPicture? {
@@ -88,20 +110,32 @@ class Pictures(private val width: Int, private val height: Int, private val crop
                 carried = 0
             }
             start += d
-            if (frames.size >= MAX_FRAMES) break
+            if (frames.size >= MAX_FRAMES * 3) break
         }
         bitmap.recycle()
-        return if (frames.isEmpty()) null else PanelPicture(width, height, frames)
+        // Cutting a long one off would make it jump when it starts over.
+        return if (frames.isEmpty()) null else panel(LoopFinder.shorten(frames, MAX_FRAMES / 2, MAX_FRAMES))
     }
 
     fun video(resolver: ContentResolver, uri: Uri): PanelPicture? = MediaMetadataRetriever().use { r ->
         resolver.openFileDescriptor(uri, "r")!!.use { r.setDataSource(it.fileDescriptor) }
         val length = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return null
-        val frames = (0 until minOf(length, MAX_FRAMES * MIN_FRAME_MS.toLong()) step MIN_FRAME_MS.toLong()).mapNotNull { ms ->
+        frames(r, minOf(length, MAX_FRAMES * MIN_FRAME_MS.toLong()), MIN_FRAME_MS)
+    }
+
+    /** A short loop out of a looping video in memory. Short, because it is sent while the song is already playing. */
+    fun loop(data: ByteArray): PanelPicture? {
+        val frames = ArrayList<GifEncoder.Frame>()
+        VideoFrames.read(data, LONGEST_LOOP_MS, COVER_FRAME_MS) { frames += GifEncoder.Frame(scale(it), COVER_FRAME_MS) }
+        return if (frames.isEmpty()) null else panel(LoopFinder.shorten(frames, 24, 48))
+    }
+
+    private fun frames(r: MediaMetadataRetriever, length: Long, step: Int): PanelPicture? {
+        val frames = (0 until length step step.toLong()).mapNotNull { ms ->
             r.getScaledFrameAtTime(ms * 1000, MediaMetadataRetriever.OPTION_CLOSEST, width * 4, height * 4)
-                ?.let { b -> GifEncoder.Frame(scale(b), MIN_FRAME_MS).also { b.recycle() } }
+                ?.let { b -> GifEncoder.Frame(scale(b), step).also { b.recycle() } }
         }
-        if (frames.isEmpty()) null else PanelPicture(width, height, frames)
+        return if (frames.isEmpty()) null else panel(frames)
     }
 
     /** Scales in halves first: one big jump to 64 pixels would skip most of the source. */
@@ -134,6 +168,8 @@ class Pictures(private val width: Int, private val height: Int, private val crop
 
     private companion object {
         const val MIN_FRAME_MS = 80
+        const val COVER_FRAME_MS = 125
+        const val LONGEST_LOOP_MS = 30_000L
         /** About ten seconds, and a few hundred KB: what Bluetooth can move in a reasonable time. */
         const val MAX_FRAMES = 120
     }

@@ -1,5 +1,6 @@
 package dev.vibribbonee.backpackart
 
+import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -10,18 +11,25 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+enum class Source { PHONE, CAST, NEARBY }
+
 data class Track(
     val title: String, val artist: String, val album: String,
     val art: Bitmap?, val artUri: String?, val playing: Boolean,
+    val source: Source = Source.PHONE,
 ) {
     val label get() = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" – ")
     fun sameSong(o: Track?) = o != null && title == o.title && artist == o.artist && album == o.album
@@ -40,6 +48,13 @@ class Song(val track: Track) {
     }
 }
 
+/** What plays on the phone goes first, then what is being cast, then what the phone hears. */
+fun pickSong(phone: Track?, cast: Track?, nearby: Track?): Track? =
+    phone?.takeIf { it.playing } ?: cast?.takeIf { it.playing } ?: nearby ?: phone
+
+/** The song that counts right now, whichever way it was found. */
+object Songs { val track = combine(NowPlayingListener.track, CastWatcher.track, Nearby.track, ::pickSong) }
+
 /** An app that has a song loaded. */
 data class Player(val app: String, val playing: Boolean)
 
@@ -50,8 +65,8 @@ fun choosePlayer(players: List<Player>, settings: Settings): Int? {
 }
 
 /**
- * Android only lets an app see other apps' players while it has notification access. Nothing here reads
- * notifications; the access is used for [MediaSessionManager] alone.
+ * Android only lets an app see other apps' players while it has notification access. It is used
+ * for [MediaSessionManager], and when the user asks for it, for the one notification that names songs playing [Nearby].
  */
 class NowPlayingListener : NotificationListenerService() {
     private val handler = Handler(Looper.getMainLooper())
@@ -77,6 +92,16 @@ class NowPlayingListener : NotificationListenerService() {
         watch(emptyList())
         _connected.value = false
     }
+
+    // Android hands over every silent notification. All but the one from Now Playing are dropped unread.
+    override fun onNotificationPosted(n: StatusBarNotification) {
+        if (!store.now.nearby || !Nearby.isSong(n.packageName, n.notification.channelId)) return
+        Nearby.heard(n.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(), Nearby.format(this))
+        forgetNearby?.cancel()
+        // It does not say when a song ends, only when the next one starts.
+        forgetNearby = scope?.launch { delay(Nearby.KEEP_MS); Nearby.clear() }
+    }
+    private var forgetNearby: Job? = null
 
     private fun watch(list: List<MediaController>) {
         controllers.forEach { (c, cb) -> c.unregisterCallback(cb) }

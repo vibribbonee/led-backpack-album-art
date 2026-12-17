@@ -37,23 +37,27 @@ class PhoneCovers(
     override suspend fun local(w: Wanted): PanelPicture? = withContext(Dispatchers.IO) {
         val t = w.song?.track
         t?.art?.let(pictures(w)::still) ?: t?.artUri?.let(::read)?.let(pictures(w)::decode)
+            ?: if (t?.source != Source.CAST || t.artUri == null) null
+            else lookup("cast", w) { art, _ -> art.fromCast(t.artUri)?.let(pictures(w)::decode) }
     }
 
     override suspend fun animated(w: Wanted) = if (!w.findAnimated) null else lookup("gif", w) { art, t ->
-        var moving: PanelPicture? = null
-        art.animated(t.title, t.artist, t.album) { data -> pictures(w).decode(data)?.takeIf { it.animated }.also { moving = it } != null }
+        val started = System.nanoTime()
+        var moving = art.appleVideo(t.title, t.artist, t.album)?.let { data -> runCatching { pictures(w).loop(data) }.getOrNull() }?.takeIf { it.animated }
+        if (moving != null) log("Moving cover ready: ${moving.frames.size} frames after ${(System.nanoTime() - started) / 1_000_000} ms")
+        else art.animated(t.title, t.artist, t.album) { data -> pictures(w).decode(data)?.takeIf { it.animated }.also { moving = it } != null }
         moving
     }
 
-    override suspend fun missing(w: Wanted) = if (!w.findMissing) null else lookup("still", w) { art, t ->
+    override suspend fun missing(w: Wanted) = if (!w.findMissing && w.song?.track?.source != Source.NEARBY) null else lookup("still", w) { art, t ->
         art.cover(t.title, t.artist, t.album)?.let(pictures(w)::decode)
     }
 
-    private fun pictures(w: Wanted) = Pictures(w.size!!.first, w.size.second, w.crop, w.scaling)
+    private fun pictures(w: Wanted) = Pictures(w.size!!.first, w.size.second, w.crop, w.scaling, w.autoContrast)
 
     private suspend fun lookup(kind: String, w: Wanted, find: (OnlineArt, Track) -> PanelPicture?): PanelPicture? {
         val t = w.song?.track ?: return null
-        val id = listOf(kind, w.lastFmKey, w.size, w.crop, w.scaling, t.title, t.artist, t.album).joinToString("\u0000")
+        val id = listOf(kind, w.lastFmKey, w.size, w.crop, w.scaling, w.autoContrast, t.title, t.artist, t.album, t.artUri).joinToString("\u0000")
         finished.get(id)?.let { return it.picture }
         return running.getOrPut(id) {
             scope.async(Dispatchers.IO, CoroutineStart.LAZY) { // await starts it, once it is in the list

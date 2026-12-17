@@ -48,6 +48,34 @@ class OnlineArt(private val lastFmKey: String, private val log: (String) -> Unit
         }
     }
 
+    /**
+     * An album's moving cover from Apple Music, as an MP4. Uses the free iTunes search and the album's public
+     * page, so no key or account. Not an official interface: it may stop working. Null for the many albums without one.
+     */
+    fun appleVideo(title: String, artist: String, album: String): ByteArray? {
+        if (artist.isBlank()) return null
+        return attempt {
+            val page = artists(artist).firstNotNullOfOrNull { a -> applePage(a, title, album) } ?: return@attempt null
+            val playlist = AppleVideo.playlist(String(download(page, 5_000_000), Charsets.UTF_8))
+            if (playlist == null) { log("Apple Music has no moving cover for this album"); return@attempt null }
+            val size = AppleVideo.smallest(String(download(playlist, 500_000), Charsets.UTF_8), playlist) ?: return@attempt null
+            val part = AppleVideo.start(String(download(size, 500_000), Charsets.UTF_8), size, APPLE_SECONDS) ?: return@attempt null
+            download(part.url, MAX_IMAGE, first = part.bytes).also { log("Apple Music has a moving cover: ${it.size} bytes") }
+        }
+    }
+
+    private fun applePage(artist: String, title: String, album: String): String? {
+        fun search(kind: String, words: String) =
+            json("https://itunes.apple.com/search?media=music&limit=10&entity=$kind&term=${enc("$artist $words")}").optJSONArray("results").rows()
+                .filter { r -> artists(r.optString("artistName")).any { same(it, artist) } }
+        val found = if (album.isNotBlank()) search("album", album).firstOrNull { sameAlbum(it.optString("collectionName"), album) }
+            else search("song", plain(title)).firstOrNull { sameTitle(it.optString("trackName"), title) }
+        return found?.optString("collectionViewUrl")?.substringBefore('?')?.ifBlank { null }
+    }
+
+    /** A cover named by a Cast device. Devices at home may serve theirs over plain http. */
+    fun fromCast(link: String): ByteArray? = attempt { download(link, MAX_IMAGE, anyHost = true, home = true) }
+
     /** A picture from an address the user typed, with the animated version first where one can be derived. */
     fun fromLink(link: String, accept: (ByteArray) -> Boolean): ByteArray? =
         linkCandidates(link).firstNotNullOfOrNull { url -> attempt { download(url, MAX_IMAGE, anyHost = true) }?.takeIf(accept) }
@@ -122,19 +150,22 @@ class OnlineArt(private val lastFmKey: String, private val log: (String) -> Unit
     private fun image(url: String?): ByteArray? =
         if (url.isNullOrBlank()) null else attempt { download(url.replaceFirst("http://", "https://"), MAX_IMAGE) }
 
-    private fun download(start: String, limit: Int, anyHost: Boolean = false): ByteArray {
+    /** @param first only this many bytes from the start. @param home also allow http, to addresses in a home network only. */
+    private fun download(start: String, limit: Int, anyHost: Boolean = false, home: Boolean = false, first: Int? = null): ByteArray {
         var url = URL(start)
         repeat(5) {
-            if (url.protocol != "https" || !(anyHost || allowed(url.host))) throw IOException("Unexpected address: ${url.host}")
+            val safe = url.protocol == "https" || (home && url.protocol == "http" && isHome(url.host))
+            if (!safe || !(anyHost || allowed(url.host))) throw IOException("Unexpected address: ${url.host}")
             val c = url.openConnection() as HttpURLConnection
             try {
                 c.connectTimeout = 8000; c.readTimeout = 12000
                 c.instanceFollowRedirects = false
                 c.setRequestProperty("User-Agent", USER_AGENT)
+                if (first != null) c.setRequestProperty("Range", "bytes=0-${first - 1}")
                 val status = c.responseCode
                 if (status in 300..399) {
                     val next = URL(url, c.getHeaderField("Location") ?: throw IOException("Empty redirect"))
-                    url = if (next.protocol == "http") URL("https", next.host, next.file) else next
+                    url = if (next.protocol == "http" && !(home && isHome(next.host))) URL("https", next.host, next.file) else next
                     return@repeat
                 }
                 if (status != 200 && url.host == LASTFM_API) {
@@ -149,7 +180,7 @@ class OnlineArt(private val lastFmKey: String, private val log: (String) -> Unit
                         else -> "$words (error $code)"
                     }
                 }
-                if (status != 200) throw IOException("HTTP $status")
+                if (status != 200 && !(first != null && status == 206)) throw IOException("HTTP $status")
                 val out = ByteArrayOutputStream()
                 c.inputStream.use { s ->
                     val buf = ByteArray(16384)
@@ -173,12 +204,14 @@ class OnlineArt(private val lastFmKey: String, private val log: (String) -> Unit
         private const val LASTFM_BLANK = "2a96cbd8b46e442fc41c2b86b821562f"
         private val HOSTS = listOf(
             "deezer.com", "dzcdn.net", "audioscrobbler.com", "last.fm", "lastfm.freetls.fastly.net",
-            "theaudiodb.com", "musicbrainz.org", "coverartarchive.org", "archive.org",
+            "theaudiodb.com", "musicbrainz.org", "coverartarchive.org", "archive.org", "itunes.apple.com", "music.apple.com",
         )
         private val FEATURE = Regex("""\s*[\[(](?:feat\.?|ft\.?|featuring)\s+[^])]+[])]\s*$|\s+(?:feat\.?|ft\.?|featuring)\s+.+$""", RegexOption.IGNORE_CASE)
         private val SEPARATOR = Regex("""\s+(?:feat\.?|ft\.?|featuring)\s+|,\s*|;\s*|\s+&\s+""", RegexOption.IGNORE_CASE)
 
         private const val MAX_IMAGE = 15_000_000
+        private const val APPLE_SECONDS = 30.0
+        private val EDITION = Regex("""\s*-\s*(?:Single|EP)$|\s*[\[(][^\])]*(?:edition|version|deluxe|remaster)[^\])]*[\])]\s*$""", RegexOption.IGNORE_CASE)
         private val LASTFM_PAGE = Regex("""last\.fm/.*/\+images/([0-9a-f]{32})""")
         private val LASTFM_IMAGE = Regex("""lastfm[^/]*\.(?:fastly|akamaized)\.net/i/u/[^/]+/([0-9a-f]{32})""")
 
@@ -196,6 +229,14 @@ class OnlineArt(private val lastFmKey: String, private val log: (String) -> Unit
         internal fun artists(artist: String) = listOf(artist.trim(), artist.split(SEPARATOR, 2)[0].trim()).filter { it.isNotEmpty() }.distinct()
         internal fun same(a: String?, b: String) = letters(a.orEmpty()).let { it.isNotEmpty() && it == letters(b) }
         internal fun sameTitle(a: String, b: String) = same(a, b) || same(plain(a), plain(b))
+        /** "Example" and "Example (Deluxe Edition)" share their cover closely enough. */
+        internal fun sameAlbum(a: String, b: String) = same(a, b) || same(a.replace(EDITION, ""), b.replace(EDITION, ""))
+        /** Private IPv4 addresses, written as numbers. A name could point anywhere. */
+        internal fun isHome(host: String): Boolean {
+            val n = host.split('.').map { it.toIntOrNull() ?: return false }
+            if (n.size != 4 || n.any { it !in 0..255 }) return false
+            return n[0] == 10 || (n[0] == 172 && n[1] in 16..31) || (n[0] == 192 && n[1] == 168)
+        }
         internal fun letters(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFKD).filter { it.isLetterOrDigit() }
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
         private fun JSONArray?.rows() = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }

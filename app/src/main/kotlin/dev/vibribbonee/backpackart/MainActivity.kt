@@ -30,6 +30,7 @@ import dev.vibribbonee.backpackart.ui.Page
 import dev.vibribbonee.backpackart.ui.Password
 import dev.vibribbonee.backpackart.ui.Picker
 import dev.vibribbonee.backpackart.ui.PictureLook
+import dev.vibribbonee.backpackart.ui.ShowNow
 
 class MainActivity : ComponentActivity() {
     private val resumed = mutableIntStateOf(0)
@@ -62,7 +63,7 @@ private fun App(resumed: Int) {
     val store = remember { SettingsStore.get(context) }
     val settings by store.flow.collectAsState()
     val status by BackpackService.status.collectAsState()
-    val track by NowPlayingListener.track.collectAsState()
+    val track by remember { Songs.track }.collectAsState(null)
     val snackbar = remember { SnackbarHostState() }
     var picking by remember { mutableStateOf(false) }
     var asked by remember { mutableIntStateOf(0) }
@@ -100,6 +101,7 @@ private fun App(resumed: Int) {
         ) {
             when (page) {
                 null -> Home(settings, status, track, store, nearby, canSeeMusic, ::choose) { page = it }
+                Page.SHOW -> ShowNow(settings, status)
                 Page.OWN -> OwnCoverPage(track, settings, status)
                 Page.LOOK -> PictureLook(settings, status, track, store)
                 Page.APPS -> MusicApps(settings, store)

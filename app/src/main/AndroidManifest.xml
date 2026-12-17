@@ -9,8 +9,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Names of the apps in the Music apps list. -->
+    <!-- Names of the apps in the Music apps list, and how Now Playing words its songs. -->
     <queries>
+        <package android:name="com.google.android.as" />
+        <package android:name="com.google.android.apps.pixel.nowplaying" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -22,6 +24,7 @@
         android:dataExtractionRules="@xml/no_backup"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network"
         android:supportsRtl="true"
         android:theme="@style/Theme.BackpackArt"
         tools:targetApi="36">
@@ -38,8 +41,8 @@
             android:label="@string/app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
-            <!-- Only used to see the current song: ask Android not to send any notifications. -->
-            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="conversations|alerting|ongoing|silent" />
+            <!-- Silent ones are needed for Now Playing on Pixel phones. NowPlayingListener drops all others unread. -->
+            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="conversations|alerting|ongoing" />
         </service>
         <service
             android:name=".SwitchTile"

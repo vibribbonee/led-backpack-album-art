@@ -22,7 +22,7 @@ import dev.vibribbonee.backpackart.Track
 import dev.vibribbonee.backpackart.ble.LinkState
 
 internal enum class Page(val title: String) {
-    OWN("Your own cover"), LOOK("Picture look"), APPS("Music apps"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Backpack")
+    SHOW("Show something now"), OWN("Your own cover"), LOOK("Picture look"), APPS("Music sources"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Backpack")
 }
 
 /** What you need every day. Everything that is set once has its own page. */
@@ -47,14 +47,18 @@ internal fun ColumnScope.Home(
     asking?.let { NewApp(it, store) }
     (status.link as? LinkState.Ready)?.let { Brightness(it) }
 
+    val pinned by BackpackService.pinned.collectAsState()
+    if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text("Back to album art") }
+
     Card(Modifier.fillMaxWidth()) {
+        PageRow(Page.SHOW.title, if (pinned != null) "On your backpack now" else "Text, a picture, a GIF or a video") { open(Page.SHOW) }
         if (track != null && OwnCover.songKey(track) != null) {
             val own by remember { OwnCoverStore.get(context) }.flow.collectAsState()
             PageRow(Page.OWN.title, if (OwnCover.find(own, track) != null) "In use for ${track.title}" else "Choose one for ${track.title}") { open(Page.OWN) }
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         }
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         PageRow(Page.LOOK.title, s.lookSummary()) { open(Page.LOOK) }
-        PageRow(Page.APPS.title, remember(s.seenApps, s.allowedApps, s.ignoredApps, s.newAppsOn) { s.appsSummary(context) }) { open(Page.APPS) }
+        PageRow(Page.APPS.title, remember(s) { s.appsSummary(context) }) { open(Page.APPS) }
         PageRow(Page.IDLE.title, if (s.blankWhenIdle) "Dark screen" else if (s.defaultSlot != null) "Your own picture" else "The backpack's normal picture") { open(Page.IDLE) }
         PageRow(Page.ONLINE.title, when {
             s.findMissing && s.findAnimated -> "Missing and animated covers"
@@ -69,13 +73,15 @@ internal fun ColumnScope.Home(
 private fun Settings.lookSummary() = scaling.name.lowercase().replaceFirstChar { it.uppercase() } + if (crop) ", fills the panel" else ", whole cover"
 
 private fun Settings.appsSummary(context: Context) =
-    seenApps.filter { follows(it) }.mapNotNull { NowPlayingListener.label(context, it) }.sorted().joinToString()
+    (seenApps.filter { follows(it) }.mapNotNull { NowPlayingListener.label(context, it) }.sorted() +
+        listOfNotNull("nearby songs".takeIf { nearby }, "casting".takeIf { cast })).joinToString()
         .ifEmpty { if (newAppsOn) "New apps turn on automatically" else "None chosen yet" }
 
 @Composable
 private fun ConnectionStatus(s: Settings, status: Status, track: Track?) = when (status.link) {
     is LinkState.Ready -> Connection(Light.GOOD, "Backpack connected", if (status.progress != null) "Sending…" else when (status.showing) {
         Showing.COVER -> track?.label?.ifBlank { null } ?: "Showing the current cover"
+        Showing.PICTURE -> "Showing what you chose"
         Showing.NORMAL -> "Showing its normal picture"
         Showing.BLANK -> "Dark"
         Showing.NOTHING -> "Nothing sent yet"
@@ -92,7 +98,7 @@ private fun MusicAccess() {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Allow access to the current song", style = MaterialTheme.typography.titleSmall)
-            Text("Android shares the song and its cover only with apps that have notification access. Your notifications are not read.")
+            Text("Android shares the song and its cover only with apps that have notification access. Your notifications are ignored, except Now Playing's if you turn on songs playing nearby.")
             Button({
                 context.startActivity(Intent(ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
                     .putExtra(EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, NowPlayingListener.component(context).flattenToString()))

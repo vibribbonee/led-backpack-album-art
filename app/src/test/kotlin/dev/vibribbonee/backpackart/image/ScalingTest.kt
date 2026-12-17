@@ -26,4 +26,14 @@ class ScalingTest {
         assertTrue(seen(1f) > 0x80)
         assertTrue(seen(2.6f) < 0x80)
     }
+
+    @Test fun `auto contrast widens dull covers and leaves the rest`() {
+        fun cover(vararg grey: Int) = PanelPicture(10, 10, listOf(GifEncoder.Frame(IntArray(100) { grey[it * grey.size / 100] * 0x10101 }, 0)))
+        val dull = cover(60, 180).stretched().frames[0].rgb
+        assertEquals(0, dull[0] and 255)
+        assertTrue(dull[99] and 255 > 200)
+        val full = cover(0, 255)
+        assertTrue(full.stretched() === full)
+        assertEquals(0, cover(0, 0).stretched().frames[0].rgb[0])
+    }
 }

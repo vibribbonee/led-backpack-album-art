@@ -82,6 +82,8 @@ class BackpackService : Service() {
             }
             scope.launch { manageLink() }
             scope.launch { managePicture() }
+            scope.launch { manageCast() }
+            scope.launch { store.flow.map { it.nearby }.distinctUntilChanged().collect { if (!it) Nearby.clear() } }
             scope.launch { for (a in actions) perform(a) }
         }
         return START_STICKY
@@ -90,6 +92,7 @@ class BackpackService : Service() {
     override fun onDestroy() {
         scope.cancel()
         _status.value = Status(message = _status.value.message)
+        _pinned.value = null
     }
 
     private suspend fun manageLink() {
@@ -114,12 +117,12 @@ class BackpackService : Service() {
 
     private suspend fun managePicture() {
         val size = link.state.map { (it as? LinkState.Ready)?.let { r -> r.width to r.height } }.distinctUntilChanged()
-        combine(size, NowPlayingListener.track, store.flow, ownCovers.flow, redraw) { sz, t, s, own, n ->
+        combine(size, Songs.track, store.flow, ownCovers.flow, combine(redraw, _pinned, ::Pair)) { sz, t, s, own, (n, pin) ->
             val track = t?.takeIf { s.enabled && (it.playing || s.showWhilePaused) }
             Wanted(
                 size = sz, song = track?.let(::Song), own = track?.let { OwnCover.find(own, it) }, crop = s.crop, scaling = s.scaling, gamma = s.gamma,
                 findMissing = s.findMissing, findAnimated = s.findAnimated, lastFmKey = s.lastFmKey,
-                blankWhenIdle = s.blankWhenIdle, redraw = n,
+                blankWhenIdle = s.blankWhenIdle, autoContrast = s.autoContrast, pinned = pin, redraw = n,
             )
         }.distinctUntilChanged().collectLatest { w ->
             try {
@@ -133,6 +136,16 @@ class BackpackService : Service() {
                 if (link.state.value is LinkState.Ready) { delay(5000); redraw.value++ }
             }
         }
+    }
+
+    /** Only looks around while it matters: the backpack is there and the phone itself is quiet. */
+    private suspend fun manageCast() {
+        combine(store.flow, link.state, NowPlayingListener.track) { s, l, t -> s.cast && l is LinkState.Ready && t?.playing != true }
+            .distinctUntilChanged().collectLatest { look ->
+                if (!look) return@collectLatest
+                delay(2000) // not for every pause between songs
+                quietly { CastWatcher.run(this) }
+            }
     }
 
     private suspend fun perform(a: Action) {
@@ -210,6 +223,13 @@ class BackpackService : Service() {
 
         private val _status = MutableStateFlow(Status())
         val status: StateFlow<Status> = _status
+        private val _pinned = MutableStateFlow<PanelPicture?>(null)
+        val pinned: StateFlow<PanelPicture?> = _pinned
+        /** Shows [p] until it is taken away again with null. */
+        fun pin(p: PanelPicture?) {
+            _pinned.value = p
+            if (p == null) perform(Action.DropCover(Director.PINNED)) // its program, if it was too long for a preview
+        }
         private val actions = Channel<Action>(Channel.BUFFERED)
 
         fun perform(a: Action) { actions.trySend(a) }

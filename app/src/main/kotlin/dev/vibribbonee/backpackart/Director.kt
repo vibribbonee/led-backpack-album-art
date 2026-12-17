@@ -48,6 +48,9 @@ data class Wanted(
     val findAnimated: Boolean = false,
     val lastFmKey: String = "",
     val blankWhenIdle: Boolean = false,
+    val autoContrast: Boolean = false,
+    /** Something the user chose to show now, whatever is playing. */
+    val pinned: PanelPicture? = null,
     val redraw: Int = 0,
 )
 
@@ -77,6 +80,7 @@ class Director(
         if (w.size != lastSize) { forget(); keys = null; refused.clear(); lastSize = w.size }
         if (w.size == null) return status.update { it.copy(showing = Showing.NOTHING, picture = null, progress = null) }
         val wait = when {
+            w.pinned != null -> 0L
             w.song != null -> SKIP_GRACE_MS // skipping through songs should not send every cover
             // After a reconnect the saved program is already showing, so there is nothing to keep up.
             w.blankWhenIdle && onPanel == null -> SKIP_GRACE_MS
@@ -86,7 +90,7 @@ class Director(
             launch { rememberNormal() }
             delay(wait)
         }
-        if (w.song == null) showIdle(w) else showCover(w)
+        if (w.pinned != null) showPinned(w.pinned, w.gamma) else if (w.song == null) showIdle(w) else showCover(w)
         dropUnwanted()
     }
 
@@ -120,6 +124,13 @@ class Director(
         status.update { it.copy(showing = what, picture = p, progress = null, message = null) }
     }
 
+    private suspend fun showPinned(p: PanelPicture, gamma: Float) {
+        if (!p.animated) return show(p, gamma, Showing.PICTURE)
+        if (p.encode(gamma).size > Packets.MAX_PREVIEW) show(p.first(), gamma, Showing.PICTURE) // something to see while the rest is sent
+        if (showAnimation(p, gamma, PINNED)) status.update { it.copy(showing = Showing.PICTURE) }
+        else status.update { it.copy(message = "The backpack did not take the animation, so this is its first frame") }
+    }
+
     private suspend fun showCover(w: Wanted) {
         val own = covers.own(w)
         if (own != null && !own.animated) return show(own, w.gamma)
@@ -130,7 +141,7 @@ class Director(
         if (moving != null) {
             val name = w.own?.key ?: "found:${OwnCover.songKey(w.song!!.track)}"
             if (showAnimation(moving, w.gamma, name)) return
-            if (local == null) return show(PanelPicture(moving.width, moving.height, moving.frames.take(1)), w.gamma)
+            if (local == null) return show(moving.first(), w.gamma)
         }
         if (local != null) return
         covers.missing(w)?.let { return show(it, w.gamma) }
@@ -156,6 +167,8 @@ class Director(
             val about = keyStart(COVER, name)
             val saved = keys.entries.firstOrNull { it.value.contentEquals(about + digest) }?.key
             val slot = saved ?: slotFor(about, keys) ?: return false
+            // Replacing the program that is on show would let the saved one through.
+            if (saved == null && slot - 1 == memory.now.slotOnShow) send(p.first(), gamma, status.value.showing)
             forget()
             if (saved != null) panel.request(Packets.showStored(saved)) else store(slot, p, file, about + digest, stay = true)
             onPanel = file
@@ -250,6 +263,9 @@ class Director(
         const val ART_GRACE_MS = 1500L
         /** Leaves room for the programs people save in the vendor app. */
         const val MAX_SAVED_COVERS = 8
+
+        /** The name under which a long animation the user shows is saved. */
+        const val PINNED = "pinned"
 
         // Our keys: a mark, what it is, whose it is (8 bytes), which version (8 bytes).
         private val MARK = byteArrayOf('B'.code.toByte(), 'P'.code.toByte(), 'A'.code.toByte())

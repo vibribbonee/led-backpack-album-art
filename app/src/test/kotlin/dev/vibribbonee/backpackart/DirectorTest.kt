@@ -233,4 +233,19 @@ class DirectorTest {
         assertEquals(setOf(59, 60), backpack.keys.keys)
         assertEquals(59, memory.now.defaultSlot)
     }
+
+    @Test fun `what the user shows stays over the music and leaves nothing behind`() = runTest {
+        covers.local = still(1); director.update(playing("One"))
+        val mine = large(5)
+        director.update(playing("Two").copy(pinned = mine))
+        assertEquals(Showing.PICTURE, status.value.showing)
+        assertEquals(1, backpack.keys.size)
+        director.update(playing("Three").copy(pinned = large(6)))
+        assertEquals("the next one takes the same program", 1, backpack.keys.size)
+        director.dropSaved(Director.PINNED)
+        director.update(playing("Three"))
+        assertEquals(Showing.COVER, status.value.showing)
+        assertEquals(0, backpack.keys.size)
+        assertEquals(0, backpack.flashes)
+    }
 }

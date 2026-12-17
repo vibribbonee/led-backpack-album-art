@@ -4,7 +4,8 @@ import dev.vibribbonee.backpackart.ble.LinkState
 import dev.vibribbonee.backpackart.image.PanelPicture
 import dev.vibribbonee.backpackart.protocol.Packets
 
-enum class Showing { NOTHING, COVER, NORMAL, BLANK }
+/** PICTURE is one the user chose to show now. */
+enum class Showing { NOTHING, COVER, PICTURE, NORMAL, BLANK }
 
 data class Status(
     val link: LinkState = LinkState.Off,

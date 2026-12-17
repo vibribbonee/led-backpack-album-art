@@ -35,6 +35,7 @@ internal fun MusicApps(s: Settings, store: SettingsStore) {
         s.seenApps.mapNotNull { id -> NowPlayingListener.label(context, id)?.let { id to it } }.sortedBy { it.second.lowercase() }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Heading("Music apps")
         Hint("Only apps that are on reach your backpack. An app appears here once it plays something.")
         Toggle("Turn on new apps automatically", if (s.newAppsOn) "Turn off the ones you do not want" else "Off: you are asked the first time an app plays", s.newAppsOn) { on ->
             store.update { it.copy(newAppsOn = on) }
@@ -44,5 +45,11 @@ internal fun MusicApps(s: Settings, store: SettingsStore) {
         }
         if (apps.isNotEmpty()) HorizontalDivider()
         for ((id, label) in apps) key(id) { Toggle(label, null, s.follows(id)) { on -> store.update { it.answer(id, on) } } }
+
+        Spacer(Modifier.height(8.dp))
+        Heading("Around you")
+        Hint("Used while your own music is quiet.")
+        Toggle("Songs playing nearby", "For Pixel phones with Now Playing. Reads only its notification, and looks up the cover online", s.nearby) { on -> store.update { it.copy(nearby = on) } }
+        Toggle("Casting on your Wi-Fi", "Shows what Google Cast speakers and TVs are playing. It cannot change what they play", s.cast) { on -> store.update { it.copy(cast = on) } }
     }
 }

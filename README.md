@@ -12,8 +12,10 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Returns to the backpack's normal picture when the music stops, or goes dark if you prefer.
 - Saves your own image, GIF or short video on the backpack as that normal picture.
 - Your own GIF, picture or video for a song or a whole album, from a file or a link.
-- Three picture styles: sharp (the default), smooth, and pixel for pixel art.
-- Optionally looks for missing covers online (Deezer, TheAudioDB, MusicBrainz) and animated ones (Last.fm, needs an API key from a paid Last.fm Pro account since December 2026). Both are off by default.
+- Shows text, a picture, a GIF or a video right away, without a song.
+- Three picture styles: sharp (the default), smooth, and pixel for pixel art. Contrast is adjustable, with a preview.
+- Can follow songs playing around you (Pixel phones with Now Playing) and what is being cast on your Wi-Fi. Both are new, off by default and not yet tried with a real song or Cast device.
+- Optionally looks for missing covers online (Deezer, TheAudioDB, MusicBrainz) and animated ones (Apple Music, no account needed; many albums have none). Last.fm is an extra source for animated covers if you have an API key from a paid Last.fm Pro account. All off by default.
 - Sets the brightness, and sets, uses or removes the backpack's own 6-digit password.
 
 Covers are sent as a temporary preview and do not use up your saved programs. Animations over about 19 KB do not fit in a preview, so the app saves up to 8 of them in free programs and reuses those.
@@ -24,7 +26,7 @@ You need Android 12 or newer. Build the APK (below) and install it, then:
 
 1. Disconnect the backpack in LOY SPACE. Only one app can be connected at a time.
 2. Tap **Choose backpack** and allow Nearby devices.
-3. Tap **Open settings** and allow notification access. Android requires it for reading the current song; the app does not read your notifications. If the switch is greyed out, open the app's info page, then ⋮ → **Allow restricted settings**.
+3. Tap **Open settings** and allow notification access. Android requires it for reading the current song; the app ignores your notifications, except Now Playing's if you turn on songs playing nearby. If the switch is greyed out, open the app's info page, then ⋮ → **Allow restricted settings**.
 
 Turn **Show album art** off when you want to use LOY SPACE again.
 
