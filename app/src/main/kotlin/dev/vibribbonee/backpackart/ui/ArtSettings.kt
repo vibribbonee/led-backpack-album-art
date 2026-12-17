@@ -11,11 +11,13 @@ import dev.vibribbonee.backpackart.SettingsStore
 import dev.vibribbonee.backpackart.Status
 import dev.vibribbonee.backpackart.image.Scaling
 
+/** How covers are drawn. */
 @Composable
-internal fun ArtSettings(s: Settings, status: Status, store: SettingsStore) {
+internal fun PictureLook(s: Settings, status: Status, store: SettingsStore) {
     var gamma by remember(s.gamma) { mutableFloatStateOf(s.gamma) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Heading("Album art")
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Changes show here as soon as the backpack has them.
+        status.picture?.let { PanelPreview(it, status.progress, 200.dp) }
         Toggle("Keep showing while paused", null, s.showWhilePaused) { on -> store.update { it.copy(showWhilePaused = on) } }
         Toggle("Fill the panel", "Cuts off the edges of covers that are not square", s.crop) { on -> store.update { it.copy(crop = on) } }
         Column {
@@ -40,6 +42,13 @@ internal fun ArtSettings(s: Settings, status: Status, store: SettingsStore) {
             Text("Contrast")
             Slider(gamma, { gamma = it }, valueRange = 1f..2.6f, onValueChangeFinished = { store.update { it.copy(gamma = gamma) } })
         }
+    }
+}
+
+@Composable
+internal fun OnlineCovers(s: Settings, status: Status, store: SettingsStore) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Hint("Covers normally come from your music app. These look further, and are off unless you turn them on.")
         Toggle("Find missing covers online", "Sends the song and artist to Deezer, TheAudioDB and MusicBrainz", s.findMissing) { on -> store.update { it.copy(findMissing = on) } }
         Toggle("Look for animated covers", "Sends every song to Last.fm. Needs an API key from a paid Last.fm Pro account", s.findAnimated) { on -> store.update { it.copy(findAnimated = on) } }
         if (s.findAnimated || s.lastFmKey.isNotEmpty()) {

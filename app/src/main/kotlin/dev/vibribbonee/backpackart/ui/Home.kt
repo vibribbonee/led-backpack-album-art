@@ -1,0 +1,110 @@
+package dev.vibribbonee.backpackart.ui
+
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS
+import android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.BackpackService
+import dev.vibribbonee.backpackart.NowPlayingListener
+import dev.vibribbonee.backpackart.OwnCover
+import dev.vibribbonee.backpackart.OwnCoverStore
+import dev.vibribbonee.backpackart.Settings
+import dev.vibribbonee.backpackart.SettingsStore
+import dev.vibribbonee.backpackart.Showing
+import dev.vibribbonee.backpackart.Status
+import dev.vibribbonee.backpackart.Track
+import dev.vibribbonee.backpackart.ble.LinkState
+
+internal enum class Page(val title: String) {
+    OWN("Your own cover"), LOOK("Picture look"), APPS("Music apps"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Backpack")
+}
+
+/** What you need every day. Everything that is set once has its own page. */
+@Composable
+internal fun ColumnScope.Home(
+    s: Settings, status: Status, track: Track?, store: SettingsStore,
+    nearby: Boolean, canSeeMusic: Boolean, choose: () -> Unit, open: (Page) -> Unit,
+) {
+    val context = LocalContext.current
+    val asking by NowPlayingListener.asking.collectAsState()
+    val locked = status.link == LinkState.PasswordNeeded || status.link == LinkState.PasswordWrong
+
+    PanelPreview(status.picture, status.progress)
+    ConnectionStatus(s, status, track)
+    if (s.address == null) Button(choose, Modifier.fillMaxWidth()) { Text("Choose backpack") }
+    else Toggle("Show album art", null, s.enabled) { on ->
+        store.update { it.copy(enabled = on) }
+        if (on && !nearby) choose() else BackpackService.start(context)
+    }
+    if (locked) Password(s, status, store)
+    if (!canSeeMusic) MusicAccess()
+    asking?.let { NewApp(it, store) }
+    (status.link as? LinkState.Ready)?.let { Brightness(it) }
+
+    Card(Modifier.fillMaxWidth()) {
+        if (track != null && OwnCover.songKey(track) != null) {
+            val own by remember { OwnCoverStore.get(context) }.flow.collectAsState()
+            PageRow(Page.OWN.title, if (OwnCover.find(own, track) != null) "In use for ${track.title}" else "Choose one for ${track.title}") { open(Page.OWN) }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        }
+        PageRow(Page.LOOK.title, s.lookSummary()) { open(Page.LOOK) }
+        PageRow(Page.APPS.title, remember(s.seenApps, s.allowedApps, s.ignoredApps, s.newAppsOn) { s.appsSummary(context) }) { open(Page.APPS) }
+        PageRow(Page.IDLE.title, if (s.blankWhenIdle) "Dark screen" else if (s.defaultSlot != null) "Your own picture" else "The backpack's normal picture") { open(Page.IDLE) }
+        PageRow(Page.ONLINE.title, when {
+            s.findMissing && s.findAnimated -> "Missing and animated covers"
+            s.findMissing -> "Missing covers"
+            s.findAnimated -> "Animated covers"
+            else -> "Off"
+        }) { open(Page.ONLINE) }
+        PageRow(Page.BACKPACK.title, if (s.address == null) "Not chosen yet" else if (s.password.isEmpty()) "No password" else "Password on") { open(Page.BACKPACK) }
+    }
+}
+
+private fun Settings.lookSummary() = scaling.name.lowercase().replaceFirstChar { it.uppercase() } + if (crop) ", fills the panel" else ", whole cover"
+
+private fun Settings.appsSummary(context: Context) =
+    seenApps.filter { follows(it) }.mapNotNull { NowPlayingListener.label(context, it) }.sorted().joinToString()
+        .ifEmpty { if (newAppsOn) "New apps turn on automatically" else "None chosen yet" }
+
+@Composable
+private fun ConnectionStatus(s: Settings, status: Status, track: Track?) = when (status.link) {
+    is LinkState.Ready -> Connection(Light.GOOD, "Backpack connected", if (status.progress != null) "Sending…" else when (status.showing) {
+        Showing.COVER -> track?.label?.ifBlank { null } ?: "Showing the current cover"
+        Showing.NORMAL -> "Showing its normal picture"
+        Showing.BLANK -> "Dark"
+        Showing.NOTHING -> "Nothing sent yet"
+    })
+    LinkState.Searching -> Connection(Light.WAITING, "Looking for the backpack", "Turn it on, and close LOY SPACE: only one app can be connected.")
+    LinkState.PasswordNeeded -> Connection(Light.BAD, "Backpack locked", "Enter its password below.")
+    LinkState.PasswordWrong -> Connection(Light.BAD, "Backpack locked", "That password is not right. Enter it again below.")
+    LinkState.Off -> Connection(Light.OFF, "Backpack not connected", if (s.address == null) "Choose your backpack to start." else "LOY SPACE can connect now.")
+}
+
+@Composable
+private fun MusicAccess() {
+    val context = LocalContext.current
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Allow access to the current song", style = MaterialTheme.typography.titleSmall)
+            Text("Android shares the song and its cover only with apps that have notification access. Your notifications are not read.")
+            Button({
+                context.startActivity(Intent(ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, NowPlayingListener.component(context).flattenToString()))
+            }) { Text("Open settings") }
+        }
+    }
+}
+
+/** Keeps to the last song when the music stops, so a file being chosen still has a place to go. */
+@Composable
+internal fun OwnCoverPage(track: Track?, s: Settings, status: Status) {
+    var last by remember { mutableStateOf(track) }
+    LaunchedEffect(track) { if (track != null) last = track }
+    last?.let { OwnCoverSection(it, s, status) } ?: Hint("Play a song first, then choose a cover for it here.")
+}

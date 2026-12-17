@@ -24,7 +24,7 @@ import kotlin.math.roundToInt
 internal fun Brightness(ready: LinkState.Ready) {
     var level by remember(ready.brightness) { mutableFloatStateOf(ready.brightness.toFloat()) }
     Column {
-        Heading("Brightness")
+        Text("Brightness")
         Slider(level, { level = it }, valueRange = 1f..15f, steps = 13,
             onValueChangeFinished = { BackpackService.perform(Action.Brightness(level.roundToInt())) })
     }

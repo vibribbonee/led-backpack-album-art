@@ -57,8 +57,7 @@ internal fun DefaultPicture(settings: Settings, status: Status, store: SettingsS
             reading = false; failed = chosen == null
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Heading("When nothing is playing")
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Toggle("Dark screen", "The backpack stays on and lights up with the next song", settings.blankWhenIdle) { on -> store.update { it.copy(blankWhenIdle = on) } }
         Text(
             when {
@@ -112,11 +111,11 @@ internal fun OwnCoverSection(track: Track, settings: Settings, status: Status) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Heading("Your own cover")
+        Text(track.label, style = MaterialTheme.typography.titleMedium)
         Text(
             problem ?: when {
                 busy -> "Getting the picture…"
-                current == null -> "Use your own GIF, picture or video for ${track.title}."
+                current == null -> "Use your own GIF, picture or video instead of the normal cover."
                 current.wholeAlbum -> "Using your own cover for this album."
                 else -> "Using your own cover for this song."
             },

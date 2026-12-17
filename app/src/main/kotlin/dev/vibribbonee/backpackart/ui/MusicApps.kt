@@ -35,11 +35,7 @@ internal fun MusicApps(s: Settings, store: SettingsStore) {
         s.seenApps.mapNotNull { id -> NowPlayingListener.label(context, id)?.let { id to it } }.sortedBy { it.second.lowercase() }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Heading("Music apps")
-        Text(
-            "Only apps that are on reach your backpack. An app appears here once it plays something.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Hint("Only apps that are on reach your backpack. An app appears here once it plays something.")
         Toggle("Turn on new apps automatically", if (s.newAppsOn) "Turn off the ones you do not want" else "Off: you are asked the first time an app plays", s.newAppsOn) { on ->
             store.update { it.copy(newAppsOn = on) }
         }

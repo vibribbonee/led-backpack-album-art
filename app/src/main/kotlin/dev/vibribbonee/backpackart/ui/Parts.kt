@@ -15,10 +15,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.R
 import dev.vibribbonee.backpackart.image.PanelPicture
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -51,16 +55,31 @@ internal fun Toggle(title: String, detail: String?, on: Boolean, enabled: Boolea
     }
 }
 
+@Composable
+internal fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** Opens a page. [detail] says how it is set now, so most questions need no tap. */
+@Composable
+internal fun PageRow(title: String, detail: String, open: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(painterResource(R.drawable.ic_next), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 /** What is on the backpack, drawn as separate LEDs. */
 @Composable
-internal fun PanelPreview(p: PanelPicture?, progress: Float? = null) {
+internal fun PanelPreview(p: PanelPicture?, progress: Float? = null, widest: Dp = 280.dp) {
     var frame by remember(p) { mutableIntStateOf(0) }
     if (p != null && p.animated) LaunchedEffect(p) {
         while (true) { delay(p.frames[frame].delayMs.toLong()); frame = (frame + 1) % p.frames.size }
     }
     val image = remember(p, frame) { p?.let { bitmapOf(it, frame).asImageBitmap() } }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color.Black).padding(10.dp)) {
+        Box(Modifier.widthIn(max = widest).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color.Black).padding(10.dp)) {
             Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (p == null) "Backpack panel" else "Cover on the backpack" }) {
                 if (image == null || p == null) return@Canvas
                 drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.None)
