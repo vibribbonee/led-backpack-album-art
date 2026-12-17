@@ -25,13 +25,15 @@ Covers are sent as a temporary preview and do not use up your saved programs. An
 
 ## Install
 
-You need Android 12 or newer. Build the APK (below) and install it, then:
+You need Android 12 or newer. Download the APK from the [latest release](https://github.com/vibribbonee/led-backpack-album-art/releases/latest) and install it, then:
 
 1. Disconnect the backpack in LOY SPACE. Only one app can be connected at a time.
 2. Tap **Choose backpack** and allow Nearby devices.
 3. Tap **Open settings** and allow notification access. Android requires it for reading the current song; the app ignores your notifications, except Now Playing's if you turn on songs playing nearby. If the switch is greyed out, open the app's info page, then ⋮ → **Allow restricted settings**.
 
 Turn **Show album art** off when you want to use LOY SPACE again.
+
+The app tells you about new versions and installs them when you tap **Update**. The first time, Android asks you to allow installs from this app. For this it asks GitHub for the latest release when you open the app, at most twice a day; you can turn that off under **About and updates**.
 
 ## Password
 

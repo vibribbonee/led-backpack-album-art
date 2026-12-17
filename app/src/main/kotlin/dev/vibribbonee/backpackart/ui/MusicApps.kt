@@ -50,6 +50,7 @@ internal fun MusicApps(s: Settings, store: SettingsStore) {
         Heading("Around you")
         Hint("Used while your own music is quiet.")
         Toggle("Songs playing nearby", "For Pixel phones with Now Playing. Reads only its notification, and looks up the cover online", s.nearby) { on -> store.update { it.copy(nearby = on) } }
+        NearbyHidden(s)
         Toggle("Casting on your Wi-Fi", "Shows what Google Cast speakers and TVs are playing. It cannot change what they play", s.cast) { on -> store.update { it.copy(cast = on) } }
     }
 }

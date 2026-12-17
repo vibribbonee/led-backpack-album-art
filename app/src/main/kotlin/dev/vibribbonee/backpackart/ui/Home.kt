@@ -20,10 +20,11 @@ import dev.vibribbonee.backpackart.SettingsStore
 import dev.vibribbonee.backpackart.Showing
 import dev.vibribbonee.backpackart.Status
 import dev.vibribbonee.backpackart.Track
+import dev.vibribbonee.backpackart.Updater
 import dev.vibribbonee.backpackart.ble.LinkState
 
 internal enum class Page(val title: String) {
-    SHOW("Show something now"), OWN("Your own covers"), DAY("Brightness through the day"), PROGRAMS("Saved on the backpack"), LOOK("Picture look"), APPS("Music sources"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Backpack")
+    SHOW("Show something now"), OWN("Your own covers"), DAY("Brightness through the day"), PROGRAMS("Saved on the backpack"), LOOK("Picture look"), APPS("Music sources"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Backpack"), ABOUT("About and updates")
 }
 
 /** What you need every day. Everything that is set once has its own page. */
@@ -36,6 +37,8 @@ internal fun ColumnScope.Home(
     val asking by NowPlayingListener.asking.collectAsState()
     val locked = status.link == LinkState.PasswordNeeded || status.link == LinkState.PasswordWrong
 
+    val updater = remember { Updater.get(context) }
+    val update by updater.status.collectAsState()
     PanelPreview(remember(status.picture, s.gamma) { status.picture?.asSeen(s.gamma) }, status.progress)
     ConnectionStatus(s, status, track)
     if (s.address == null) Button(choose, Modifier.fillMaxWidth()) { Text("Choose backpack") }
@@ -46,6 +49,8 @@ internal fun ColumnScope.Home(
     if (locked) Password(s, status, store)
     if (!canSeeMusic) MusicAccess()
     asking?.let { NewApp(it, store) }
+    if (canSeeMusic) NearbyHidden(s)
+    NewVersion(updater, update)
     (status.link as? LinkState.Ready)?.let {
         if (!it.on) Button({ BackpackService.perform(Action.Power(true)) }, Modifier.fillMaxWidth()) { Text("Turn the screen on") }
         Brightness(it, s, status)
@@ -77,6 +82,7 @@ internal fun ColumnScope.Home(
         }) { open(Page.ONLINE) }
         if (s.address != null) PageRow(Page.PROGRAMS.title, status.programs?.let { "${it.size} pictures" } ?: "See, show and delete pictures") { open(Page.PROGRAMS) }
         PageRow(Page.BACKPACK.title, if (s.address == null) "Not chosen yet" else if (s.password.isEmpty()) "No password" else "Password on") { open(Page.BACKPACK) }
+        PageRow(Page.ABOUT.title, update.newer?.let { "Version ${it.version} is available" } ?: "Version ${updater.installed}") { open(Page.ABOUT) }
     }
 }
 
@@ -111,10 +117,25 @@ private fun MusicAccess() {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Allow access to the current song", style = MaterialTheme.typography.titleSmall)
             Text("Android shares the song and its cover only with apps that have notification access. Your notifications are ignored, except Now Playing's if you turn on songs playing nearby.")
-            Button({
-                context.startActivity(Intent(ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                    .putExtra(EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, NowPlayingListener.component(context).flattenToString()))
-            }) { Text("Open settings") }
+            Button({ openMusicAccess(context) }) { Text("Open settings") }
+        }
+    }
+}
+
+private fun openMusicAccess(context: Context) = context.startActivity(Intent(ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+    .putExtra(EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, NowPlayingListener.component(context).flattenToString()))
+
+/** Only while songs playing nearby are on and Android keeps them from us. */
+@Composable
+internal fun NearbyHidden(s: Settings) {
+    val context = LocalContext.current
+    val hidden by NowPlayingListener.hidden.collectAsState()
+    if (!s.nearby || !hidden) return
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Songs playing nearby cannot be seen", style = MaterialTheme.typography.titleSmall)
+            Text("Android hides silent notifications from this app, and Now Playing's is one of them. Open settings and turn on Silent.")
+            Button({ openMusicAccess(context) }) { Text("Open settings") }
         }
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.ui.About
 import dev.vibribbonee.backpackart.ui.DayPage
 import dev.vibribbonee.backpackart.ui.DefaultPicture
 import dev.vibribbonee.backpackart.ui.Home
@@ -51,6 +52,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         resumed.intValue++ // permissions may have changed in system settings
         BackpackService.start(this)
+        Updater.get(this).opened()
+        NowPlayingListener.lookAgain()
     }
 }
 
@@ -112,6 +115,7 @@ private fun App(resumed: Int) {
                 Page.APPS -> MusicApps(settings, store)
                 Page.IDLE -> DefaultPicture(settings, status, store)
                 Page.ONLINE -> OnlineCovers(settings, status, store)
+                Page.ABOUT -> About()
                 Page.BACKPACK -> {
                     Text(settings.name ?: "No backpack chosen", style = MaterialTheme.typography.titleMedium)
                     Panel(status)

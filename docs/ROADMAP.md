@@ -9,7 +9,7 @@ Finished items are removed; the worklog and git history keep them.
 
 ## Worth doing
 
-- Update from within the app. Needs releases that can be downloaded without an account.
+- Several backpacks at once. Each needs its own connection, slots, saved programs and brightness; `BackpackService` and `Settings` assume one.
 - Battery estimate. The backpack does not report its battery, so this has to come from brightness, how bright the pictures are, time, and what the user says about charging. The power bank may charge the phone as well, so count what the phone took in.
 - Safety net for a lost connection: the play command takes a fixed time (`play_fixed_time`), so the backpack might return to its normal picture by itself if the phone disappears.
 - Run the tests on GitHub.

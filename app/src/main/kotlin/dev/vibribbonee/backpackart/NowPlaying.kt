@@ -82,13 +82,24 @@ class NowPlayingListener : NotificationListenerService() {
         sessions.addOnActiveSessionsChangedListener(onSessions, me, handler)
         watch(sessions.getActiveSessions(me))
         _connected.value = true
+        running = this
         scope?.cancel()
         scope = MainScope().also { s -> s.launch { store.flow.map { Triple(it.allowedApps, it.ignoredApps, it.newAppsOn) }.distinctUntilChanged().collect { refresh() } } }
         // A song may have been named before this started, or before it was turned on.
-        scope?.launch { store.flow.map { it.nearby }.distinctUntilChanged().collect { on -> if (on) runCatching { activeNotifications?.forEach(::onNotificationPosted) } } }
+        scope?.launch { store.flow.map { it.nearby }.distinctUntilChanged().collect { look() } }
+    }
+
+    /** Looks at what is there already, and whether Android hides it all. */
+    private fun look() {
+        if (!store.now.nearby) return
+        val all = runCatching { activeNotifications }.getOrNull() ?: return
+        _hidden.value = all.isEmpty()
+        // Each time the app opens, so only a song that is not known yet: it would otherwise stay for longer.
+        if (Nearby.track.value == null) all.forEach(::onNotificationPosted)
     }
 
     override fun onListenerDisconnected() {
+        running = null
         scope?.cancel(); scope = null
         sessions.removeOnActiveSessionsChangedListener(onSessions)
         watch(emptyList())
@@ -97,6 +108,7 @@ class NowPlayingListener : NotificationListenerService() {
 
     // Android hands over every silent notification. All but the one from Now Playing are dropped unread.
     override fun onNotificationPosted(n: StatusBarNotification?) {
+        if (n != null) _hidden.value = false
         if (n == null || !store.now.nearby || !Nearby.isSong(n.packageName, n.notification.channelId)) return
         Nearby.heard(n.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(), Nearby.format(this))
         forgetNearby?.cancel()
@@ -155,6 +167,15 @@ class NowPlayingListener : NotificationListenerService() {
         val asking: StateFlow<String?> = _asking
         private val _connected = MutableStateFlow(false)
         val connected: StateFlow<Boolean> = _connected
+        private val _hidden = MutableStateFlow(false)
+        /**
+         * Android shows us no notification at all, so songs playing nearby cannot work. Version 0.1.0 asked for that, and
+         * Android remembers it per phone. Only the user can allow silent ones again.
+         */
+        val hidden: StateFlow<Boolean> = _hidden
+        private var running: NowPlayingListener? = null
+        /** The user may have changed it just now. */
+        fun lookAgain() { running?.look() }
 
         /** The name people know an app by, or null when it is not installed. */
         fun label(context: Context, app: String): String? = context.packageManager.run {
