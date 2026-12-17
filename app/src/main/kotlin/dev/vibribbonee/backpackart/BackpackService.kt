@@ -141,7 +141,8 @@ class BackpackService : Service() {
             Wanted(
                 size = sz, song = track?.let(::Song), own = track?.let { OwnCover.find(own, it) }, crop = s.crop, scaling = s.scaling, gamma = s.gamma,
                 findMissing = s.findMissing, findAnimated = s.findAnimated, lastFmKey = s.lastFmKey,
-                blankWhenIdle = s.blankWhenIdle || s.clockWhenIdle, // dark for a song without a cover autoContrast = s.autoContrast, smoothCovers = s.smoothCovers,
+                blankWhenIdle = s.blankWhenIdle || s.clockWhenIdle, // dark for a song without a cover
+                autoContrast = s.autoContrast, smoothCovers = s.smoothCovers,
                 pinned = if (screen.pin == Pin.Clock) screen.clock?.let(Pin::Picture) else screen.pin,
                 dark = screen.dark, clock = screen.clock.takeIf { s.clockWhenIdle }, redraw = screen.redraw,
             )
