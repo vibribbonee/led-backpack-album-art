@@ -23,7 +23,6 @@ class PacketsTest {
         check("info", 1, Packets.hello(""))
         check("info_key", 1, Packets.hello("123456"))
         check("get_play", 3, Packets.getPlayback())
-        check("get_keys", 4, Packets.getStoredKeys())
         check("play", 5, Packets.play(1, 0, listOf(12)))
         check("loop", 5, Packets.play(0, 1, listOf(1, 2, 3)))
         check("light", 2, Packets.brightness(6))
@@ -68,6 +67,9 @@ class PacketsTest {
         val r = ReplyReader().feed(reply(0x83, bytes(0x35, 129, long.size) + long)).single()
         assertEquals((1..10).toSet(), r.storedKeys!!.keys)
         assertArrayEquals(key, r.storedKeys!![10])
+        val blank = bytes(0x35, 21, 7) + ByteArray(20)
+        assertEquals(emptySet<Int>(), ReplyReader().feed(reply(0x83, blank)).single().storedKeys!!.keys)
+        assertNull(ReplyReader().feed(reply(0x83, bytes(0x35, 4, 1, 2, 3, 4))).single().storedKeys)
         val p = ReplyReader().feed(reply(0x83, bytes(0x36, 4, 0, 1, 0, 4))).single().playback
         assertEquals(Playback(0, 1, listOf(1, 5)), p)
     }

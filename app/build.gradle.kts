@@ -33,6 +33,8 @@ android {
     }
 
     buildTypes {
+        // Same key as release, so the two replace each other on a phone without losing settings.
+        debug { if (signing.isNotEmpty()) signingConfig = signingConfigs.getByName("release") }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

@@ -23,7 +23,7 @@ const cases={
  light:[{cmd:{light:{type:0,value_fix:6}},sno:2}], power:[{cmd:{power:{type:1}},sno:2}],
  pwd_verify:[{cmd:{pwd:{type:0,val:'123456'}},sno:9}], pwd_set:[{cmd:{pwd:{type:1,val:'123456'}},sno:9}], pwd_off:[{cmd:{pwd:{type:2}},sno:9}], pwd_on:[{cmd:{pwd:{type:3}},sno:9}], pwd_get:[{cmd:{get:'pwd',type:2},sno:9}],
  del:[{cmd:{delete:{del_ids:[12]}},sno:6}],
- preview_static:[prog(1,{type_pro:1},{gamma:1}),[bmp(grad)]], preview_gif:[prog(1,{type_pro:1},{}),[gif]],
+ preview_static:[prog(1,{type_pro:1,play_fixed_time:32767},{gamma:1}),[bmp(grad)]], preview_gif:[prog(1,{type_pro:1,play_fixed_time:32767},{}),[gif]],
  save_static:[prog(12,{show_now:1},{gamma:1}),[bmp(grad)]], save_gif:[prog(12,{show_now:1},{}),[gif]], save_keyed:[Object.assign(prog(12,{show_now:1},{}),{id_res:'0001020304050607080910111213141516171819'}),[gif]], save_gif_quiet:[prog(12,{},{}),[gif]],
  show_static:[{cmd:{rt_show:{id_pro:1,data_save:1,width:W,height:H,res_show:[{info_pos:{x:0,y:0,w:W,h:H},list_item:[{type_item:'graphic',isGif:1,info_animate:{speed:14,model_normal:1},gamma:1}]}]}},sno:7},[bmp(grad)]],
 };

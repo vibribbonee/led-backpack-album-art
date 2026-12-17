@@ -4,13 +4,13 @@ Finished items are removed; the worklog and git history keep them.
 
 ## Next
 
-- First run on a real backpack. The checks are listed in the worklog.
+- The remaining hardware checks in the worklog.
+- A source for animated covers that does not need Last.fm Pro, or your own GIF for a song or album.
 
 ## Worth doing
 
 - Safety net for a lost connection: the play command takes a fixed time (`play_fixed_time`), so the backpack might return to its normal picture by itself if the phone disappears.
 - Choose which music apps count.
-- Pin your own picture or GIF to a song or album.
 - Quick Settings tile for the main switch.
 
 ## The rest of LOY SPACE

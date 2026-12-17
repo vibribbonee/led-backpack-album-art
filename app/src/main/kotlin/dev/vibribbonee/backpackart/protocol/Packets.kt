@@ -11,6 +11,9 @@ object Packets {
     /** Program slot the firmware treats as a preview: shown at once, not kept in storage. */
     const val PREVIEW_ID = 128 - 1
 
+    /** Programs the vendor app offers, numbered from 1. */
+    const val PROGRAMS = 60
+
     private const val TYPE_SET = 0x02
     private const val TYPE_GET = 0x03
 
@@ -33,6 +36,9 @@ object Packets {
         fun frame(sno: Int) = frame(sno, type, payload)
     }
 
+    /** For experiments from the debug build only. */
+    internal fun raw(type: Int, payload: ByteArray) = Command(type, payload)
+
     private fun set(vararg b: Int) = Command(TYPE_SET, bytes(*b))
     private fun get(vararg b: Int) = Command(TYPE_GET, bytes(*b))
 
@@ -43,7 +49,8 @@ object Packets {
     }
 
     fun getPlayback() = get(0x36, 0)
-    fun getStoredKeys() = get(0x35, 0)
+    /** Without the list of numbers the backpack only answers with a timestamp. */
+    fun getStoredKeys(ids: List<Int>) = Command(TYPE_GET, bytes(0x35, ids.size) + ids.map { (it - 1).toByte() }.toByteArray())
 
     /** @param raw mode and index exactly as reported by [getPlayback]; [ids] are 1-based program numbers. */
     fun play(mode: Int, index: Int, ids: List<Int>) =
@@ -87,7 +94,8 @@ object Packets {
             parts += target + bytes(0x12, 7) + le16(count) + le16(i) + le16(CHUNK) +
                 bytes(0, 0x13) + length(chunk.size) + chunk
         }
-        parts += bytes(0x18, 4, 2, id, 0, 0xFF)
+        // A preview asks for the longest time (32767), or the backpack may go back to its saved programs by itself.
+        parts += if (stored) bytes(0x18, 4, 2, id, 0, 0xFF) else bytes(0x18, 6, 2, id, 0, 1) + le16(0x7FFF)
         if (key != null) {
             require(key.size == 20)
             parts += bytes(0x35, 25, id) + key + bytes(0, 0, 0, 0)

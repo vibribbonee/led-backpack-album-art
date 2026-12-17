@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
@@ -77,7 +78,7 @@ class BackpackLink(private val context: Context) {
                     s.close()
                 }
                 _state.value = LinkState.Searching
-                delay(1000)
+                delay(3000)
             }
         } catch (e: CancellationException) {
             _state.value = LinkState.Off
@@ -99,7 +100,11 @@ class BackpackLink(private val context: Context) {
     }
 
     suspend fun playback(): Playback? = request(Packets.getPlayback()).playback
-    suspend fun storedKeys(): Map<Int, ByteArray> = request(Packets.getStoredKeys()).storedKeys.orEmpty()
+    suspend fun storedKeys(): Map<Int, ByteArray> = (1..Packets.PROGRAMS).chunked(10).flatMap { ids ->
+        // In small groups: asked for all 60 at once, a backpack dropped the connection.
+        request(Packets.getStoredKeys(ids)).storedKeys?.toList()
+            ?: throw BackpackException("The backpack did not say which programs are used")
+    }.toMap()
 
     suspend fun request(command: Packets.Command): Reply = lock.withLock { exchange(command) }
 
@@ -133,10 +138,13 @@ class BackpackLink(private val context: Context) {
         throw BackpackException("The backpack did not answer")
     }
 
-    /** Several packets in flight at once. The first goes alone, as it clears the slot the others fill. */
+    /**
+     * Several packets in flight at once. The first goes alone, as it clears the slot the others fill, and so does
+     * the last: resent data may still be on its way, and "show it" must not overtake that.
+     */
     private suspend fun sendWindowed(s: Session, commands: List<Packets.Command>, onProgress: (Float) -> Unit) {
         exchange(commands.first())
-        val rest = commands.drop(1)
+        val rest = commands.subList(1, commands.size - 1)
         val first = sno
         repeat(rest.size) { nextSno() }
         val done = BooleanArray(rest.size)
@@ -160,9 +168,10 @@ class BackpackLink(private val context: Context) {
                 s.write(rest[next].frame((first + next) and 0xFFFF))
                 sentAt[next] = now()
             } else if (left > 0) {
-                withTimeoutOrNull(100) { s.receive() }?.let(::take)
+                delay(8) // not receive() with a timeout: that can swallow a reply arriving just as it expires
             }
         }
+        exchange(commands.last())
     }
 
     private fun check(r: Reply) {
@@ -190,13 +199,23 @@ class BackpackLink(private val context: Context) {
             gatt = g
             if (background) step("connect", null) { true } else step("connect", 12_000) { true }
             step("mtu", 5000) { g.requestMtu(517) }
-            step("services", 10_000) { g.discoverServices() }
-            val service = g.getService(SERVICE) ?: throw BackpackException("Not a supported backpack")
+            val service = findService(g)
             out = service.getCharacteristic(WRITE)
             val notify = service.getCharacteristic(NOTIFY)
             if (out == null || notify == null) throw BackpackException("Not a supported backpack")
             g.setCharacteristicNotification(notify, true)
             notify.getDescriptor(CCCD)?.let { d -> step("notify", 5000) { writeDescriptor(g, d) } }
+        }
+
+        /** Right after a reconnect Android can report an empty list while the backpack is still settling. */
+        private suspend fun findService(g: BluetoothGatt): BluetoothGattService {
+            repeat(5) { attempt ->
+                delay(if (attempt == 0) 500 else 1500)
+                step("services", 10_000) { g.discoverServices() }
+                g.getService(SERVICE)?.let { return it }
+                Log.i(TAG, "Services so far: ${g.services.map { it.uuid.toString().take(8) }}")
+            }
+            throw BackpackException("Not a supported backpack")
         }
 
         private suspend fun step(name: String, timeout: Long?, start: () -> Boolean) {
@@ -219,6 +238,7 @@ class BackpackLink(private val context: Context) {
         }
 
         suspend fun write(packet: ByteArray) = writeLock.withLock {
+            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "> " + packet.take(60).joinToString("") { "%02x".format(it) } + " (${packet.size})")
             var at = 0
             while (at < packet.size) {
                 val piece = packet.copyOfRange(at, minOf(packet.size, at + chunk))
@@ -248,7 +268,7 @@ class BackpackLink(private val context: Context) {
         }
 
         suspend fun receive(): Reply = replies.receiveCatching().getOrNull() ?: throw BackpackException("Connection lost")
-        fun poll(): Reply? = replies.tryReceive().getOrNull()
+        fun poll(): Reply? = replies.tryReceive().also { if (it.isClosed) throw BackpackException("Connection lost") }.getOrNull()
 
         fun close() {
             gatt?.disconnect(); gatt?.close(); gatt = null
@@ -258,7 +278,8 @@ class BackpackLink(private val context: Context) {
         private fun lost() { replies.close(); events.trySend(-1); written.trySend(-1); closed.trySend(Unit) }
 
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
-            if (newState == BluetoothProfile.STATE_CONNECTED) events.trySend(status) else lost()
+            if (newState == BluetoothProfile.STATE_CONNECTED) events.trySend(status)
+            else { Log.i(TAG, "Disconnected, reason $status"); lost() }
         }
         override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
             // 509 is the largest piece the firmware takes, whatever the connection allows.
@@ -272,13 +293,17 @@ class BackpackLink(private val context: Context) {
         @Deprecated("Called on Android 12 only")
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) = incoming(c.value)
-        private fun incoming(value: ByteArray) { reader.feed(value).forEach { replies.trySend(it) } }
+        private fun incoming(value: ByteArray) {
+            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "< " + value.joinToString("") { "%02x".format(it) })
+            reader.feed(value).forEach { replies.trySend(it) }
+        }
     }
 
     private companion object {
+        /** `adb shell setprop log.tag.BackpackLink DEBUG` logs every packet. */
         const val TAG = "BackpackLink"
         const val WINDOW = 5
-        const val RESEND_MS = 1500L
+        const val RESEND_MS = 3000L
         val SERVICE: UUID = UUID.fromString("0000fff0-0000-1000-8000-00805f9b34fb")
         val NOTIFY: UUID = UUID.fromString("0000fff1-0000-1000-8000-00805f9b34fb")
         val WRITE: UUID = UUID.fromString("0000fff2-0000-1000-8000-00805f9b34fb")

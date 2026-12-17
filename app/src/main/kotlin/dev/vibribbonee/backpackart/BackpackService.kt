@@ -54,7 +54,12 @@ data class Status(
     /** 0..1 while a picture is on its way to the backpack. */
     val progress: Float? = null,
     val message: String? = null,
+    /** How Last.fm last answered. Null until it has been asked. */
+    val lastFm: LastFm? = null,
 )
+
+/** @param problem why it refused [key], or null when it works. */
+data class LastFm(val key: String, val problem: String?)
 
 sealed interface Action {
     class SaveDefault(val picture: PanelPicture) : Action
@@ -62,6 +67,8 @@ sealed interface Action {
     class Brightness(val level: Int) : Action
     class SetPassword(val password: String) : Action
     data object RemovePassword : Action
+    /** Only sent by the debug build. */
+    class Raw(val commands: List<dev.vibribbonee.backpackart.protocol.Packets.Command>) : Action
 }
 
 /** Runs while the switch is on: keeps the backpack connected and decides what it shows. */
@@ -163,23 +170,28 @@ class BackpackService : Service() {
 
     private suspend fun showCover(w: Wanted, track: Track) {
         val pictures = Pictures(w.size!!.first, w.size.second, w.crop)
-        val online = OnlineArt(w.key)
+        // A refused key stays unused until it is changed or the app restarts.
+        val refused = status.value.lastFm?.let { it.key == w.key && it.problem != null } == true
+        val online = OnlineArt(if (refused) "" else w.key) { Log.i(TAG, it) }
         val local = track.art?.let(pictures::still) ?: track.artUri?.let { readUri(it) }?.let(pictures::decode)
         if (local != null) send(local, w)
-        val animated = if (!w.animated) null else lookup("gif", w.key, track) {
+        val animated = if (!w.animated) null else lookup("gif", w.key, track, online) {
             online.animated(track.title, track.artist, track.album) { data -> pictures.decode(data)?.animated == true }
         }?.let(pictures::decode)
         if (animated != null) return send(animated, w)
         if (local != null) return
-        val found = if (!w.missing) null else lookup("still", w.key, track) { online.cover(track.title, track.artist, track.album) }?.let(pictures::decode)
+        val found = if (!w.missing) null else lookup("still", w.key, track, online) { online.cover(track.title, track.artist, track.album) }?.let(pictures::decode)
         if (found != null) send(found, w) else showNormal()
     }
 
     /** Lookups carry on when the song changes, so a slow service never holds up the next cover. */
-    private suspend fun lookup(kind: String, key: String, t: Track, find: () -> ByteArray?): ByteArray? {
+    private suspend fun lookup(kind: String, key: String, t: Track, online: OnlineArt, find: () -> ByteArray?): ByteArray? {
         val id = listOf(kind, key, t.title, t.artist, t.album).joinToString("\u0000")
         val job = lookups.get(id) ?: scope.async(Dispatchers.IO) { runCatching(find).getOrNull() }.also { lookups.put(id, it) }
-        return job.await()
+        val found = job.await()
+        if (found == null && online.failed) lookups.remove(id) // no signal now does not mean no cover later
+        if (online.keyProblem != null || online.keyWorks) _status.update { it.copy(lastFm = LastFm(key, online.keyProblem)) }
+        return found
     }
 
     private suspend fun readUri(uri: String): ByteArray? = withContext(Dispatchers.IO) {
@@ -226,6 +238,7 @@ class BackpackService : Service() {
             when (a) {
                 is Action.Brightness -> link.setBrightness(a.level)
                 is Action.SaveDefault -> saveDefault(a.picture)
+                is Action.Raw -> link.send(a.commands)
                 Action.UseNormal -> {
                     store.now.defaultSlot?.let { link.request(Packets.deleteStored(it)) }
                     store.update { it.copy(defaultSlot = null) }

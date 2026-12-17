@@ -8,6 +8,9 @@ Worked out by reading LOY SPACE 1.2.19 and LOY PLAY 1.7.15. Unless marked **seen
 - Service `FFF0`, write to `FFF2`, notifications on `FFF1`. Ask for a large MTU; the firmware takes pieces of at most 509 bytes.
 - Notifications starting with the text `AT` are not replies.
 
+- **Seen:** right after a reconnect the list of services can be empty. Wait and ask again.
+- **Seen:** previews (number 127) show on the panel, and the saved programs stay listed.
+
 ## Packet
 
 All numbers are little endian.
@@ -39,7 +42,7 @@ Program numbers are one lower on the wire than in the app.
 | Power | set | `04 02 00 on` |
 | What is playing | get | `36 00`. Reply: mode, index, program numbers |
 | Play | set | `36 len mode index numbers…`. Mode 0 loops the list, 1 stays on one |
-| Saved programs | get | `35 00`. Reply: 21 bytes each, number and 20-byte key |
+| Saved programs | get | `35 n numbers…`. Reply: 21 bytes each, number and 20-byte key, blank if unused. **Seen:** ask for 10 at a time; all 60 at once got no answer and the connection dropped |
 | Delete one | set | `08 02 00 number` |
 | Set password, 6 digits | set | `37 07 01 digits` |
 | Remove password | set | `37 01 02` |
@@ -53,7 +56,7 @@ One packet each, in this order. `save` is 1 to keep it, 0 for a preview. Preview
 1. Clear and describe: `08 02 00 num`, `09 01 save`, `0C 01 num`, `1C …` (how long to play), `0D 01 00`, `1D 09 x y w h 00`
 2. Item: `09 01 save`, `0C 01 num`, `0D 01 00`, `0E 01 00`, `14 03 effect speed stay`, `11 04 00 01 00 0A`
 3. Data, 960 bytes at a time: the same four target fields, then `12 07 count index 960 00`, `13 len data`
-4. Show it: `18 04 02 num 00 FF`
+4. Show it: `18 04 02 num 00 FF`, or `18 06 02 num 00 01 time(2)` to set how long. Previews use the longest time, `FF 7F`
 5. Saved programs only, optional: `35 19 num key(20) time(4)`
 
 Data is either a GIF file as it is, or this format:

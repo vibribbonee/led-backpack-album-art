@@ -19,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -106,19 +107,30 @@ private fun App(resumed: Int) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Panel(status)
-            Text(
-                when (val l = status.link) {
-                    is LinkState.Ready -> when (status.showing) {
+            Connection(
+                when (status.link) {
+                    is LinkState.Ready -> Light.GOOD
+                    LinkState.Searching -> Light.WAITING
+                    LinkState.PasswordNeeded, LinkState.PasswordWrong -> Light.BAD
+                    LinkState.Off -> Light.OFF
+                },
+                when (status.link) {
+                    is LinkState.Ready -> "Backpack connected"
+                    LinkState.Searching -> "Looking for the backpack"
+                    LinkState.PasswordNeeded, LinkState.PasswordWrong -> "Backpack locked"
+                    LinkState.Off -> "Backpack not connected"
+                },
+                when (status.link) {
+                    is LinkState.Ready -> if (status.progress != null) "Sending the cover…" else when (status.showing) {
                         Showing.COVER -> track?.label?.ifBlank { null } ?: "Showing the current cover"
                         Showing.NORMAL -> "Showing its normal picture"
-                        Showing.NOTHING -> "Connected"
+                        Showing.NOTHING -> "Nothing sent yet"
                     }
-                    LinkState.Searching -> "Looking for ${settings.name ?: "the backpack"}. Turn it on, and close LOY SPACE: only one app can be connected."
-                    LinkState.PasswordNeeded -> "This backpack has a password. Enter it below."
+                    LinkState.Searching -> "Turn it on, and close LOY SPACE: only one app can be connected."
+                    LinkState.PasswordNeeded -> "Enter its password below."
                     LinkState.PasswordWrong -> "That password is not right. Enter it again below."
-                    LinkState.Off -> if (settings.address == null) "Choose your backpack to start." else "Off. LOY SPACE can connect now."
-                }.let { if (status.progress != null) "Sending…" else it },
-                style = MaterialTheme.typography.titleMedium,
+                    LinkState.Off -> if (settings.address == null) "Choose your backpack to start." else "LOY SPACE can connect now."
+                },
             )
 
             if (settings.address == null) Button(::choose, Modifier.fillMaxWidth()) { Text("Choose backpack") }
@@ -138,7 +150,7 @@ private fun App(resumed: Int) {
             }
             (status.link as? LinkState.Ready)?.let { Brightness(it) }
             DefaultPicture(settings, status)
-            ArtSettings(settings, store)
+            ArtSettings(settings, status, store)
             if (settings.address != null) {
                 Password(settings, status, store)
                 TextButton(::choose) { Text("Use a different backpack") }
@@ -152,6 +164,20 @@ private fun App(resumed: Int) {
             else it.copy(address = address, name = name, enabled = true, password = "", defaultSlot = null, normalPlayback = null)
         }
         BackpackService.start(context)
+    }
+}
+
+private enum class Light(val color: Color) { GOOD(Color(0xFF2E9E4F)), WAITING(Color(0xFFE09A1A)), BAD(Color(0xFFD13B3B)), OFF(Color(0xFF8A8A8A)) }
+
+/** A coloured dot with what it means in words. */
+@Composable
+private fun Connection(light: Light, title: String, detail: String?) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(12.dp).background(light.color, CircleShape))
+        Column {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -255,7 +281,7 @@ private fun DefaultPicture(settings: Settings, status: Status) {
 }
 
 @Composable
-private fun ArtSettings(s: Settings, store: SettingsStore) {
+private fun ArtSettings(s: Settings, status: Status, store: SettingsStore) {
     var gamma by remember(s.gamma) { mutableFloatStateOf(s.gamma) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading("Album art")
@@ -266,12 +292,19 @@ private fun ArtSettings(s: Settings, store: SettingsStore) {
             Slider(gamma, { gamma = it }, valueRange = 1f..2.6f, onValueChangeFinished = { store.update { it.copy(gamma = gamma) } })
         }
         Toggle("Find missing covers online", "Sends the song and artist to Deezer, TheAudioDB and MusicBrainz", s.findMissing) { on -> store.update { it.copy(findMissing = on) } }
-        Toggle("Look for animated covers", "Sends every song to Last.fm. Needs a free API key", s.findAnimated) { on -> store.update { it.copy(findAnimated = on) } }
+        Toggle("Look for animated covers", "Sends every song to Last.fm. Needs an API key from a paid Last.fm Pro account", s.findAnimated) { on -> store.update { it.copy(findAnimated = on) } }
         if (s.findAnimated || s.lastFmKey.isNotEmpty()) {
             var key by remember { mutableStateOf(s.lastFmKey) }
             OutlinedTextField(key, { key = it.trim(); store.update { o -> o.copy(lastFmKey = key) } }, Modifier.fillMaxWidth(),
                 label = { Text("Last.fm API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                 supportingText = { Text("Create one at last.fm/api/account/create") })
+            val answer = status.lastFm?.takeIf { it.key == s.lastFmKey }
+            when {
+                s.lastFmKey.isEmpty() -> Connection(Light.OFF, "Last.fm not connected", "Enter a key to look for animated covers.")
+                answer == null -> Connection(Light.WAITING, "Last.fm not checked yet", "The key is tried with the next song.")
+                answer.problem == null -> Connection(Light.GOOD, "Last.fm connected", null)
+                else -> Connection(Light.BAD, "Last.fm refused the key", "Its reason: ${answer.problem}.")
+            }
         }
     }
 }

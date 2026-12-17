@@ -9,9 +9,10 @@ class Reply(val sno: Int, val error: Int?, val fields: Map<Int, ByteArray>, val 
     val playback: Playback? get() = fields[0x36]?.takeIf { it.size >= 2 }
         ?.let { Playback(it.u8(0), it.u8(1), it.drop(2).map { b -> (b.toInt() and 0xFF) + 1 }) }
 
-    /** Stored program number to its 20-byte key. */
-    val storedKeys: Map<Int, ByteArray>? get() = fields[0x35]?.let { f ->
+    /** Used program numbers with their 20-byte keys. Empty programs come back with a blank key. */
+    val storedKeys: Map<Int, ByteArray>? get() = fields[0x35]?.takeIf { it.size >= 21 }?.let { f ->
         (0..f.size - 21 step 21).associate { f.u8(it) + 1 to f.copyOfRange(it + 1, it + 21) }
+            .filterValues { key -> key.any { it != 0.toByte() } }
     }
 
     companion object {

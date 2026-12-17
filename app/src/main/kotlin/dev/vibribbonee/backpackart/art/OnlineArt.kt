@@ -10,7 +10,12 @@ import java.net.URLEncoder
 import java.text.Normalizer
 
 /** Looks up covers by title, artist and album. Blocking; call it off the main thread. */
-class OnlineArt(private val lastFmKey: String) {
+class OnlineArt(private val lastFmKey: String, private val log: (String) -> Unit = {}) {
+    /** A service could not be reached or refused, so finding nothing does not mean there is nothing. */
+    @Volatile var failed = false; private set
+    /** Why Last.fm turned the key down, in its own words. Null once it answers. */
+    @Volatile var keyProblem: String? = null; private set
+    @Volatile var keyWorks = false; private set
 
     /** A still cover, from the first service that knows the song. */
     fun cover(title: String, artist: String, album: String): ByteArray? {
@@ -25,7 +30,7 @@ class OnlineArt(private val lastFmKey: String) {
     }
 
     /**
-     * An animated cover. Last.fm is the only free service where people upload GIF covers, so this needs a key.
+     * An animated cover. People upload GIF covers to Last.fm. Since December 2026 its API wants a key from a paid Pro account.
      * Its image server returns the original upload when asked for .gif; the caller checks whether it moves.
      */
     fun animated(title: String, artist: String, album: String, accept: (ByteArray) -> Boolean): ByteArray? {
@@ -33,11 +38,21 @@ class OnlineArt(private val lastFmKey: String) {
         return attempt {
             lastFm(title, artist, album).map { it.substringBeforeLast('.') + ".gif" }
                 .distinctBy { it.substringAfterLast('/') }
-                .firstNotNullOfOrNull { url -> attempt { image(url)?.takeIf(accept) } }
+                .also { if (it.isEmpty()) log("Last.fm has no cover for this song") }
+                .firstNotNullOfOrNull { url ->
+                    val data = attempt { image(url) }
+                    val moves = data != null && accept(data)
+                    log("${url.substringAfterLast('/')}: ${data?.size ?: "no"} bytes, starts ${data?.take(4)?.joinToString("") { "%02x".format(it) }}, moves=$moves")
+                    data?.takeIf { moves }
+                }
         }
     }
 
-    private fun <T> attempt(block: () -> T?): T? = try { block() } catch (_: IOException) { null } catch (_: org.json.JSONException) { null }
+    private fun <T> attempt(block: () -> T?): T? = try { block() } catch (e: IOException) {
+        failed = true
+        // Never log the address: it holds the key.
+        log("Lookup failed: ${e.javaClass.simpleName} ${e.message.orEmpty().takeIf { it.startsWith("HTTP ") || it.startsWith("Unexpected") }.orEmpty()}"); null
+    } catch (e: org.json.JSONException) { log("Lookup failed: unexpected answer"); null }
 
     private fun deezer(title: String, artist: String, album: String): ByteArray? {
         for (a in artists(artist)) {
@@ -51,15 +66,17 @@ class OnlineArt(private val lastFmKey: String) {
     }
 
     private fun lastFm(title: String, artist: String, album: String): List<String> {
-        val base = "https://ws.audioscrobbler.com/2.0/?format=json&autocorrect=1&api_key=${enc(lastFmKey)}"
+        val base = "https://$LASTFM_API/2.0/?format=json&autocorrect=1&api_key=${enc(lastFmKey)}"
         return artists(artist).flatMap { a ->
             listOfNotNull(
                 if (album.isBlank()) null else "album" to "&method=album.getInfo&artist=${enc(a)}&album=${enc(album)}",
                 "track" to "&method=track.getInfo&artist=${enc(a)}&track=${enc(plain(title))}",
             ).flatMap { (root, query) ->
-                val r = attempt { json(base + query) }?.optJSONObject(root)
-                val images = (if (root == "track") r?.optJSONObject("album") else r)?.optJSONArray("image")
-                images.rows().map { it.optString("#text") }.reversed()
+                val answer = if (keyProblem != null) null else attempt { json(base + query) }
+                if (answer != null) keyWorks = true
+                val r = answer?.optJSONObject(root)
+                (if (root == "track") r?.optJSONObject("album") else r)?.optJSONArray("image").rows()
+                    .map { it.optString("#text") }.reversed()
                     .filter { it.isNotBlank() && LASTFM_BLANK !in it }.take(1)
             }
         }.distinct()
@@ -116,6 +133,18 @@ class OnlineArt(private val lastFmKey: String) {
                     url = if (next.protocol == "http") URL("https", next.host, next.file) else next
                     return@repeat
                 }
+                if (status != 200 && url.host == LASTFM_API) {
+                    // It explains itself in the body: 10 is an unknown key, 26 a blocked one, 33 one whose owner has no paid Pro account.
+                    val why = runCatching { JSONObject(c.errorStream.use { String(it.readBytes(), Charsets.UTF_8) }) }.getOrNull()
+                    val code = why?.optInt("error") ?: 0
+                    val words = why?.optString("message").orEmpty().replace(lastFmKey, "<key>")
+                    log("Last.fm error $code: $words")
+                    if (status == 403) keyProblem = when (code) {
+                        10 -> "it does not know this key. Use the API key, not the shared secret"
+                        33 -> "the key is valid, but Last.fm wants a paid Pro account for cover lookups"
+                        else -> "$words (error $code)"
+                    }
+                }
                 if (status != 200) throw IOException("HTTP $status")
                 val out = ByteArrayOutputStream()
                 c.inputStream.use { s ->
@@ -134,6 +163,7 @@ class OnlineArt(private val lastFmKey: String) {
     }
 
     companion object {
+        private const val LASTFM_API = "ws.audioscrobbler.com"
         private const val USER_AGENT = "BackpackArt/0.1 ( https://github.com/vibribbonee/led-backpack-album-art )"
         /** Last.fm's grey star, returned when it has no cover. */
         private const val LASTFM_BLANK = "2a96cbd8b46e442fc41c2b86b821562f"

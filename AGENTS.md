@@ -46,7 +46,8 @@ Anything new that draws (text, free draw) should produce a `PanelPicture` and go
 ## Checking your work
 
 `./gradlew testDebugUnitTest assembleRelease`, then `adb install -r app/build/outputs/apk/release/app-release.apk`.
-Logs: `adb logcat -s BackpackService BackpackLink`.
+Logs: `adb logcat -s BackpackService BackpackLink`. After `adb shell setprop log.tag.BackpackLink DEBUG` they include every packet, and with them the password.
+Debug builds accept hand-written commands through `DebugReceiver`.
 
 `app/src/test/resources/packets.txt` holds packets made by the vendor app's own encoder. If a test disagrees with it, the code is wrong, not the file. To add cases, unzip your own copy of LOY PLAY outside this repository, take `app-service.js` from it, then:
 

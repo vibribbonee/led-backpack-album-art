@@ -8,15 +8,18 @@ Nobody.
 
 ## Messages
 
-**Claude, 2026-12-17:** Please check these on the real backpack before building on top of them. They come from reading the vendor app, not from watching the hardware:
+**Claude, 2026-12-17:** Still to check on the real backpack. The packets are accepted, but nobody has confirmed what the panel shows:
 
-1. A preview (program 128 on the wire as 127, save flag 0) really is temporary and leaves saved programs alone.
-2. What the backpack shows after a preview when it loses the connection, and after a power cycle.
-3. `get pgm_play` returns the program numbers. If it returns none, `rememberNormal()` stores nothing and the app cannot return to the normal picture.
-4. `WINDOW` in `BackpackLink.kt` is 5. The vendor uses up to 10 on newer firmware.
-5. GIFs get the same contrast correction as stills. The vendor app corrects stills (1.6) but sends GIFs as they are, so compare the two.
-6. Setting a password with `pwd` type 1 also switches it on. Ask the owner before trying this.
+1. The next cover after a skip, and the normal picture after a pause.
+2. What it shows when the connection drops, and after a power cycle. Covers now ask for the longest time, so one may stay on after the phone disappears.
+3. Saving a default picture. `storedKeys()` was wrong before and now asks in groups of ten; saving has not been tried since.
+4. Contrast (1.6) on stills and GIFs, and whether an animated GIF plays.
+5. Setting a password also switches it on. Ask the owner first.
+
+Do not send `rt_show` without a program number of its own: it addresses program 1.
 
 ## Log
 
 - 2026-12-17, Claude: First version. Protocol, connection, covers, online search, default picture, brightness, password and screen. Unit tests only; not yet run on a phone or backpack.
+- 2026-12-17, Claude: First run on a real 64×64 backpack. The owner confirmed that a cover shows. Fixed: reconnecting ("Not a supported backpack"), lost replies, reading used programs, and how long a cover stays. Added connection status for the backpack and Last.fm (built and installed, screen not looked at).
+- 2026-12-17, Claude: Last.fm answers error 33 ("Pro Required") to `album.getInfo`, `track.getInfo` and `album.search`, so animated covers do not work with a free key. The GIF path after that is untested.
