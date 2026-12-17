@@ -28,7 +28,7 @@ class MatrixLink(private val context: Context) : Matrix {
     private val lock = Mutex()
     private var session: Session? = null
 
-    /** Connects, and reconnects whenever the panel comes back into range. */
+    /** Connects, and reconnects whenever the panel comes back into range. Returns only when that is no use. */
     suspend fun run(address: String) {
         val adapter = context.getSystemService(BluetoothManager::class.java).adapter
         val device = adapter.getRemoteDevice(address)
@@ -41,8 +41,9 @@ class MatrixLink(private val context: Context) : Matrix {
                 try {
                     s.open(background = !direct) // the same trade as in BackpackLink
                     session = s
-                    val (width, height) = hello()
-                    _state.value = LinkState.Ready(width, height, 0, false)
+                    val state = greet()
+                    _state.value = state
+                    if (state !is LinkState.Ready) return
                     direct = true
                     s.closed.receive()
                     Log.i(TAG, "Connection lost")
@@ -62,11 +63,15 @@ class MatrixLink(private val context: Context) : Matrix {
         }
     }
 
-    private suspend fun hello(): Pair<Int, Int> = exchange { s ->
+    private suspend fun greet(): LinkState = exchange { s ->
         s.write(MatrixPackets.hello(LocalTime.now()))
         val answer = s.await { it.takeIf(MatrixPackets::isHello) }
-        MatrixPackets.size(answer) ?: throw BackpackException("This type of panel is not known yet (${answer[4].toInt() and 255})")
+        val (width, height) = MatrixPackets.size(answer) ?: return@exchange LinkState.Unknown(answer[4].toInt() and 255)
+        LinkState.Ready(width, height, 0, canHavePassword = false)
     }
+
+    /** Forget why [run] stopped. */
+    fun reset() { _state.value = LinkState.Off }
 
     override suspend fun live(rgb: IntArray) = send(MatrixPackets.live(rgb)) { }
     override suspend fun store(gif: ByteArray, progress: (Float) -> Unit) = send(MatrixPackets.stored(gif), progress)

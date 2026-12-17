@@ -22,7 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.vibribbonee.backpackart.ble.BACKPACK_NAMES
-import dev.vibribbonee.backpackart.ble.MATRIX_NAMES
+import dev.vibribbonee.backpackart.ble.PanelKind
 import dev.vibribbonee.backpackart.ui.About
 import dev.vibribbonee.backpackart.ui.DayPage
 import dev.vibribbonee.backpackart.ui.DefaultPicture
@@ -37,7 +37,10 @@ import dev.vibribbonee.backpackart.ui.Password
 import dev.vibribbonee.backpackart.ui.Picker
 import dev.vibribbonee.backpackart.ui.PictureLook
 import dev.vibribbonee.backpackart.ui.Programs
+import dev.vibribbonee.backpackart.ui.Heading
 import dev.vibribbonee.backpackart.ui.ShowNow
+import dev.vibribbonee.backpackart.ui.SupportedPanels
+import dev.vibribbonee.backpackart.ui.Toggle
 
 class MainActivity : ComponentActivity() {
     private val resumed = mutableIntStateOf(0)
@@ -127,13 +130,19 @@ private fun App(resumed: Int) {
                     Panel(status)
                     Password(settings, status, store)
                     OutlinedButton({ choose(matrix = false) }) { Text(if (settings.address == null) "Choose backpack" else "Use a different backpack") }
+                    Heading("Other displays")
+                    Toggle("LED panel support", "Adds a page for an LED panel, next to or instead of a backpack", settings.panels) { on ->
+                        store.update { it.copy(panels = on) }
+                        BackpackService.start(context)
+                    }
+                    SupportedPanels()
                 }
             }
         }
     }
-    if (picking && pickMatrix) Picker("LED panel", MATRIX_NAMES, "Turn the panel on, and disconnect it everywhere else: in iPixel Color, or in Home Assistant if it uses the panel.", { picking = false }) { _, address ->
+    if (picking && pickMatrix) Picker("LED panel", PanelKind.entries.flatMap { it.names }, "Turn the panel on, and disconnect it everywhere else: in iPixel Color, or in Home Assistant if it uses the panel.", { picking = false }) { _, address ->
         picking = false
-        store.update { it.copy(matrix = address, matrixOn = true, enabled = true) }
+        store.update { it.copy(panels = true, matrix = address, matrixOn = true, enabled = true) }
         BackpackService.start(context)
     } else if (picking) Picker("backpack", BACKPACK_NAMES, "Turn the backpack on and disconnect it in LOY SPACE.", { picking = false }) { name, address ->
         picking = false

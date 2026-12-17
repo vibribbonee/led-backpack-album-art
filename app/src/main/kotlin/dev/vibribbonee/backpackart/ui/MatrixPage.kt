@@ -12,13 +12,15 @@ import dev.vibribbonee.backpackart.Showing
 import dev.vibribbonee.backpackart.Status
 import dev.vibribbonee.backpackart.Track
 import dev.vibribbonee.backpackart.ble.LinkState
+import dev.vibribbonee.backpackart.ble.PanelKind
 import kotlin.math.roundToInt
 
 /** An LED panel that shows the same as the backpack, or stands in for one. */
 @Composable
 internal fun MatrixPage(s: Settings, status: Status, track: Track?, store: SettingsStore, choose: () -> Unit, started: () -> Unit) {
     if (s.matrix == null) {
-        Text("Show covers on an LED panel too, the kind that normally uses iPixel Color. It works with or without a backpack.")
+        Text("Show covers on an LED panel too. It works with or without a backpack.")
+        SupportedPanels()
         Button(choose) { Text("Choose LED panel") }
         return
     }
@@ -39,6 +41,9 @@ internal fun MatrixPage(s: Settings, status: Status, track: Track?, store: Setti
 }
 
 @Composable
+internal fun SupportedPanels() = Hint("For panels that normally use ${PanelKind.entries.joinToString(" or ") { it.app }}.")
+
+@Composable
 private fun Choice(names: List<String>, now: Int, choose: (Int) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
     names.forEachIndexed { i, name -> SegmentedButton(now == i, { choose(i) }, SegmentedButtonDefaults.itemShape(i, names.size)) { Text(name) } }
 }
@@ -57,6 +62,7 @@ internal fun MatrixBrightness(s: Settings, store: SettingsStore) {
 internal fun MatrixConnection(s: Settings, status: Status, track: Track?) = when (status.link) {
     is LinkState.Ready -> Connection(Light.GOOD, "LED panel connected", status.message ?: if (status.progress != null) "Sending…" else status.showing.text(track, "Off"))
     LinkState.BluetoothOff -> Connection(Light.BAD, "Bluetooth is off", "Turn it on to reach your LED panel.")
+    is LinkState.Unknown -> Connection(Light.BAD, "LED panel not supported yet", "It says it is type ${status.link.type}. Report that on this app's GitHub page to get it added.")
     LinkState.Off -> Connection(Light.OFF, "LED panel not connected", if (s.matrixOn) "Turn on Show album art to use it." else "Another app or device can connect now.")
     else -> Connection(Light.WAITING, "Looking for the LED panel", "Turn it on, and disconnect it everywhere else: only one app or device can be connected.")
 }

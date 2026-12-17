@@ -14,7 +14,9 @@ data class FoundDisplay(val name: String, val address: String, val rssi: Int)
 
 /** The vendor apps recognise their displays by how the name starts. */
 val BACKPACK_NAMES = listOf("YS", "TL")
-val MATRIX_NAMES = listOf("LED_BLE_")
+
+/** LED panels the app can drive, by the app they come with. One that speaks another language needs its own [dev.vibribbonee.backpackart.Matrix]. */
+enum class PanelKind(val app: String, val names: List<String>) { IPIXEL("iPixel Color", listOf("LED_BLE_")) }
 
 /** Nearby displays with such a name, strongest signal first, for as long as the flow is collected. */
 @SuppressLint("MissingPermission") // the picker asks for Nearby devices first

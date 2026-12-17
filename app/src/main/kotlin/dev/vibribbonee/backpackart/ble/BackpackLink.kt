@@ -27,6 +27,8 @@ sealed interface LinkState {
     data object Searching : LinkState
     data object PasswordNeeded : LinkState
     data object PasswordWrong : LinkState
+    /** An LED panel of a [type] nobody has described yet. */
+    data class Unknown(val type: Int) : LinkState
     data class Ready(val width: Int, val height: Int, val brightness: Int, val canHavePassword: Boolean, val on: Boolean = true, /** Quarter turns, or null when it cannot. */ val rotation: Int? = null) : LinkState
 }
 

@@ -21,6 +21,12 @@ Two things to know:
 - Without drawing mode, a stored GIF keeps playing and paints over live pictures, which looks like flicker.
 - A panel that is off loses a live picture. The app sends it before power on, so the previous one does not light up, and again after.
 
-Not known yet: whether a GIF in slot 0 is written to flash, which would wear with every moving cover.
+## Passwords
+
+Other projects report that some panels can be locked (`08 00 04 02 01` and three pairs of digits to set, `07 00 05 02` to unlock, byte 10 of the first answer says whether it is). The panel tried here ignored setting one: no answer, and still open after reconnecting. **Seen.** So the app has no password for panels.
+
+## To find out
+
+Whether a GIF in slot 0 is written to flash, which would wear with every moving cover.
 
 Useful reference: [pypixelcolor](https://github.com/lucagoc/pypixelcolor) (MIT).

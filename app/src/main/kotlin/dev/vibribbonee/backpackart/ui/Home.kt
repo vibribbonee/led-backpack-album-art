@@ -23,7 +23,7 @@ import dev.vibribbonee.backpackart.Updater
 import dev.vibribbonee.backpackart.ble.LinkState
 
 internal enum class Page(val title: String) {
-    SHOW("Show something now"), OWN("Your own covers"), DAY("Brightness through the day"), PROGRAMS("Saved on the backpack"), LOOK("Picture look"), APPS("Music sources"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Backpack"), MATRIX("LED panel"), ABOUT("About and updates")
+    SHOW("Show something now"), OWN("Your own covers"), DAY("Brightness through the day"), PROGRAMS("Saved on the backpack"), LOOK("Picture look"), APPS("Music sources"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Displays"), MATRIX("LED panel"), ABOUT("About and updates")
 }
 
 /** What you need every day. Everything that is set once has its own page. */
@@ -44,7 +44,7 @@ internal fun ColumnScope.Home(
     if (s.activeMatrix != null) MatrixConnection(s, matrix, track)
     if (!s.hasDisplay) {
         Button(choose, Modifier.fillMaxWidth()) { Text("Choose backpack") }
-        OutlinedButton({ open(Page.MATRIX) }, Modifier.fillMaxWidth()) { Text("Use an LED panel instead") }
+        OutlinedButton({ store.update { it.copy(panels = true) }; open(Page.MATRIX) }, Modifier.fillMaxWidth()) { Text("Use an LED panel instead") }
     }
     else Toggle("Show album art", null, s.enabled) { on ->
         store.update { it.copy(enabled = on) }
@@ -86,8 +86,8 @@ internal fun ColumnScope.Home(
             else -> "Off"
         }) { open(Page.ONLINE) }
         if (s.address != null) PageRow(Page.PROGRAMS.title, status.programs?.let { "${it.size} pictures" } ?: "See, show and delete pictures") { open(Page.PROGRAMS) }
-        PageRow(Page.BACKPACK.title, if (s.address == null) "Not chosen yet" else if (s.password.isEmpty()) "No password" else "Password on") { open(Page.BACKPACK) }
-        PageRow(Page.MATRIX.title, if (s.matrix == null) "Show covers on one too" else if (!s.matrixOn) "Off" else if (matrix.link is LinkState.Ready) "Connected" else "Not connected") { open(Page.MATRIX) }
+        PageRow(Page.BACKPACK.title, if (s.address == null) "No backpack chosen" else if (s.password.isEmpty()) "Backpack, no password" else "Backpack, password on") { open(Page.BACKPACK) }
+        if (s.panels) PageRow(Page.MATRIX.title, if (s.matrix == null) "Not chosen yet" else if (!s.matrixOn) "Off" else if (matrix.link is LinkState.Ready) "Connected" else "Not connected") { open(Page.MATRIX) }
         PageRow(Page.ABOUT.title, update.newer?.let { "Version ${it.version} is available" } ?: "Version ${updater.installed}") { open(Page.ABOUT) }
     }
 }
@@ -106,6 +106,7 @@ private fun ConnectionStatus(s: Settings, status: Status, track: Track?) = when 
     LinkState.BluetoothOff -> Connection(Light.BAD, "Bluetooth is off", "Turn it on to reach your backpack.")
     LinkState.PasswordNeeded -> Connection(Light.BAD, "Backpack locked", "Enter its password below.")
     LinkState.PasswordWrong -> Connection(Light.BAD, "Backpack locked", "That password is not right. Enter it again below.")
+    is LinkState.Unknown -> Connection(Light.BAD, "Not supported", null)
     LinkState.Off -> Connection(Light.OFF, "Backpack not connected", if (s.address == null) "Choose your backpack to start." else "LOY SPACE can connect now.")
 }
 

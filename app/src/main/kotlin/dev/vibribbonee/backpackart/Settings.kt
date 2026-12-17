@@ -57,6 +57,8 @@ data class Settings(
     /** Let the brightness follow [day]. */
     val dayOn: Boolean = false,
     val day: DayBrightness = DayBrightness(DayBrightness.DAYLIGHT),
+    /** Offer LED panels at all. Most people only have a backpack. */
+    val panels: Boolean = false,
     /** Address of an LED panel that shows covers too. */
     val matrix: String? = null,
     val matrixOn: Boolean = true,
@@ -67,7 +69,7 @@ data class Settings(
     val matrixTurns: Int = 0,
 ) {
     /** The LED panel to connect to, if it is in use. */
-    val activeMatrix get() = matrix.takeIf { matrixOn }
+    val activeMatrix get() = matrix.takeIf { panels && matrixOn }
     val hasDisplay get() = address != null || activeMatrix != null
     fun follows(app: String) = app in allowedApps || (newAppsOn && app !in ignoredApps)
     fun asksAbout(app: String) = !newAppsOn && app !in allowedApps && app !in ignoredApps
@@ -121,6 +123,7 @@ class SettingsStore private constructor(context: Context) : Memory {
                 DayShape.entries.firstOrNull { it.name == prefs.getString("dayShape", null) } ?: d.day.shape,
             ),
             autoContrast = prefs.getBoolean("autoContrast", d.autoContrast),
+            panels = prefs.getBoolean("panels", prefs.contains("matrix")),
             matrix = prefs.getString("matrix", null),
             matrixOn = prefs.getBoolean("matrixOn", d.matrixOn),
             matrixBrightness = prefs.getInt("matrixBrightness", d.matrixBrightness),
@@ -148,6 +151,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             putBoolean("clockWhenIdle", s.clockWhenIdle); putInt("clockColour", s.clockColour); putBoolean("clockDate", s.clockDate)
             putBoolean("smoothCovers", s.smoothCovers); putBoolean("dayOn", s.dayOn)
             putString("dayPoints", s.day.text()); putString("dayShape", s.day.shape.name)
+            putBoolean("panels", s.panels)
             putString("matrix", s.matrix); putBoolean("matrixOn", s.matrixOn); putInt("matrixBrightness", s.matrixBrightness)
             putString("matrixIdle", s.matrixIdle.name); putInt("matrixTurns", s.matrixTurns)
             putStringSet("allowedApps", s.allowedApps); putBoolean("newAppsOn", s.newAppsOn); putBoolean("notifyNewApps", s.askInNotification)

@@ -188,9 +188,10 @@ class BackpackService : Service() {
 
     private suspend fun manageMatrixLink() {
         var job: Job? = null
-        store.flow.map { it.activeMatrix.takeIf { _ -> it.enabled } }.distinctUntilChanged().collect { address ->
+        store.flow.map { s -> s.activeMatrix?.takeIf { s.enabled } }.distinctUntilChanged().collect { address ->
             withTimeoutOrNull(6000) { quietly { if (matrixLink.state.value is LinkState.Ready) matrixDirector.letGo(store.now.matrixIdle != MatrixIdle.OWN) } }
             job?.cancelAndJoin()
+            matrixLink.reset()
             matrixBusy = address != null
             if (address == null) stopIfDone() else job = scope.launch { matrixLink.run(address) }
         }
