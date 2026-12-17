@@ -40,6 +40,10 @@ LOY SPACE sends the password you choose, with your phone number, to the vendor's
 
 Needs JDK 17+ and the Android SDK. Without a signing key the release build uses your debug key.
 
+## Make your own
+
+Want to send your own pictures from a script or another app? [Make your own things for the backpack](docs/MAKE-YOUR-OWN.md) explains how it works in plain steps, with a small Python example.
+
 ## More
 
 [Bluetooth protocol](docs/PROTOCOL.md) · [Roadmap](docs/ROADMAP.md) · [Working on this with an AI](AGENTS.md)
