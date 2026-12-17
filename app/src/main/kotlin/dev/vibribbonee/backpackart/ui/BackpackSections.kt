@@ -1,0 +1,80 @@
+package dev.vibribbonee.backpackart.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.Action
+import dev.vibribbonee.backpackart.BackpackService
+import dev.vibribbonee.backpackart.Settings
+import dev.vibribbonee.backpackart.SettingsStore
+import dev.vibribbonee.backpackart.Status
+import dev.vibribbonee.backpackart.ble.LinkState
+import dev.vibribbonee.backpackart.ble.scanForBackpacks
+import kotlin.math.roundToInt
+
+@Composable
+internal fun Brightness(ready: LinkState.Ready) {
+    var level by remember(ready.brightness) { mutableFloatStateOf(ready.brightness.toFloat()) }
+    Column {
+        Heading("Brightness")
+        Slider(level, { level = it }, valueRange = 1f..15f, steps = 13,
+            onValueChangeFinished = { BackpackService.perform(Action.Brightness(level.roundToInt())) })
+    }
+}
+
+@Composable
+internal fun Password(s: Settings, status: Status, store: SettingsStore) {
+    val ready = status.link as? LinkState.Ready
+    val locked = status.link == LinkState.PasswordNeeded || status.link == LinkState.PasswordWrong
+    if (!locked && ready?.canHavePassword != true) return
+    var typed by remember(locked) { mutableStateOf("") }
+    var confirm by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Heading("Password")
+        if (!locked) Text(if (s.password.isEmpty()) "Stops other people from changing your backpack. LOY SPACE will ask for it too." else "Your backpack asks every app for a password.")
+        if (locked || s.password.isEmpty()) {
+            OutlinedTextField(typed, { v -> typed = v.filter { it in '0'..'9' }.take(6) }, label = { Text("6 digits") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+            Button({ if (locked) store.update { it.copy(password = typed) } else confirm = true }, enabled = typed.length == 6) {
+                Text(if (locked) "Unlock" else "Set password")
+            }
+        } else OutlinedButton({ BackpackService.perform(Action.RemovePassword) }) { Text("Remove password") }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Set password $typed?") },
+        text = { Text("Write it down. There is no known way to reset a forgotten password from this app.") },
+        confirmButton = { TextButton({ confirm = false; BackpackService.perform(Action.SetPassword(typed)); typed = "" }) { Text("Set password") } },
+        dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
+    )
+}
+
+@Composable
+internal fun Picker(close: () -> Unit, pick: (String, String) -> Unit) {
+    val context = LocalContext.current
+    val found by remember { scanForBackpacks(context) }.collectAsState(emptyList())
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Choose your backpack") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (found.isEmpty()) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Turn the backpack on and disconnect it in LOY SPACE.", Modifier.padding(top = 12.dp))
+                }
+                found.forEach { b ->
+                    Text(b.name, Modifier.fillMaxWidth().clickable { pick(b.name, b.address) }.padding(vertical = 14.dp), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        },
+        confirmButton = { TextButton(close) { Text("Cancel") } },
+    )
+}

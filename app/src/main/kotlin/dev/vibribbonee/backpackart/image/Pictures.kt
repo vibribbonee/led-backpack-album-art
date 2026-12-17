@@ -19,6 +19,8 @@ import kotlin.math.roundToInt
 class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.Frame>) {
     val animated get() = frames.size > 1
 
+    fun gif() = GifEncoder.encode(width, height, frames)
+
     companion object {
         fun black(width: Int, height: Int) = PanelPicture(width, height, listOf(GifEncoder.Frame(IntArray(width * height), 0)))
     }
@@ -38,7 +40,7 @@ class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.
 }
 
 /** Turns bitmaps, GIFs and videos into [PanelPicture]s. */
-class Pictures(private val width: Int, private val height: Int, private val crop: Boolean) {
+class Pictures(private val width: Int, private val height: Int, private val crop: Boolean, private val scaling: Scaling = Scaling.SMOOTH) {
 
     fun still(bitmap: Bitmap) = PanelPicture(width, height, listOf(GifEncoder.Frame(scale(bitmap), 0)))
 
@@ -49,7 +51,7 @@ class Pictures(private val width: Int, private val height: Int, private val crop
         return try {
             still(ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data))) { d, info, _ ->
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                d.setTargetSampleSize(maxOf(1, minOf(info.size.width / (width * 2), info.size.height / (height * 2))))
+                if (scaling != Scaling.PIXEL || info.size.width > 4096) d.setTargetSampleSize(maxOf(1, minOf(info.size.width / (width * 2), info.size.height / (height * 2))))
             })
         } catch (_: Exception) { null }
     }
@@ -105,14 +107,15 @@ class Pictures(private val width: Int, private val height: Int, private val crop
         b = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888).also {
             Canvas(it).apply { drawColor(Color.BLACK); drawBitmap(b, src, Rect(0, 0, cw, ch), null) }
         }
-        while (cw >= w * 2 && ch >= h * 2) { cw /= 2; ch /= 2; b = Bitmap.createScaledBitmap(b, cw, ch, true) }
+        if (scaling != Scaling.PIXEL) while (cw >= w * 2 && ch >= h * 2) { cw /= 2; ch /= 2; b = Bitmap.createScaledBitmap(b, cw, ch, true) }
         val panel = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         Canvas(panel).apply {
             drawColor(Color.BLACK)
             val x = (width - w) / 2; val y = (height - h) / 2
-            drawBitmap(b, Rect(0, 0, b.width, b.height), Rect(x, y, x + w, y + h), Paint(Paint.FILTER_BITMAP_FLAG))
+            drawBitmap(b, Rect(0, 0, b.width, b.height), Rect(x, y, x + w, y + h), Paint().apply { isFilterBitmap = scaling != Scaling.PIXEL })
         }
         return IntArray(width * height).also { panel.getPixels(it, 0, width, 0, 0, width, height); panel.recycle() }
+            .let { if (scaling == Scaling.SHARP) sharpen(it, width, height) else it }
             .also { for (i in it.indices) it[i] = it[i] and 0xFFFFFF }
     }
 

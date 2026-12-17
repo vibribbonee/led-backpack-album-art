@@ -1,0 +1,78 @@
+package dev.vibribbonee.backpackart.ui
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.image.PanelPicture
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+
+internal enum class Light(val color: Color) { GOOD(Color(0xFF2E9E4F)), WAITING(Color(0xFFE09A1A)), BAD(Color(0xFFD13B3B)), OFF(Color(0xFF8A8A8A)) }
+
+/** A coloured dot with what it means in words. */
+@Composable
+internal fun Connection(light: Light, title: String, detail: String?) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(12.dp).background(light.color, CircleShape))
+        Column {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+internal fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+
+@Composable
+internal fun Toggle(title: String, detail: String?, on: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(enabled) { change(!on) }, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(title)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(on, change, enabled = enabled)
+    }
+}
+
+/** What is on the backpack, drawn as separate LEDs. */
+@Composable
+internal fun PanelPreview(p: PanelPicture?, progress: Float? = null) {
+    var frame by remember(p) { mutableIntStateOf(0) }
+    if (p != null && p.animated) LaunchedEffect(p) {
+        while (true) { delay(p.frames[frame].delayMs.toLong()); frame = (frame + 1) % p.frames.size }
+    }
+    val image = remember(p, frame) { p?.let { bitmapOf(it, frame).asImageBitmap() } }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color.Black).padding(10.dp)) {
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (p == null) "Backpack panel" else "Cover on the backpack" }) {
+                if (image == null || p == null) return@Canvas
+                drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.None)
+                val step = size.width / p.width
+                for (i in 0..p.width) drawLine(Color.Black, androidx.compose.ui.geometry.Offset(i * step, 0f), androidx.compose.ui.geometry.Offset(i * step, size.height), step * .25f)
+                for (i in 0..p.height) drawLine(Color.Black, androidx.compose.ui.geometry.Offset(0f, i * step), androidx.compose.ui.geometry.Offset(size.width, i * step), step * .25f)
+            }
+            progress?.let { LinearProgressIndicator({ it }, Modifier.fillMaxWidth().align(Alignment.BottomCenter)) }
+        }
+    }
+}
+
+internal fun bitmapOf(p: PanelPicture, frame: Int) = p.frames[frame].rgb.let { px ->
+    Bitmap.createBitmap(IntArray(px.size) { px[it] or (255 shl 24) }, p.width, p.height, Bitmap.Config.ARGB_8888)
+}

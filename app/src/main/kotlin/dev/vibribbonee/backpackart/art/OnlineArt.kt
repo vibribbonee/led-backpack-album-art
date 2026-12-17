@@ -48,6 +48,10 @@ class OnlineArt(private val lastFmKey: String, private val log: (String) -> Unit
         }
     }
 
+    /** A picture from an address the user typed, with the animated version first where one can be derived. */
+    fun fromLink(link: String, accept: (ByteArray) -> Boolean): ByteArray? =
+        linkCandidates(link).firstNotNullOfOrNull { url -> attempt { download(url, MAX_IMAGE, anyHost = true) }?.takeIf(accept) }
+
     private fun <T> attempt(block: () -> T?): T? = try { block() } catch (e: IOException) {
         failed = true
         // Never log the address: it holds the key.
@@ -116,12 +120,12 @@ class OnlineArt(private val lastFmKey: String, private val log: (String) -> Unit
     private fun json(url: String) = JSONObject(String(download(url, 1_000_000), Charsets.UTF_8))
 
     private fun image(url: String?): ByteArray? =
-        if (url.isNullOrBlank()) null else attempt { download(url.replaceFirst("http://", "https://"), 15_000_000) }
+        if (url.isNullOrBlank()) null else attempt { download(url.replaceFirst("http://", "https://"), MAX_IMAGE) }
 
-    private fun download(start: String, limit: Int): ByteArray {
+    private fun download(start: String, limit: Int, anyHost: Boolean = false): ByteArray {
         var url = URL(start)
         repeat(5) {
-            if (url.protocol != "https" || !allowed(url.host)) throw IOException("Unexpected address: ${url.host}")
+            if (url.protocol != "https" || !(anyHost || allowed(url.host))) throw IOException("Unexpected address: ${url.host}")
             val c = url.openConnection() as HttpURLConnection
             try {
                 c.connectTimeout = 8000; c.readTimeout = 12000
@@ -174,13 +178,25 @@ class OnlineArt(private val lastFmKey: String, private val log: (String) -> Unit
         private val FEATURE = Regex("""\s*[\[(](?:feat\.?|ft\.?|featuring)\s+[^])]+[])]\s*$|\s+(?:feat\.?|ft\.?|featuring)\s+.+$""", RegexOption.IGNORE_CASE)
         private val SEPARATOR = Regex("""\s+(?:feat\.?|ft\.?|featuring)\s+|,\s*|;\s*|\s+&\s+""", RegexOption.IGNORE_CASE)
 
+        private const val MAX_IMAGE = 15_000_000
+        private val LASTFM_PAGE = Regex("""last\.fm/.*/\+images/([0-9a-f]{32})""")
+        private val LASTFM_IMAGE = Regex("""lastfm[^/]*\.(?:fastly|akamaized)\.net/i/u/[^/]+/([0-9a-f]{32})""")
+
+        /** Last.fm shows animated covers as stills, but serves the original when asked for .gif. */
+        internal fun linkCandidates(link: String): List<String> {
+            val url = link.trim().let { if ("://" in it) it.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://") else "https://$it" }
+            if (!url.startsWith("https://", ignoreCase = true)) return emptyList()
+            val upload = (LASTFM_PAGE.find(url) ?: LASTFM_IMAGE.find(url))?.groupValues?.get(1)
+            return listOfNotNull(upload?.let { "https://lastfm.freetls.fastly.net/i/u/ar0/$it.gif" }, url)
+        }
+
         internal fun allowed(host: String) = HOSTS.any { host == it || host.endsWith(".$it") }
         internal fun plain(title: String) = title.replace(FEATURE, "").trim().ifEmpty { title }
         /** The full credit first, then the main artist alone. */
         internal fun artists(artist: String) = listOf(artist.trim(), artist.split(SEPARATOR, 2)[0].trim()).filter { it.isNotEmpty() }.distinct()
-        internal fun same(a: String?, b: String) = key(a.orEmpty()).let { it.isNotEmpty() && it == key(b) }
+        internal fun same(a: String?, b: String) = letters(a.orEmpty()).let { it.isNotEmpty() && it == letters(b) }
         internal fun sameTitle(a: String, b: String) = same(a, b) || same(plain(a), plain(b))
-        private fun key(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFKD).filter { it.isLetterOrDigit() }
+        internal fun letters(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFKD).filter { it.isLetterOrDigit() }
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
         private fun JSONArray?.rows() = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
     }

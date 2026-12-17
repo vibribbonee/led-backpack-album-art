@@ -21,6 +21,19 @@ data class Track(
     fun sameSong(o: Track?) = o != null && title == o.title && artist == o.artist && album == o.album
 }
 
+/** A track as far as the panel is concerned: equal when the same song has the same cover. */
+class Song(val track: Track) {
+    private val look = track.art?.let(::fingerprint) ?: 0
+    override fun equals(other: Any?) = other is Song && track.sameSong(other.track) && look == other.look && track.artUri == other.track.artUri
+    override fun hashCode() = track.title.hashCode()
+
+    // Players hand out a new copy of the same cover on every play or pause.
+    private fun fingerprint(b: Bitmap): Int {
+        val small = Bitmap.createScaledBitmap(if (b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b, 16, 16, true)
+        return IntArray(256).also { small.getPixels(it, 0, 16, 0, 0, 16, 16) }.contentHashCode()
+    }
+}
+
 /**
  * Android only lets an app see other apps' players while it has notification access. Nothing here reads
  * notifications; the access is used for [MediaSessionManager] alone.

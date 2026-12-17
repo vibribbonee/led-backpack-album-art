@@ -24,7 +24,15 @@ class Reply(val sno: Int, val error: Int?, val fields: Map<Int, ByteArray>, val 
     }
 }
 
-data class Playback(val mode: Int, val index: Int, val ids: List<Int>)
+/** @param ids program numbers, counted from 1 as in the vendor app. */
+data class Playback(val mode: Int, val index: Int, val ids: List<Int>) {
+    fun text() = (listOf(mode, index) + ids).joinToString(",")
+
+    companion object {
+        fun parse(text: String?) = text?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size >= 3 }
+            ?.let { Playback(it[0], it[1], it.drop(2)) }
+    }
+}
 
 /** Glues notification fragments back together. Not thread safe; feed it from one place. */
 class ReplyReader {

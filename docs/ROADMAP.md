@@ -5,7 +5,7 @@ Finished items are removed; the worklog and git history keep them.
 ## Next
 
 - The remaining hardware checks in the worklog.
-- A source for animated covers that does not need Last.fm Pro, or your own GIF for a song or album.
+- A source for animated covers that does not need Last.fm Pro.
 
 ## Worth doing
 

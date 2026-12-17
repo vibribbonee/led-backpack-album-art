@@ -1,0 +1,254 @@
+package dev.vibribbonee.backpackart
+
+import dev.vibribbonee.backpackart.ble.BackpackException
+import dev.vibribbonee.backpackart.image.PanelPicture
+import dev.vibribbonee.backpackart.image.Scaling
+import dev.vibribbonee.backpackart.protocol.Packets
+import dev.vibribbonee.backpackart.protocol.Playback
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+
+/** What [Director] needs from the backpack. */
+interface Panel {
+    suspend fun playback(): Playback?
+    suspend fun play(p: Playback)
+    suspend fun send(commands: List<Packets.Command>, progress: (Float) -> Unit)
+    suspend fun request(command: Packets.Command)
+    /** Used program numbers and the 20-byte keys they were saved with. */
+    suspend fun storedKeys(): Map<Int, ByteArray>
+}
+
+/** Where covers come from. Each returns null when it has none. */
+interface Covers {
+    /** The user's own picture for this song or album. */
+    suspend fun own(w: Wanted): PanelPicture?
+    /** What the music app hands out. */
+    suspend fun local(w: Wanted): PanelPicture?
+    suspend fun animated(w: Wanted): PanelPicture?
+    suspend fun missing(w: Wanted): PanelPicture?
+}
+
+/** Everything that decides what should be on the panel. A change in any of it means looking again. */
+data class Wanted(
+    /** Panel width and height, or null while there is no connection. */
+    val size: Pair<Int, Int>?,
+    val song: Song?,
+    val own: OwnCover? = null,
+    val crop: Boolean = true,
+    val scaling: Scaling = Scaling.SMOOTH,
+    val gamma: Float = 1.6f,
+    val findMissing: Boolean = false,
+    val findAnimated: Boolean = false,
+    val lastFmKey: String = "",
+    val blankWhenIdle: Boolean = false,
+    val redraw: Int = 0,
+)
+
+/**
+ * Decides what the backpack shows and when. Has no Android in it, so DirectorTest can run it against a pretend backpack.
+ * [update] may be cancelled at any point, for example by the next song.
+ */
+class Director(
+    private val panel: Panel,
+    private val covers: Covers,
+    private val memory: Memory,
+    private val status: MutableStateFlow<Status>,
+    private val log: (String) -> Unit = {},
+) {
+    /** The file on the panel right now, so an unchanged cover is not sent twice. Null when unknown. */
+    @Volatile private var onPanel: ByteArray? = null
+    private var lastSize: Pair<Int, Int>? = null
+    /** Asking takes a second, so this is kept until the connection drops. */
+    private var keys: MutableMap<Int, ByteArray>? = null
+    /** Animations the backpack would not take, by digest. Trying again with every song would not help. */
+    private val refused = HashSet<String>()
+    private val unwanted = ConcurrentHashMap.newKeySet<String>()
+
+    suspend fun update(w: Wanted) {
+        if (w.size != lastSize) { forget(); keys = null; refused.clear(); lastSize = w.size }
+        if (w.size == null) return status.update { it.copy(showing = Showing.NOTHING, picture = null, progress = null) }
+        val wait = when {
+            w.song != null -> SKIP_GRACE_MS // skipping through songs should not send every cover
+            // After a reconnect the saved program is already showing, so there is nothing to keep up.
+            w.blankWhenIdle && onPanel == null -> SKIP_GRACE_MS
+            else -> PAUSE_GRACE_MS // a pause between songs should not flash the normal picture
+        }
+        coroutineScope {
+            launch { rememberNormal() }
+            delay(wait)
+        }
+        if (w.song == null) showIdle(w) else showCover(w)
+        dropUnwanted()
+    }
+
+    /** Call when something else changed the panel, or a transfer failed half way. */
+    fun forget() { onPanel = null }
+
+    /** Back to what the backpack shows by itself. */
+    suspend fun showNormal() {
+        val own = memory.now.defaultSlot?.let { Playback(1, 0, listOf(it)) }
+        log("Back to the normal picture")
+        (own ?: Playback.parse(memory.now.normalPlayback))?.let { panel.play(it) }
+        forget()
+        status.update { it.copy(showing = Showing.NORMAL, picture = null, progress = null, message = null) }
+    }
+
+    suspend fun show(p: PanelPicture, gamma: Float, what: Showing = Showing.COVER) {
+        val file = p.encode(gamma)
+        if (!file.contentEquals(onPanel)) {
+            if (file.size > Packets.MAX_PREVIEW) throw BackpackException("This picture is too large to show without saving it")
+            forget()
+            val started = System.nanoTime()
+            // Sending starts by clearing the slot. Clearing the one on show would let the saved program through.
+            val slot = if (memory.now.slotOnShow == Packets.OTHER_PREVIEW_ID) Packets.PREVIEW_ID else Packets.OTHER_PREVIEW_ID
+            panel.send(Packets.preview(p.width, p.height, file, slot)) { f -> status.update { it.copy(progress = f) } }
+            log("Sent ${file.size} bytes to slot $slot, ${p.frames.size} frame(s), in ${(System.nanoTime() - started) / 1_000_000} ms")
+            onPanel = file
+            memory.update { it.copy(slotOnShow = slot) }
+        }
+        status.update { it.copy(showing = what, picture = p, progress = null, message = null) }
+    }
+
+    private suspend fun showCover(w: Wanted) {
+        val own = covers.own(w)
+        if (own != null && !own.animated) return show(own, w.gamma)
+        // Animations take a while to send. The still cover fills that time.
+        val local = covers.local(w)
+        if (local != null) show(local, w.gamma)
+        val moving = own ?: covers.animated(w)
+        if (moving != null) {
+            val name = w.own?.key ?: "found:${OwnCover.songKey(w.song!!.track)}"
+            if (showAnimation(moving, w.gamma, name)) return
+            if (local == null) return show(PanelPicture(moving.width, moving.height, moving.frames.take(1)), w.gamma)
+        }
+        if (local != null) return
+        covers.missing(w)?.let { return show(it, w.gamma) }
+        delay(ART_GRACE_MS) // players often name the song first and add its cover a moment later
+        showIdle(w)
+    }
+
+    /**
+     * Short animations are sent like a cover. Longer ones do not fit in the backpack's memory, so they are saved in
+     * a free program, which also makes them start at once the next time. False when the backpack would not take it.
+     */
+    suspend fun showAnimation(p: PanelPicture, gamma: Float, name: String): Boolean {
+        val file = p.encode(gamma)
+        if (file.contentEquals(onPanel)) return true
+        val digest = md5(file).copyOf(8)
+        val id = digest.joinToString("") { "%02x".format(it) }
+        if (id in refused) return false
+        try {
+            if (file.size <= Packets.MAX_PREVIEW) { show(p, gamma); return true }
+            val keys = storedKeys()
+            val about = keyStart(COVER, name)
+            val saved = keys.entries.firstOrNull { it.value.contentEquals(about + digest) }?.key
+            val slot = saved ?: slotFor(about, keys) ?: return false
+            forget()
+            if (saved != null) panel.request(Packets.showStored(saved)) else store(slot, p, file, about + digest, stay = true)
+            onPanel = file
+            memory.update { it.copy(slotOnShow = slot - 1, coverSlots = it.coverSlots - slot + slot) }
+            log(if (saved != null) "Showing saved program $slot" else "Saved ${file.size} bytes as program $slot")
+            status.update { it.copy(showing = Showing.COVER, picture = p, progress = null, message = null) }
+            return true
+        } catch (e: BackpackException) {
+            if (e.code == null) throw e // the connection, not the picture
+            log("The backpack refused an animation of ${file.size} bytes: code ${e.code}")
+            refused += id; forget()
+            status.update { it.copy(progress = null) }
+            return false
+        }
+    }
+
+    /** The one used for an older version, a free one, or the cover that was shown longest ago. Never a program of the user's. */
+    private suspend fun slotFor(about: ByteArray, keys: MutableMap<Int, ByteArray>): Int? {
+        val ours = keys.filterValues { it.startsWith(MARK + COVER.toByte()) }.keys
+        keys.entries.firstOrNull { it.value.startsWith(about) }?.let { return it.key }
+        val free = (Packets.PROGRAMS downTo 1).firstOrNull { it !in keys }
+        if (free != null && ours.size < MAX_SAVED_COVERS) return free
+        val oldest = ours.minByOrNull { memory.now.coverSlots.indexOf(it) } ?: return null
+        delete(oldest)
+        return oldest
+    }
+
+    /** Frees the program of a cover that is no longer wanted, at the end of the next [update]. */
+    fun dropSaved(name: String) { unwanted += name }
+
+    private suspend fun dropUnwanted() {
+        for (name in unwanted.toList()) {
+            val slots = storedKeys().filterValues { it.startsWith(keyStart(COVER, name)) }.keys.toList()
+            // Deleting what is on show would let the saved program through.
+            if (onPanel != null && slots.any { it - 1 == memory.now.slotOnShow }) continue
+            slots.forEach { delete(it) }
+            unwanted -= name
+        }
+    }
+
+    /** Saves the picture for when nothing is playing. */
+    suspend fun saveDefault(p: PanelPicture, gamma: Float) {
+        val file = p.encode(gamma)
+        val keys = storedKeys()
+        // Reuse our own program, otherwise take the highest free one: the vendor app fills them from 1.
+        val about = keyStart(DEFAULT, "")
+        val slot = memory.now.defaultSlot?.takeIf { keys[it]?.startsWith(about) == true }
+            ?: (Packets.PROGRAMS downTo 1).firstOrNull { it !in keys }
+            ?: throw BackpackException("The backpack has no free program left")
+        forget()
+        store(slot, p, file, about + md5(file).copyOf(8), stay = false)
+        memory.update { it.copy(defaultSlot = slot, slotOnShow = slot - 1) }
+    }
+
+    suspend fun removeDefault() {
+        val slot = memory.now.defaultSlot ?: return
+        // Someone may have put another picture there in the vendor app.
+        if (storedKeys()[slot]?.startsWith(keyStart(DEFAULT, "")) == true) delete(slot)
+        memory.update { it.copy(defaultSlot = null) }
+    }
+
+    private suspend fun store(slot: Int, p: PanelPicture, file: ByteArray, key: ByteArray, stay: Boolean) {
+        panel.send(Packets.store(slot, p.width, p.height, file, key, stay)) { f -> status.update { it.copy(progress = f) } }
+        keys?.put(slot, key)
+    }
+
+    private suspend fun delete(slot: Int) {
+        panel.request(Packets.deleteStored(slot))
+        keys?.remove(slot)
+        memory.update { it.copy(coverSlots = it.coverSlots - slot) }
+    }
+
+    private suspend fun storedKeys() = keys ?: panel.storedKeys().toMutableMap().also { keys = it }
+
+    private suspend fun showIdle(w: Wanted) {
+        val (width, height) = w.size ?: return
+        if (w.blankWhenIdle) show(PanelPicture.black(width, height), w.gamma, Showing.BLANK) else showNormal()
+    }
+
+    /** Notes what the backpack plays by itself. Only worth asking while it is doing that. */
+    private suspend fun rememberNormal() {
+        if (onPanel != null) return
+        val p = panel.playback() ?: return
+        if (p.ids.isEmpty() || p.ids.any { it > Packets.PROGRAMS } || p.ids == listOf(memory.now.defaultSlot)) return
+        log("The backpack's own picture is ${p.index + 1} of ${p.ids.size}")
+        memory.update { it.copy(normalPlayback = p.text()) }
+    }
+
+    companion object {
+        const val SKIP_GRACE_MS = 600L
+        const val PAUSE_GRACE_MS = 4000L
+        const val ART_GRACE_MS = 1500L
+        /** Leaves room for the programs people save in the vendor app. */
+        const val MAX_SAVED_COVERS = 8
+
+        // Our keys: a mark, what it is, whose it is (8 bytes), which version (8 bytes).
+        private val MARK = byteArrayOf('B'.code.toByte(), 'P'.code.toByte(), 'A'.code.toByte())
+        private const val DEFAULT = 1
+        private const val COVER = 2
+        private fun keyStart(kind: Int, name: String) = MARK + kind.toByte() + md5(name.toByteArray()).copyOf(8)
+        private fun md5(b: ByteArray) = MessageDigest.getInstance("MD5").digest(b)
+        private fun ByteArray.startsWith(o: ByteArray) = size >= o.size && copyOf(o.size).contentEquals(o)
+    }
+}

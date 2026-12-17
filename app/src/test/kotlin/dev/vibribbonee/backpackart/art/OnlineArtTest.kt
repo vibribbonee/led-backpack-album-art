@@ -24,4 +24,13 @@ class OnlineArtTest {
         assertFalse(OnlineArt.allowed("evildeezer.com"))
         assertFalse(OnlineArt.allowed("deezer.com.example.net"))
     }
+
+    @Test fun `links to Last fm covers lead to the animated original`() {
+        val id = "0123456789abcdef0123456789abcdef"
+        val gif = "https://lastfm.freetls.fastly.net/i/u/ar0/$id.gif"
+        assertEquals(gif, OnlineArt.linkCandidates("https://www.last.fm/music/Artist/Album/+images/$id").first())
+        assertEquals(gif, OnlineArt.linkCandidates("https://lastfm.freetls.fastly.net/i/u/500x500/$id.jpg#$id").first())
+        assertEquals(listOf("https://example.com/a.gif"), OnlineArt.linkCandidates(" http://example.com/a.gif "))
+        assertEquals(emptyList<String>(), OnlineArt.linkCandidates("file:///data/a.gif"))
+    }
 }

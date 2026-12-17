@@ -12,6 +12,9 @@ Worked out by reading LOY SPACE 1.2.19 and LOY PLAY 1.7.15. Unless marked **seen
 - **Seen:** clearing the preview that is on show makes the backpack fall back to its saved program. The app therefore alternates between 127 and 126; both are accepted.
 - **Seen:** previews (number 127) show on the panel, and the saved programs stay listed.
 
+- **Seen:** a preview can be at most 20 data packets (19,200 bytes) on a 64x64 backpack. With 21 the first data packet is refused with status 10. A saved program of 68,610 bytes was fine.
+- **Seen:** `18 06 02 num 00 01 FF 7F` starts a saved program at once.
+
 ## Packet
 
 All numbers are little endian.

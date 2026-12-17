@@ -8,6 +8,8 @@ import java.io.ByteArrayOutputStream
  */
 object Packets {
     const val CHUNK = 960
+    /** The most a 64x64 backpack took for a picture it does not store. One packet more was refused with code 10. */
+    const val MAX_PREVIEW = 20 * CHUNK
     /** Program slot the firmware treats as a preview: shown at once, not kept in storage. */
     const val PREVIEW_ID = 128 - 1
     /** A second one. Sending starts by clearing its slot, so the next picture goes in the slot that is not on show. */
@@ -36,6 +38,8 @@ object Packets {
     /** A command before it gets its sequence number. */
     class Command(private val type: Int, private val payload: ByteArray) {
         fun frame(sno: Int) = frame(sno, type, payload)
+        /** Part of a picture: may arrive in any order, between the command that clears and the one that shows. */
+        val isPicture get() = payload[0] == 0x09.toByte()
     }
 
     /** For experiments from the debug build only. */
@@ -71,21 +75,30 @@ object Packets {
         id = id, stored = false, width = width, height = height, image = image, key = null,
     )
 
-    /** Saves [image] in the backpack as program [id] (1-based) and plays it. [key] lets us recognise it later. */
-    fun store(id: Int, width: Int, height: Int, image: ByteArray, key: ByteArray?) = program(
-        id = id - 1, stored = true, width = width, height = height, image = image, key = key,
+    /**
+     * Saves [image] in the backpack as program [id] (1-based) and plays it. [key] lets us recognise it later.
+     * @param stay show it for as long as possible, like a preview.
+     */
+    fun store(id: Int, width: Int, height: Int, image: ByteArray, key: ByteArray?, stay: Boolean = false) = program(
+        id = id - 1, stored = true, width = width, height = height, image = image, key = key, stay = stay,
     )
 
+    /** Plays stored program [id] (1-based) until something else is shown. */
+    fun showStored(id: Int) = Command(TYPE_SET, showLong(id - 1))
+
+    /** 32767 is the longest time there is. */
+    private fun showLong(id: Int) = bytes(0x18, 6, 2, id, 0, 1) + le16(0x7FFF)
+
     private fun program(
-        id: Int, stored: Boolean, width: Int, height: Int, image: ByteArray, key: ByteArray?,
+        id: Int, stored: Boolean, width: Int, height: Int, image: ByteArray, key: ByteArray?, stay: Boolean = true,
     ): List<Command> {
         val save = if (stored) 1 else 0
         val playMode = if (stored) bytes(0x1C, 6, 0, 0, 1, 0, 3, 0) else bytes(0x1C, 4, 0, 2, 3, 0)
         val header = bytes(0x08, 2, 0, id, 0x09, 1, save, 0x0C, 1, id) + playMode +
             bytes(0x0D, 1, 0, 0x1D, 9) + le16(0) + le16(0) + le16(width) + le16(height) + bytes(0)
         val target = bytes(0x09, 1, save, 0x0C, 1, id, 0x0D, 1, 0, 0x0E, 1, 0)
-        val stay = if (isGif(image)) 3 else 0
-        val item = target + bytes(0x14, 3, 1, 13, stay, 0x11, 4, 0, 1, 0, 0x0A)
+        val seconds = if (isGif(image)) 3 else 0
+        val item = target + bytes(0x14, 3, 1, 13, seconds, 0x11, 4, 0, 1, 0, 0x0A)
 
         val parts = ArrayList<ByteArray>()
         parts += header
@@ -96,8 +109,8 @@ object Packets {
             parts += target + bytes(0x12, 7) + le16(count) + le16(i) + le16(CHUNK) +
                 bytes(0, 0x13) + length(chunk.size) + chunk
         }
-        // A preview asks for the longest time (32767), or the backpack may go back to its saved programs by itself.
-        parts += if (stored) bytes(0x18, 4, 2, id, 0, 0xFF) else bytes(0x18, 6, 2, id, 0, 1) + le16(0x7FFF)
+        // Without a time the backpack may go back to its saved programs by itself.
+        parts += if (stay) showLong(id) else bytes(0x18, 4, 2, id, 0, 0xFF)
         if (key != null) {
             require(key.size == 20)
             parts += bytes(0x35, 25, id) + key + bytes(0, 0, 0, 0)

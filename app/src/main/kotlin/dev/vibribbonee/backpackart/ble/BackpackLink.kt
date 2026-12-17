@@ -139,12 +139,12 @@ class BackpackLink(private val context: Context) {
     }
 
     /**
-     * Several packets in flight at once. The first goes alone, as it clears the slot the others fill, and so does
-     * the last: resent data may still be on its way, and "show it" must not overtake that.
+     * Several packets in flight at once. The first goes alone, as it clears the slot the others fill, and so do
+     * those after the picture: resent data may still be on its way, and "show it" must not overtake that.
      */
     private suspend fun sendWindowed(s: Session, commands: List<Packets.Command>, onProgress: (Float) -> Unit) {
         exchange(commands.first())
-        val rest = commands.subList(1, commands.size - 1)
+        val rest = commands.drop(1).takeWhile { it.isPicture }
         val first = sno
         repeat(rest.size) { nextSno() }
         val done = BooleanArray(rest.size)
@@ -171,7 +171,7 @@ class BackpackLink(private val context: Context) {
                 delay(8) // not receive() with a timeout: that can swallow a reply arriving just as it expires
             }
         }
-        exchange(commands.last())
+        commands.drop(1 + rest.size).forEach { exchange(it) }
     }
 
     private fun check(r: Reply) {

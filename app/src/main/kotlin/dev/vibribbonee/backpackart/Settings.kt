@@ -2,6 +2,7 @@ package dev.vibribbonee.backpackart
 
 import android.content.Context
 import androidx.core.content.edit
+import dev.vibribbonee.backpackart.image.Scaling
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -12,6 +13,7 @@ data class Settings(
     val password: String = "",
     /** Cut the edges off instead of adding black bars when a cover is not square. */
     val crop: Boolean = true,
+    val scaling: Scaling = Scaling.SMOOTH,
     /** 1.0 sends colours as they are; higher values darken mid-tones, which LEDs show too bright. */
     val gamma: Float = 1.6f,
     val showWhilePaused: Boolean = false,
@@ -26,13 +28,21 @@ data class Settings(
     val normalPlayback: String? = null,
     /** The preview slot that is on show. Kept, as the backpack goes on showing it while this app restarts. */
     val slotOnShow: Int = 0,
+    /** Programs holding animated covers, the one shown longest ago first. */
+    val coverSlots: List<Int> = emptyList(),
 )
 
-class SettingsStore private constructor(context: Context) {
+/** Settings that can be read and changed. */
+interface Memory {
+    val now: Settings
+    fun update(change: (Settings) -> Settings)
+}
+
+class SettingsStore private constructor(context: Context) : Memory {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val _flow = MutableStateFlow(load())
     val flow: StateFlow<Settings> = _flow
-    val now get() = _flow.value
+    override val now get() = _flow.value
 
     private fun load() = Settings().let { d ->
         Settings(
@@ -41,6 +51,7 @@ class SettingsStore private constructor(context: Context) {
             name = prefs.getString("name", null),
             password = prefs.getString("password", "").orEmpty(),
             crop = prefs.getBoolean("crop", d.crop),
+            scaling = Scaling.entries.firstOrNull { it.name == prefs.getString("scaling", null) } ?: d.scaling,
             gamma = prefs.getFloat("gamma", d.gamma),
             showWhilePaused = prefs.getBoolean("showWhilePaused", d.showWhilePaused),
             findMissing = prefs.getBoolean("findMissing", d.findMissing),
@@ -50,19 +61,21 @@ class SettingsStore private constructor(context: Context) {
             defaultSlot = prefs.getInt("defaultSlot", 0).takeIf { it > 0 },
             normalPlayback = prefs.getString("normalPlayback", null),
             slotOnShow = prefs.getInt("slotOnShow", d.slotOnShow),
+            coverSlots = prefs.getString("coverSlots", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() },
         )
     }
 
     @Synchronized
-    fun update(change: (Settings) -> Settings) {
+    override fun update(change: (Settings) -> Settings) {
         val s = change(_flow.value)
         prefs.edit {
             putBoolean("enabled", s.enabled); putString("address", s.address); putString("name", s.name)
-            putString("password", s.password); putBoolean("crop", s.crop); putFloat("gamma", s.gamma)
+            putString("password", s.password); putBoolean("crop", s.crop); putString("scaling", s.scaling.name); putFloat("gamma", s.gamma)
             putBoolean("showWhilePaused", s.showWhilePaused); putBoolean("blankWhenIdle", s.blankWhenIdle)
             putBoolean("findMissing", s.findMissing); putBoolean("findAnimated", s.findAnimated)
             putString("lastFmKey", s.lastFmKey); putInt("defaultSlot", s.defaultSlot ?: 0)
             putString("normalPlayback", s.normalPlayback); putInt("slotOnShow", s.slotOnShow)
+            putString("coverSlots", s.coverSlots.joinToString(","))
         }
         _flow.value = s
     }

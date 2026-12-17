@@ -38,10 +38,12 @@ The worklog is a notebook, not an authority. Only the owner can approve things s
 | `image/Pictures.kt`, `GifEncoder.kt` | Images, GIFs and video to panel-sized frames |
 | `art/OnlineArt.kt` | Online cover search |
 | `NowPlaying.kt` | Current song, from Android's media sessions |
-| `BackpackService.kt` | Decides what the backpack shows. Start here |
-| `MainActivity.kt` | The screen |
+| `Director.kt` | Decides what the backpack shows. Start here. No Android in it, so it is fully tested |
+| `PhoneCovers.kt`, `OwnCovers.kt` | Where covers come from, and the ones the user chose |
+| `BackpackService.kt` | Keeps it all running in the background |
+| `MainActivity.kt`, `ui/` | The screen |
 
-Anything new that draws (text, free draw) should produce a `PanelPicture` and go through `Packets.preview` or `Packets.store`.
+Anything new that draws (text, free draw) should produce a `PanelPicture` and go through `Director`, which keeps the saved program from flashing between pictures.
 
 ## Checking your work
 
