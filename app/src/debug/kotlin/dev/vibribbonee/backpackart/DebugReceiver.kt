@@ -3,6 +3,9 @@ package dev.vibribbonee.backpackart
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.MediaMetadata
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import dev.vibribbonee.backpackart.image.GifEncoder
 import dev.vibribbonee.backpackart.image.PanelPicture
 import dev.vibribbonee.backpackart.protocol.Packets
@@ -11,10 +14,12 @@ import dev.vibribbonee.backpackart.protocol.Packets
  * Sends hand-written commands to a connected backpack, each as type byte plus payload in hex:
  * adb shell am broadcast -n dev.vibribbonee.backpackart/.DebugReceiver --es hex 033600
  * Separate several with commas. Or show a made-up animation until the next song: --ei frames 20
+ * --es song "Example Song" pretends to be a music app.
  * A long one is saved in a free program; --ez drop true removes it again.
  */
 class DebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        intent.getStringExtra("song")?.let { return pretend(context.applicationContext, it) }
         intent.getIntExtra("frames", 0).takeIf { it > 0 }?.let { n ->
             return BackpackService.perform(Action.Show(animation(n), "debug"))
         }
@@ -33,4 +38,17 @@ class DebugReceiver : BroadcastReceiver() {
             if ((x - f * 64 / n).mod(64) < 6) 0xFFFFFF else ((x * 2) shl 16) or ((y * 2) shl 8) or 0x40
         }, 100)
     })
+
+    /** Acts as a music app, to try the song detection without one. An empty title stops it. */
+    private fun pretend(context: Context, title: String) {
+        player?.release(); player = null
+        if (title.isEmpty()) return
+        player = MediaSession(context, "pretend").apply {
+            setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title).putString(MediaMetadata.METADATA_KEY_ARTIST, "Example Artist").build())
+            setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 0, 1f).build())
+            isActive = true
+        }
+    }
+
+    private companion object { var player: MediaSession? = null }
 }

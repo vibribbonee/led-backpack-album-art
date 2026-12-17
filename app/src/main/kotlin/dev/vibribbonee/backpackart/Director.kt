@@ -10,6 +10,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
@@ -62,6 +64,8 @@ class Director(
 ) {
     /** The file on the panel right now, so an unchanged cover is not sent twice. Null when unknown. */
     @Volatile private var onPanel: ByteArray? = null
+    /** Covers and the user's own actions run side by side. Without this, both could pick the same free program. */
+    private val turn = Mutex()
     private var lastSize: Pair<Int, Int>? = null
     /** Asking takes a second, so this is kept until the connection drops. */
     private var keys: MutableMap<Int, ByteArray>? = null
@@ -90,7 +94,7 @@ class Director(
     fun forget() { onPanel = null }
 
     /** Back to what the backpack shows by itself. */
-    suspend fun showNormal() {
+    suspend fun showNormal() = turn.withLock {
         val own = memory.now.defaultSlot?.let { Playback(1, 0, listOf(it)) }
         log("Back to the normal picture")
         (own ?: Playback.parse(memory.now.normalPlayback))?.let { panel.play(it) }
@@ -98,7 +102,9 @@ class Director(
         status.update { it.copy(showing = Showing.NORMAL, picture = null, progress = null, message = null) }
     }
 
-    suspend fun show(p: PanelPicture, gamma: Float, what: Showing = Showing.COVER) {
+    suspend fun show(p: PanelPicture, gamma: Float, what: Showing = Showing.COVER) = turn.withLock { send(p, gamma, what) }
+
+    private suspend fun send(p: PanelPicture, gamma: Float, what: Showing) {
         val file = p.encode(gamma)
         if (!file.contentEquals(onPanel)) {
             if (file.size > Packets.MAX_PREVIEW) throw BackpackException("This picture is too large to show without saving it")
@@ -136,14 +142,16 @@ class Director(
      * Short animations are sent like a cover. Longer ones do not fit in the backpack's memory, so they are saved in
      * a free program, which also makes them start at once the next time. False when the backpack would not take it.
      */
-    suspend fun showAnimation(p: PanelPicture, gamma: Float, name: String): Boolean {
+    suspend fun showAnimation(p: PanelPicture, gamma: Float, name: String): Boolean = turn.withLock { sendAnimation(p, gamma, name) }
+
+    private suspend fun sendAnimation(p: PanelPicture, gamma: Float, name: String): Boolean {
         val file = p.encode(gamma)
         if (file.contentEquals(onPanel)) return true
         val digest = md5(file).copyOf(8)
         val id = digest.joinToString("") { "%02x".format(it) }
         if (id in refused) return false
         try {
-            if (file.size <= Packets.MAX_PREVIEW) { show(p, gamma); return true }
+            if (file.size <= Packets.MAX_PREVIEW) { send(p, gamma, Showing.COVER); return true }
             val keys = storedKeys()
             val about = keyStart(COVER, name)
             val saved = keys.entries.firstOrNull { it.value.contentEquals(about + digest) }?.key
@@ -178,7 +186,7 @@ class Director(
     /** Frees the program of a cover that is no longer wanted, at the end of the next [update]. */
     fun dropSaved(name: String) { unwanted += name }
 
-    private suspend fun dropUnwanted() {
+    private suspend fun dropUnwanted() = turn.withLock {
         for (name in unwanted.toList()) {
             val slots = storedKeys().filterValues { it.startsWith(keyStart(COVER, name)) }.keys.toList()
             // Deleting what is on show would let the saved program through.
@@ -189,7 +197,7 @@ class Director(
     }
 
     /** Saves the picture for when nothing is playing. */
-    suspend fun saveDefault(p: PanelPicture, gamma: Float) {
+    suspend fun saveDefault(p: PanelPicture, gamma: Float) = turn.withLock {
         val file = p.encode(gamma)
         val keys = storedKeys()
         // Reuse our own program, otherwise take the highest free one: the vendor app fills them from 1.
@@ -202,8 +210,8 @@ class Director(
         memory.update { it.copy(defaultSlot = slot, slotOnShow = slot - 1) }
     }
 
-    suspend fun removeDefault() {
-        val slot = memory.now.defaultSlot ?: return
+    suspend fun removeDefault() = turn.withLock {
+        val slot = memory.now.defaultSlot ?: return@withLock
         // Someone may have put another picture there in the vendor app.
         if (storedKeys()[slot]?.startsWith(keyStart(DEFAULT, "")) == true) delete(slot)
         memory.update { it.copy(defaultSlot = null) }

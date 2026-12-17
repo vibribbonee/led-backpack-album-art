@@ -30,6 +30,10 @@ data class Settings(
     val slotOnShow: Int = 0,
     /** Programs holding animated covers, the one shown longest ago first. */
     val coverSlots: List<Int> = emptyList(),
+    /** Package names of apps that have played something, so the user can pick from them. */
+    val seenApps: Set<String> = emptySet(),
+    /** The ones the backpack should not react to. */
+    val ignoredApps: Set<String> = emptySet(),
 )
 
 /** Settings that can be read and changed. */
@@ -63,6 +67,8 @@ class SettingsStore private constructor(context: Context) : Memory {
             normalPlayback = prefs.getString("normalPlayback", null),
             slotOnShow = prefs.getInt("slotOnShow", d.slotOnShow),
             coverSlots = prefs.getString("coverSlots", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() },
+            seenApps = prefs.getStringSet("seenApps", null).orEmpty().toSet(),
+            ignoredApps = prefs.getStringSet("ignoredApps", null).orEmpty().toSet(),
         )
     }
 
@@ -77,6 +83,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             putString("lastFmKey", s.lastFmKey); putInt("defaultSlot", s.defaultSlot ?: 0)
             putString("normalPlayback", s.normalPlayback); putInt("slotOnShow", s.slotOnShow)
             putString("coverSlots", s.coverSlots.joinToString(","))
+            putStringSet("seenApps", s.seenApps); putStringSet("ignoredApps", s.ignoredApps)
         }
         _flow.value = s
     }

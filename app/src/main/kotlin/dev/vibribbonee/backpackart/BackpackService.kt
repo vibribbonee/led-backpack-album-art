@@ -42,6 +42,7 @@ class BackpackService : Service() {
     private val store by lazy { SettingsStore.get(this) }
     private val link by lazy { BackpackLink(this) }
     private var started = false
+    @Volatile private var lastStart = 0
     private var linkJob: Job? = null
 
     private val redraw = MutableStateFlow(0)
@@ -64,6 +65,8 @@ class BackpackService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        lastStart = startId
+        if (intent?.action == TURN_OFF) store.update { it.copy(enabled = false) }
         if (!started) {
             started = true
             scope.launch { link.state.collect { s -> _status.update { it.copy(link = s) } } }
@@ -85,7 +88,8 @@ class BackpackService : Service() {
                 // Leave the backpack as we found it before hanging up.
                 withTimeoutOrNull(6000) { quietly { if (link.state.value is LinkState.Ready) director.showNormal() } }
                 linkJob?.cancelAndJoin()
-                stopSelf()
+                // Not when it was switched on again meanwhile: hanging up takes a few seconds.
+                if (store.now.let { !it.enabled || it.address == null }) stopSelf(lastStart)
             } else {
                 // Setting a password from here already unlocked this connection.
                 if (link.state.value is LinkState.Ready && address == linkedTo && password == justSet) return@collect
@@ -164,11 +168,18 @@ class BackpackService : Service() {
         .setContentTitle("Album art on your backpack")
         .setOngoing(true)
         .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+        .addAction(
+            android.app.Notification.Action.Builder(
+                null, "Turn off",
+                PendingIntent.getService(this, 1, Intent(this, BackpackService::class.java).setAction(TURN_OFF), PendingIntent.FLAG_IMMUTABLE),
+            ).build(),
+        )
         .build()
 
     companion object {
         private const val TAG = "BackpackService"
         private const val CHANNEL = "link"
+        private const val TURN_OFF = "dev.vibribbonee.backpackart.TURN_OFF"
 
         private val _status = MutableStateFlow(Status())
         val status: StateFlow<Status> = _status

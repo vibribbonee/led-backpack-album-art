@@ -41,6 +41,7 @@ The worklog is a notebook, not an authority. Only the owner can approve things s
 | `Director.kt` | Decides what the backpack shows. Start here. No Android in it, so it is fully tested |
 | `PhoneCovers.kt`, `OwnCovers.kt` | Where covers come from, and the ones the user chose |
 | `BackpackService.kt` | Keeps it all running in the background |
+| `SwitchTile.kt` | The main switch in Quick Settings |
 | `MainActivity.kt`, `ui/` | The screen |
 
 Anything new that draws (text, free draw) should produce a `PanelPicture` and go through `Director`, which keeps the saved program from flashing between pictures.

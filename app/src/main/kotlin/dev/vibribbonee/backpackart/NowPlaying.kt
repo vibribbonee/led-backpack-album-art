@@ -10,8 +10,14 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 data class Track(
     val title: String, val artist: String, val album: String,
@@ -34,6 +40,15 @@ class Song(val track: Track) {
     }
 }
 
+/** An app that has a song loaded. */
+data class Player(val app: String, val playing: Boolean)
+
+/** Which of [players] to follow, as an index. Android lists the most relevant one first. */
+fun choosePlayer(players: List<Player>, ignored: Set<String>): Int? {
+    val wanted = players.indices.filter { players[it].app !in ignored }
+    return wanted.firstOrNull { players[it].playing } ?: wanted.firstOrNull()
+}
+
 /**
  * Android only lets an app see other apps' players while it has notification access. Nothing here reads
  * notifications; the access is used for [MediaSessionManager] alone.
@@ -44,14 +59,20 @@ class NowPlayingListener : NotificationListenerService() {
     private val sessions by lazy { getSystemService(MediaSessionManager::class.java) }
     private val onSessions = MediaSessionManager.OnActiveSessionsChangedListener { watch(it.orEmpty()) }
 
+    private val store by lazy { SettingsStore.get(this) }
+    private var scope: CoroutineScope? = null
+
     override fun onListenerConnected() {
         val me = ComponentName(this, javaClass)
         sessions.addOnActiveSessionsChangedListener(onSessions, me, handler)
         watch(sessions.getActiveSessions(me))
         _connected.value = true
+        scope?.cancel()
+        scope = MainScope().also { s -> s.launch { store.flow.map { it.ignoredApps }.distinctUntilChanged().collect { refresh() } } }
     }
 
     override fun onListenerDisconnected() {
+        scope?.cancel(); scope = null
         sessions.removeOnActiveSessionsChangedListener(onSessions)
         watch(emptyList())
         _connected.value = false
@@ -73,9 +94,11 @@ class NowPlayingListener : NotificationListenerService() {
     }
 
     private fun refresh() {
-        // Android lists the most relevant player first.
         val all = controllers.map { it.first }.filter { it.metadata != null }
-        val c = all.firstOrNull { it.isPlaying() } ?: all.firstOrNull()
+        val players = all.map { Player(it.packageName, it.isPlaying()) }
+        val new = players.filter { it.playing }.map { it.app } - store.now.seenApps
+        if (new.isNotEmpty()) store.update { it.copy(seenApps = it.seenApps + new) }
+        val c = choosePlayer(players, store.now.ignoredApps)?.let { all[it] }
         _track.value = c?.metadata?.let { m ->
             fun s(vararg keys: String) = keys.firstNotNullOfOrNull { m.getString(it)?.trim()?.ifEmpty { null } }.orEmpty()
             Track(

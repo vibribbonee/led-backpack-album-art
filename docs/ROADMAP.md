@@ -10,8 +10,9 @@ Finished items are removed; the worklog and git history keep them.
 ## Worth doing
 
 - Safety net for a lost connection: the play command takes a fixed time (`play_fixed_time`), so the backpack might return to its normal picture by itself if the phone disappears.
-- Choose which music apps count.
-- Quick Settings tile for the main switch.
+- Run the tests on GitHub.
+- Songs playing nearby, from Now Playing on Pixel phones (opt-in). It has no public interface, so this means reading that app's notification. A 2026 update broke that for other apps and a later one is said to have restored it: check on a real phone first. The cover then has to come from the online search.
+- What is being cast on the same Wi-Fi (opt-in). Try first whether Android's own cast controls show up as a media session; otherwise ask the Cast devices directly (port 8009), which report the title and image links.
 
 ## The rest of LOY SPACE
 

@@ -27,6 +27,7 @@ import dev.vibribbonee.backpackart.ui.Brightness
 import dev.vibribbonee.backpackart.ui.Connection
 import dev.vibribbonee.backpackart.ui.DefaultPicture
 import dev.vibribbonee.backpackart.ui.Light
+import dev.vibribbonee.backpackart.ui.MusicApps
 import dev.vibribbonee.backpackart.ui.OwnCoverSection
 import dev.vibribbonee.backpackart.ui.PanelPreview
 import dev.vibribbonee.backpackart.ui.Password
@@ -139,6 +140,7 @@ private fun App(resumed: Int) {
             track?.let { OwnCoverSection(it, settings, status) }
             DefaultPicture(settings, status, store)
             ArtSettings(settings, status, store)
+            MusicApps(settings, store)
             if (settings.address != null) {
                 Password(settings, status, store)
                 TextButton(::choose) { Text("Use a different backpack") }

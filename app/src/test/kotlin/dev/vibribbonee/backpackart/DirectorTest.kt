@@ -6,6 +6,7 @@ import dev.vibribbonee.backpackart.image.PanelPicture
 import dev.vibribbonee.backpackart.protocol.Packets
 import dev.vibribbonee.backpackart.protocol.Playback
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -29,12 +30,14 @@ private class FakeBackpack : Panel {
     var sent = 0
     val keys = HashMap<Int, ByteArray>()
     var refuse = false
+    var sendMs = 0L
 
     override suspend fun playback() = playing.also { asked++ }
     override suspend fun play(p: Playback) { playing = p; onShow = PROGRAM }
     override suspend fun send(commands: List<Packets.Command>, progress: (Float) -> Unit) {
         sent++
         if (refuse) throw BackpackException("No", 10)
+        delay(sendMs)
         val packets = commands.map { it.frame(1) }
         packets.filter { it[10].toInt() == 0x35 }.forEach { keys[it[12] + 1] = it.copyOfRange(13, 33) }
         val stored = packets[0][16].toInt() == 1
@@ -218,5 +221,16 @@ class DirectorTest {
         assertEquals(60, memory.now.defaultSlot)
         director.removeDefault()
         assertEquals(43, backpack.keys.size)
+    }
+
+    @Test fun `saving a default picture while a long animation is saved uses two programs`() = runTest {
+        backpack.sendMs = 3000
+        covers.own = large(1)
+        val song = launch { director.update(withOwn("One")) }
+        advanceTimeBy(Director.SKIP_GRACE_MS + 1000) // half way through the animation
+        val save = launch { director.saveDefault(large(2), 1.6f) }
+        song.join(); save.join()
+        assertEquals(setOf(59, 60), backpack.keys.keys)
+        assertEquals(59, memory.now.defaultSlot)
     }
 }
