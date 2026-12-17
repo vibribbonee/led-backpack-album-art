@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.vibribbonee.backpackart.Action
 import dev.vibribbonee.backpackart.BackpackService
+import dev.vibribbonee.backpackart.BatteryTracker
 import dev.vibribbonee.backpackart.NowPlayingListener
 import dev.vibribbonee.backpackart.OwnCover
 import dev.vibribbonee.backpackart.OwnCoverStore
@@ -23,7 +24,7 @@ import dev.vibribbonee.backpackart.Updater
 import dev.vibribbonee.backpackart.ble.LinkState
 
 internal enum class Page(val title: String) {
-    SHOW("Show something now"), OWN("Your own covers"), DAY("Brightness through the day"), PROGRAMS("Saved on the backpack"), LOOK("Picture look"), APPS("Music sources"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Displays"), MATRIX("LED panel"), ABOUT("About and updates")
+    SHOW("Show something now"), OWN("Your own covers"), DAY("Brightness through the day"), PROGRAMS("Saved on the backpack"), LOOK("Picture look"), APPS("Music sources"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Displays"), MATRIX("LED panel"), ABOUT("About and updates"), BATTERY("Power bank")
 }
 
 /** What you need every day. Everything that is set once has its own page. */
@@ -54,6 +55,7 @@ internal fun ColumnScope.Home(
     if (!canSeeMusic) MusicAccess()
     asking?.let { NewApp(it, store) }
     if (canSeeMusic) NearbyHidden(s)
+    PowerAsk()
     NewVersion(updater, update)
     (status.link as? LinkState.Ready)?.let {
         if (!it.on) Button({ BackpackService.perform(Action.Power(true)) }, Modifier.fillMaxWidth()) { Text("Turn the screen on") }
@@ -86,6 +88,12 @@ internal fun ColumnScope.Home(
             else -> "Off"
         }) { open(Page.ONLINE) }
         if (s.address != null) PageRow(Page.PROGRAMS.title, status.programs?.let { "${it.size} pictures" } ?: "See, show and delete pictures") { open(Page.PROGRAMS) }
+        if (s.address != null) {
+            val tracker = remember { BatteryTracker.get(context) }
+            val battery by tracker.battery.collectAsState()
+            val watts by tracker.watts.collectAsState()
+            PageRow(Page.BATTERY.title, battery.summary(watts)) { open(Page.BATTERY) }
+        }
         PageRow(Page.BACKPACK.title, if (s.address == null) "No backpack chosen" else if (s.password.isEmpty()) "Backpack, no password" else "Backpack, password on") { open(Page.BACKPACK) }
         if (s.panels) PageRow(Page.MATRIX.title, if (s.matrix == null) "Not chosen yet" else if (!s.matrixOn) "Off" else if (matrix.link is LinkState.Ready) "Connected" else "Not connected") { open(Page.MATRIX) }
         PageRow(Page.ABOUT.title, update.newer?.let { "Version ${it.version} is available" } ?: "Version ${updater.installed}") { open(Page.ABOUT) }

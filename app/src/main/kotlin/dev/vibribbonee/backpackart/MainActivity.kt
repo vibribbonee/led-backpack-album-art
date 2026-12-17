@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import dev.vibribbonee.backpackart.ble.BACKPACK_NAMES
 import dev.vibribbonee.backpackart.ble.PanelKind
 import dev.vibribbonee.backpackart.ui.About
+import dev.vibribbonee.backpackart.ui.BatteryPage
 import dev.vibribbonee.backpackart.ui.DayPage
 import dev.vibribbonee.backpackart.ui.DefaultPicture
 import dev.vibribbonee.backpackart.ui.Home
@@ -124,6 +125,7 @@ private fun App(resumed: Int) {
                 Page.IDLE -> DefaultPicture(settings, status, store)
                 Page.ONLINE -> OnlineCovers(settings, status, store)
                 Page.ABOUT -> About()
+                Page.BATTERY -> BatteryPage()
                 Page.MATRIX -> MatrixPage(settings, matrix, track, store, { choose(matrix = true) }) { BackpackService.start(context) }
                 Page.BACKPACK -> {
                     Text(settings.name ?: "No backpack chosen", style = MaterialTheme.typography.titleMedium)

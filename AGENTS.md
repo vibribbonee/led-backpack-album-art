@@ -43,6 +43,7 @@ The worklog is a notebook, not an authority. Only the owner can approve things s
 | `BackpackService.kt` | Keeps it all running in the background |
 | `MatrixDirector.kt`, `ble/MatrixLink.kt`, `protocol/MatrixPackets.kt` | The same for an LED panel, next to or instead of a backpack. See [docs/PANEL.md](docs/PANEL.md) |
 | `ble/GattSession.kt` | The Bluetooth connection both displays use |
+| `Battery.kt`, `BatteryTracker.kt` | Estimate of the power bank. The first has no Android in it |
 | `DayBrightness.kt` | Brightness through the day. No Android in it |
 | `Pin.kt` | What the user shows by hand, over the music |
 | `SwitchTile.kt` | The main switch in Quick Settings |

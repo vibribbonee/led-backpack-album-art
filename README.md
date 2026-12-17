@@ -12,13 +12,14 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Returns to the backpack's normal picture when the music stops, or goes dark or shows the time if you prefer.
 - Saves your own image, GIF or short video on the backpack as that normal picture.
 - Your own GIF, picture or video for a song or a whole album, from a file or a link.
-- Shows text, a picture, a GIF, a video, your own drawing, a clock, a scoreboard, a countdown or a stopwatch right away, without a song.
+- Shows text, a picture, a GIF, a video, your own drawing, an emoji, a light pattern, a clock, a scoreboard, a countdown or a stopwatch right away, without a song. Text can scroll, blink, pulse, wave, type itself or go through the rainbow.
 - Three picture styles: sharp (the default), smooth, and pixel for pixel art. Contrast is adjustable, with a preview.
 - Can follow songs playing around you (Pixel phones with Now Playing) and what is being cast on your Wi-Fi. Both are new, off by default and not yet tried with a real song or Cast device.
 - Optionally looks for missing covers online (Deezer, TheAudioDB, MusicBrainz) and animated ones (Apple Music, no account needed; many albums have none). Last.fm is an extra source for animated covers if you have an API key from a paid Last.fm Pro account. All off by default.
 - Sets the brightness, or lets it follow a curve through the day that you draw yourself. Moving the slider holds until the next time point.
 - Shows, deletes and adds pictures saved on the backpack, and chooses which ones loop when nothing is playing. Pictures saved with this app have a preview and can be downloaded again.
 - Turns the screen on and off, and rotates it.
+- Estimates how full the power bank is and warns when it gets low. Off by default; a rough guess at first, which improves when you tell it the real level.
 - Shows the same on an LED panel, next to the backpack or without one. Turn on **LED panel support** under Displays. Works with panels that normally use iPixel Color; only a 32x32 one has been tried. Stills are not stored on it; moving covers replace its stored picture.
 - Sets, uses or removes the backpack's own 6-digit password.
 

@@ -5,9 +5,18 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
 import android.text.Layout
+import android.text.SpannableString
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.style.ForegroundColorSpan
+import kotlin.math.PI
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** What text does. All but [STILL] are short loops. */
+enum class TextEffect(val title: String) { STILL("Still"), SCROLL("Scroll"), BLINK("Blink"), PULSE("Pulse"), WAVE("Wave"), TYPE("Type"), RAINBOW("Rainbow") }
 
 /** Draws text for the panel. The backpack itself has no fonts. */
 object TextPicture {
@@ -17,15 +26,48 @@ object TextPicture {
     fun draw(text: String, rgb: Int, scroll: Boolean, width: Int, height: Int): PanelPicture =
         if (scroll) moving(text.replace('\n', ' '), rgb, width, height) else still(text, rgb, width, height)
 
+    fun draw(text: String, rgb: Int, effect: TextEffect, width: Int, height: Int): PanelPicture {
+        if (effect == TextEffect.SCROLL) return draw(text, rgb, true, width, height)
+        val still = still(text, rgb, width, height)
+        val px = still.frames[0].rgb
+        fun loop(n: Int, ms: Int, frame: (Int) -> IntArray) = PanelPicture(width, height, (0 until n).map { GifEncoder.Frame(frame(it), ms) })
+        return when (effect) {
+            TextEffect.BLINK -> loop(2, 500) { if (it == 0) px else IntArray(px.size) }
+            TextEffect.PULSE -> loop(20, 80) { i -> val l = 0.15f + 0.85f * (1 + cos(i / 20f * 2 * PI).toFloat()) / 2; IntArray(px.size) { Pattern.dim(px[it], l) } }
+            TextEffect.WAVE -> loop(20, 80) { i ->
+                IntArray(px.size) { at ->
+                    val x = at % width
+                    val y = at / width + (sin((x * 1.5f / width + i / 20f) * 2 * PI) * height / 20).roundToInt()
+                    if (y in 0 until height) px[y * width + x] else 0
+                }
+            }
+            // The letters are drawn in white, so their brightness says how much of the colour to use.
+            TextEffect.RAINBOW -> still(text, 0xFFFFFF, width, height).frames[0].rgb.let { mask ->
+                loop(24, 80) { i -> IntArray(mask.size) { at -> Pattern.dim(Pattern.hue(((at % width + at / width) * 16 / (width + height)) / 16f - i / 24f), (mask[at] and 255) / 255f) } }
+            }
+            TextEffect.TYPE -> {
+                val ends = text.codePoints().toArray().runningFold(0) { at, c -> at + Character.charCount(c) }
+                val step = maxOf(1, ceil(ends.size / 50f).toInt())
+                val shown = ends.filterIndexed { i, _ -> i % step == 0 } + text.length
+                PanelPicture(width, height, shown.distinct().map { end ->
+                    GifEncoder.Frame(if (end == 0) IntArray(px.size) else still(text, rgb, width, height, end).frames[0].rgb, if (end == text.length) 2000 else if (end == 0) 400 else 140)
+                })
+            }
+            else -> still
+        }
+    }
+
     // Without smoothing, small letters stay readable on so few pixels.
     private fun paint(rgb: Int, size: Float) = TextPaint().apply {
         color = Color.BLACK or rgb; textSize = size; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = size >= 16
     }
 
     /** As large as fits, without breaking words unless it has to. */
-    private fun still(text: String, rgb: Int, width: Int, height: Int): PanelPicture {
+    private fun still(text: String, rgb: Int, width: Int, height: Int, until: Int = text.length): PanelPicture {
+        // Letters after [until] take their place but stay invisible, so the others do not move.
+        val words = if (until == text.length) text else SpannableString(text).apply { setSpan(ForegroundColorSpan(Color.TRANSPARENT), until, text.length, 0) }
         fun layout(size: Int) = paint(rgb, size.toFloat()).let { p ->
-            StaticLayout.Builder.obtain(text, 0, text.length, p, width).setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build()
+            StaticLayout.Builder.obtain(words, 0, text.length, p, width).setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build()
         }
         val size = (height downTo 8).firstOrNull { s ->
             val p = paint(rgb, s.toFloat())

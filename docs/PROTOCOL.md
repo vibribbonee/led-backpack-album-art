@@ -13,7 +13,7 @@ Worked out by reading LOY SPACE 1.2.19 and LOY PLAY 1.7.15. Unless marked **seen
 - **Seen:** clearing the preview that is on show makes the backpack fall back to its saved program. The app therefore alternates between 127 and 126; both are accepted.
 - **Seen:** previews (number 127) show on the panel, and the saved programs stay listed.
 - **Seen:** a preview can be at most 20 data packets (19,200 bytes) on a 64x64 backpack. With 21 the first data packet is refused with status 10. A saved program of 68,610 bytes was fine.
-- There is no command to read a picture back. The vendor app sends the 20-byte keys of saved programs to its own server, which answers with the pictures.
+- There is no command to read a picture back. The vendor app sends the 20-byte keys of saved programs to its own server, which answers with the pictures. LOY SPACE also keeps a list on the phone that links each key to its picture, in a file named after the device and ending in `_program_2_64_64.json`, in its folder under `Android/data`. Other apps may not read it, but `adb` can.
 - **Seen:** after a countdown or stopwatch, a full preview can be refused with status 10 while another is on show. Showing a one-colour picture first makes room, and later previews are fine again.
 - **Seen:** `18 06 02 num 00 01 FF 7F` starts a saved program at once.
 
@@ -50,6 +50,8 @@ Program numbers are one lower on the wire than in the app.
 | Countdown | set | `33 05 01 00 h m s`. **Seen** |
 | Stopwatch | set | `33 02 02 00`. **Seen** |
 | Scoreboard | set | `33 06 03 00 red(2) blue(2)`. **Seen:** accepted |
+| Music visualiser | set | `33 len 04 style levels…`, 20 to 100 levels, or `33 02 04 style+80` for the device's own microphone. Only in the vendor's code: its app has no screen for it. Not tried |
+| Light | set | `33 len 05 00 style speed rgb…` with up to 8 colours, or `33 06 05 01 style rgb` for one. The same: not tried |
 | Mirror, time | set | `3A 01 on`, `05 09 year(2) month day h m s ms(2)`. **Seen:** status 3 on a 64x64 backpack, so not supported |
 | What is playing | get | `36 00`. Reply: mode, index, program numbers |
 | Play | set | `36 len mode index numbers…`. Mode 0 loops the list, 1 stays on one |

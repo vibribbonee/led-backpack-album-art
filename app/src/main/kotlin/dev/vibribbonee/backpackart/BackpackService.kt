@@ -106,6 +106,7 @@ class BackpackService : Service() {
             scope.launch { manageCast() }
             scope.launch { manageBrightness() }
             scope.launch { endCountdown() }
+            scope.launch { BatteryTracker.get(this@BackpackService).run(_status) }
             // Left behind when the app stopped while showing a long one. Not if one was chosen just now.
             if (_pinned.value == null) director.dropSaved(Director.PINNED)
             scope.launch { store.flow.map { it.nearby }.distinctUntilChanged().collect { if (!it) Nearby.clear() } }
