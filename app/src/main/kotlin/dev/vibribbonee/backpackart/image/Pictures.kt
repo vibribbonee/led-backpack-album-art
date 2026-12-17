@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
-import android.graphics.Movie
 import android.graphics.Paint
 import android.graphics.Rect
 import android.media.MediaMetadataRetriever
@@ -129,32 +128,34 @@ class Pictures(private val width: Int, private val height: Int, private val crop
         } catch (_: Exception) { null }
     }
 
-    @Suppress("DEPRECATION") // Movie is the only built-in way to draw a GIF at a chosen moment
     private fun animatedGif(data: ByteArray, delays: List<Int>): PanelPicture? {
-        val movie = Movie.decodeByteArray(data, 0, data.size) ?: return null
-        if (movie.width() <= 0 || movie.height() <= 0) return null
-        val bitmap = Bitmap.createBitmap(movie.width(), movie.height(), Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val frames = ArrayList<GifEncoder.Frame>()
-        var start = 0; var carried = 0
-        for (d in delays) {
-            // Drop frames closer together than the panel can be fed, keeping the overall speed.
-            carried += d
-            if (carried >= MIN_FRAME_MS) {
-                movie.setTime(start)
-                canvas.drawColor(Color.BLACK)
-                movie.draw(canvas, 0f, 0f)
-                frames += GifEncoder.Frame(scale(bitmap), carried)
-                carried = 0
-            }
-            start += d
-            if (frames.size >= MAX_FRAMES * 3) break
+        val drawn = ArrayList<IntArray>()
+        val times = gifFrames(data, delays, MAX_FRAMES * 3) { drawn += scale(it) } ?: return null
+        return moving(drawn.mapIndexed { i, px -> GifEncoder.Frame(px, times[i]) })
+    }
+
+    // Cutting a long one off would make it jump when it starts over.
+    private fun moving(frames: List<GifEncoder.Frame>) = panel(LoopFinder.shorten(frames, MAX_FRAMES / 2, MAX_FRAMES))
+
+    /** The part of each frame that [place] says. */
+    fun arrange(clip: Clip, place: Placement): PanelPicture {
+        val frames = clip.frames.mapIndexed { i, b -> GifEncoder.Frame(placed(b, place), clip.delays[i]) }
+        return if (frames.size == 1) panel(listOf(GifEncoder.Frame(frames[0].rgb, 0))) else moving(frames)
+    }
+
+    private fun placed(source: Bitmap, place: Placement): IntArray {
+        var b = source
+        var k = place.scale(Placement.Sizes(b.width, b.height, width, height))
+        if (scaling != Scaling.PIXEL) while (k <= 0.5f && b.width > 1 && b.height > 1) { b = Bitmap.createScaledBitmap(b, b.width / 2, b.height / 2, true); k *= 2 }
+        // Halving an odd size loses a pixel, so work from the size it has now.
+        k = place.scale(Placement.Sizes(b.width, b.height, width, height))
+        val panel = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        Canvas(panel).apply {
+            drawColor(Color.BLACK)
+            translate(width / 2f, height / 2f); rotate(place.turns * 90f); scale(k, k); translate(-place.x * b.width, -place.y * b.height)
+            drawBitmap(b, 0f, 0f, Paint().apply { isFilterBitmap = scaling != Scaling.PIXEL })
         }
-        // Time of frames dropped at the end.
-        if (carried > 0 && frames.isNotEmpty()) frames += frames.removeAt(frames.lastIndex).let { GifEncoder.Frame(it.rgb, it.delayMs + carried) }
-        bitmap.recycle()
-        // Cutting a long one off would make it jump when it starts over.
-        return if (frames.isEmpty()) null else panel(LoopFinder.shorten(frames, MAX_FRAMES / 2, MAX_FRAMES))
+        return finish(panel)
     }
 
     fun video(resolver: ContentResolver, uri: Uri): PanelPicture? = MediaMetadataRetriever().use { r ->
@@ -202,16 +203,21 @@ class Pictures(private val width: Int, private val height: Int, private val crop
             val x = (width - w) / 2; val y = (height - h) / 2
             drawBitmap(b, Rect(0, 0, b.width, b.height), Rect(x, y, x + w, y + h), Paint().apply { isFilterBitmap = scaling != Scaling.PIXEL })
         }
-        return IntArray(width * height).also { panel.getPixels(it, 0, width, 0, 0, width, height); panel.recycle() }
-            .let { if (scaling == Scaling.SHARP) sharpen(it, width, height) else it }
-            .also { for (i in it.indices) it[i] = it[i] and 0xFFFFFF }
+        // One that has the panel's size already was made for it.
+        return finish(panel, source.width != width || source.height != height)
     }
 
-    private companion object {
-        const val MIN_FRAME_MS = 80
-        const val COVER_FRAME_MS = 125
-        const val LONGEST_LOOP_MS = 30_000L
+    private fun finish(panel: Bitmap, sharper: Boolean = true) =
+        IntArray(width * height).also { panel.getPixels(it, 0, width, 0, 0, width, height); panel.recycle() }
+            .let { if (sharper && scaling == Scaling.SHARP) sharpen(it, width, height) else it }
+            .also { for (i in it.indices) it[i] = it[i] and 0xFFFFFF }
+
+    companion object {
+        const val VIDEO_STEP_MS = MIN_FRAME_MS
+        private const val COVER_FRAME_MS = 125
+        private const val LONGEST_LOOP_MS = 30_000L
         /** About ten seconds, and a few hundred KB: what Bluetooth can move in a reasonable time. */
-        const val MAX_FRAMES = 120
+        private const val MAX_FRAMES = 120
+        const val LONGEST_MS = MAX_FRAMES * MIN_FRAME_MS.toLong()
     }
 }

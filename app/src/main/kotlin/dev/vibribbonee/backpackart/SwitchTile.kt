@@ -20,7 +20,7 @@ class SwitchTile : TileService() {
     override fun onStartListening() {
         scope?.cancel()
         scope = MainScope().also { s ->
-            s.launch { combine(SettingsStore.get(this@SwitchTile).flow, BackpackService.status, BackpackService.matrix) { a, b, m -> a to if (a.address == null) m.link else b.link }.collect { (a, b) -> draw(a, b) } }
+            s.launch { combine(SettingsStore.get(this@SwitchTile).flow, BackpackService.status, BackpackService.matrix) { a, b, m -> a to if (a.activeBackpack == null) m.link else b.link }.collect { (a, b) -> draw(a, b) } }
         }
     }
 

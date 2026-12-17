@@ -134,7 +134,7 @@ class BackpackService : Service() {
     }
 
     private suspend fun manageLink() {
-        store.flow.map { Triple(it.enabled, it.address, it.password) }.distinctUntilChanged().collect { (enabled, address, password) ->
+        store.flow.map { Triple(it.enabled, it.activeBackpack, it.password) }.distinctUntilChanged().collect { (enabled, address, password) ->
             if (!enabled || address == null) {
                 // Leave the backpack as we found it before hanging up.
                 withTimeoutOrNull(6000) { quietly { if (link.state.value is LinkState.Ready) director.showNormal() } }
@@ -388,7 +388,7 @@ class BackpackService : Service() {
         ).build()
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_backpack)
-            .setContentTitle(if (label != null) "Show covers from $label?" else if (store.now.address == null) "Album art on your LED panel" else "Album art on your backpack")
+            .setContentTitle(if (label != null) "Show covers from $label?" else if (store.now.activeBackpack == null) "Album art on your LED panel" else "Album art on your backpack")
             .setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .apply {

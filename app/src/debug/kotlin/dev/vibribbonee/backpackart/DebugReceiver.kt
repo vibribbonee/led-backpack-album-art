@@ -3,15 +3,20 @@ package dev.vibribbonee.backpackart
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.net.Uri
+import dev.vibribbonee.backpackart.image.Media
+import dev.vibribbonee.backpackart.image.Placement
 import android.util.Log
 import dev.vibribbonee.backpackart.art.OnlineArt
 import dev.vibribbonee.backpackart.image.GifEncoder
 import dev.vibribbonee.backpackart.image.PanelPicture
 import dev.vibribbonee.backpackart.image.Pictures
 import dev.vibribbonee.backpackart.image.Scaling
+import dev.vibribbonee.backpackart.image.TextEffect
 import dev.vibribbonee.backpackart.image.TextPicture
 import dev.vibribbonee.backpackart.protocol.Packets
 import kotlin.concurrent.thread
@@ -23,6 +28,7 @@ import kotlin.concurrent.thread
  * --es song "Title|Artist|Album" pretends to be a music app. --es text "HELLO" [--ez scroll true] shows text, --es text "" stops it.
  * --ez screen false turns the LEDs off, --ei countdown 10 counts down.
  * --ez update true looks for a new version and downloads it, without installing.
+ * --es effects "HELLO" draws all text effects to a file. --ez battery true [--ez on true] [--ei level 80] logs the estimate.
  * --ez clock true shows the clock, --ez programs true lists what is saved.
  * --ez save true saves a test picture, --ei delete 60 removes a program, if this app saved it.
  * --es apple "Title|Artist|Album" shows the moving cover Apple Music has.
@@ -36,6 +42,35 @@ class DebugReceiver : BroadcastReceiver() {
             val r = u.status.value.newer
             Log.i("Updater", "Have ${u.installed}, newer: ${r?.version}, ${r?.let { runCatching { u.fetch(it).length() } }}")
         }.let { }
+        // A sheet of every text effect, as files/effects.png.
+        intent.getStringExtra("effects")?.let { text ->
+            val all = TextEffect.entries.map { TextPicture.draw(text, 0xFF8000, it, 64, 64) }
+            val sheet = Bitmap.createBitmap(5 * 66, all.size * 66, Bitmap.Config.ARGB_8888)
+            all.forEachIndexed { row, p -> for (c in 0..4) p.frames[c * (p.frames.size - 1) / 4].rgb.forEachIndexed { i, rgb -> sheet.setPixel(c * 66 + i % 64, row * 66 + i / 64, rgb or (255 shl 24)) } }
+            context.openFileOutput("effects.png", 0).use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            Log.i("BackpackService", "Effects: " + all.mapIndexed { i, p -> "${TextEffect.entries[i]} ${p.frames.size}f ${p.encode(1.6f).size}B" })
+            return
+        }
+        // Arranges a file from the app's own folder in a few ways, as files/arranged.png.
+        intent.getStringExtra("arrange")?.let { name ->
+            val m = Media.open(context.contentResolver, Uri.fromFile(context.getFileStreamPath(name))) ?: run { Log.i("BackpackService", "Arrange: unreadable"); return }
+            val clip = m.part(intent.getIntExtra("from", 0).toLong(), intent.getIntExtra("long", 2000).toLong(), Pictures.VIDEO_STEP_MS)!!
+            val size = Placement.Sizes(clip.frames[0].width, clip.frames[0].height, 64, 64)
+            val ways = listOf(Placement.start(true, size), Placement.start(false, size), Placement(zoom = 2f).moved(1000f, 1000f, size), Placement().turned(size))
+            val sheet = Bitmap.createBitmap(3 * 66, ways.size * 66, Bitmap.Config.ARGB_8888)
+            ways.forEachIndexed { row, w -> Pictures(64, 64, true, Scaling.SHARP).arrange(clip, w).let { p -> for (c in 0..2) p.frames[c * (p.frames.size - 1) / 2].rgb.forEachIndexed { i, rgb -> sheet.setPixel(c * 66 + i % 64, row * 66 + i / 64, rgb or (255 shl 24)) } } }
+            context.openFileOutput("arranged.png", 0).use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            Log.i("BackpackService", "Arrange: ${m.length} ms, ${clip.frames.size} frames of $size, ${clip.delays.sum()} ms")
+            return
+        }
+        if (intent.hasExtra("battery")) {
+            val t = BatteryTracker.get(context)
+            if (intent.hasExtra("reset")) t.change { Battery() }
+            if (intent.hasExtra("on")) t.change { it.copy(on = intent.getBooleanExtra("on", false)) }
+            intent.getIntExtra("level", -1).takeIf { it >= 0 }?.let { t.tell(it / 100f) }
+            Log.i("BackpackService", "Battery: ${t.battery.value} level=${t.battery.value.level} watts=${t.watts.value} hours=${t.watts.value?.let(t.battery.value::hoursLeft)} question=${t.question.value}")
+            return
+        }
         if (intent.hasExtra("screen")) return BackpackService.perform(Action.Power(intent.getBooleanExtra("screen", true)))
         intent.getIntExtra("countdown", 0).takeIf { it > 0 }?.let { return BackpackService.pin(Pin.Countdown(System.currentTimeMillis() + it * 1000L)) }
         if (intent.hasExtra("clock")) return BackpackService.pin(Pin.Clock)

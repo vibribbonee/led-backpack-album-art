@@ -16,6 +16,8 @@ data class Battery(
     val told: Float? = null,
     /** What the panel used since then by the rough formula, in Wh. */
     val used: Float = 0f,
+    /** For how long it was used since then. */
+    val hours: Float = 0f,
     /** What the phone took from the same power bank since then, in Wh. This is measured, so never scaled. */
     val phone: Float = 0f,
     /** How much more this panel uses than the formula says. */
@@ -32,17 +34,18 @@ data class Battery(
     val capacity get() = mah * 3.7f / 1000 * USABLE
     val level: Float? get() = told?.let { (it - (used * scale + phone) / capacity).coerceIn(0f, 1f) }
 
-    fun drained(watts: Float, hours: Float) = if (told == null) this else copy(used = used + watts * hours)
+    fun drained(watts: Float, hours: Float) = if (told == null) this else copy(used = used + watts * hours, hours = this.hours + hours)
     /** @param wh as it arrived in the phone's battery */
     fun chargedPhone(wh: Float) = if (told == null) this else copy(phone = phone + wh / PHONE_EFFICIENCY)
 
     /** The user says how full it is. 1 after charging, 0 when it ran empty. */
     fun tell(now: Float): Battery {
-        val fresh = copy(told = now, used = 0f, phone = 0f, warned = 1f)
+        val fresh = copy(told = now, used = 0f, hours = 0f, phone = 0f, warned = 1f)
         val before = told ?: return fresh
         val fell = before - now
         // Fuller than expected may mean it was charged a bit, and after a small drop the user's guess is too rough.
-        if (fell < ENOUGH || used <= 0f) return fresh
+        // A new level soon after the last one is a correction.
+        if (fell < ENOUGH || hours < 1f) return fresh
         val real = ((fell * capacity - phone) / used)
         if (real <= 0f) return fresh
         val next = if (learned == 0) real else scale + (real - scale) * 0.5f

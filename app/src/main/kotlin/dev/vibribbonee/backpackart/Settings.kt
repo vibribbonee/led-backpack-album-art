@@ -13,6 +13,8 @@ enum class MatrixIdle { OFF, OWN, CLOCK }
 data class Settings(
     val enabled: Boolean = false,
     val address: String? = null,
+    /** Off disconnects the backpack and hides everything that is only for it. The choice of backpack is kept. */
+    val backpacks: Boolean = true,
     val name: String? = null,
     val password: String = "",
     /** Cut the edges off instead of adding black bars when a cover is not square. */
@@ -57,11 +59,10 @@ data class Settings(
     /** Let the brightness follow [day]. */
     val dayOn: Boolean = false,
     val day: DayBrightness = DayBrightness(DayBrightness.DAYLIGHT),
-    /** Offer LED panels at all. Most people only have a backpack. */
+    /** The same for an LED panel. Most people only have a backpack. */
     val panels: Boolean = false,
     /** Address of an LED panel that shows covers too. */
     val matrix: String? = null,
-    val matrixOn: Boolean = true,
     /** In percent. Panels have no say in this, they cannot be asked. */
     val matrixBrightness: Int = 50,
     val matrixIdle: MatrixIdle = MatrixIdle.OFF,
@@ -69,8 +70,9 @@ data class Settings(
     val matrixTurns: Int = 0,
 ) {
     /** The LED panel to connect to, if it is in use. */
-    val activeMatrix get() = matrix.takeIf { panels && matrixOn }
-    val hasDisplay get() = address != null || activeMatrix != null
+    val activeMatrix get() = matrix.takeIf { panels }
+    val activeBackpack get() = address.takeIf { backpacks }
+    val hasDisplay get() = activeBackpack != null || activeMatrix != null
     fun follows(app: String) = app in allowedApps || (newAppsOn && app !in ignoredApps)
     fun asksAbout(app: String) = !newAppsOn && app !in allowedApps && app !in ignoredApps
     fun answer(app: String, on: Boolean) =
@@ -123,9 +125,10 @@ class SettingsStore private constructor(context: Context) : Memory {
                 DayShape.entries.firstOrNull { it.name == prefs.getString("dayShape", null) } ?: d.day.shape,
             ),
             autoContrast = prefs.getBoolean("autoContrast", d.autoContrast),
-            panels = prefs.getBoolean("panels", prefs.contains("matrix")),
+            // Until 0.9.0 a chosen panel had a second switch of its own.
+            panels = prefs.getBoolean("panels", prefs.contains("matrix")) && prefs.getBoolean("matrixOn", true),
+            backpacks = prefs.getBoolean("backpacks", d.backpacks),
             matrix = prefs.getString("matrix", null),
-            matrixOn = prefs.getBoolean("matrixOn", d.matrixOn),
             matrixBrightness = prefs.getInt("matrixBrightness", d.matrixBrightness),
             matrixIdle = MatrixIdle.entries.firstOrNull { it.name == prefs.getString("matrixIdle", null) } ?: d.matrixIdle,
             matrixTurns = prefs.getInt("matrixTurns", d.matrixTurns),
@@ -151,8 +154,8 @@ class SettingsStore private constructor(context: Context) : Memory {
             putBoolean("clockWhenIdle", s.clockWhenIdle); putInt("clockColour", s.clockColour); putBoolean("clockDate", s.clockDate)
             putBoolean("smoothCovers", s.smoothCovers); putBoolean("dayOn", s.dayOn)
             putString("dayPoints", s.day.text()); putString("dayShape", s.day.shape.name)
-            putBoolean("panels", s.panels)
-            putString("matrix", s.matrix); putBoolean("matrixOn", s.matrixOn); putInt("matrixBrightness", s.matrixBrightness)
+            putBoolean("panels", s.panels); putBoolean("backpacks", s.backpacks)
+            putString("matrix", s.matrix); remove("matrixOn"); putInt("matrixBrightness", s.matrixBrightness)
             putString("matrixIdle", s.matrixIdle.name); putInt("matrixTurns", s.matrixTurns)
             putStringSet("allowedApps", s.allowedApps); putBoolean("newAppsOn", s.newAppsOn); putBoolean("notifyNewApps", s.askInNotification)
         }

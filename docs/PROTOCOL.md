@@ -50,8 +50,8 @@ Program numbers are one lower on the wire than in the app.
 | Countdown | set | `33 05 01 00 h m s`. **Seen** |
 | Stopwatch | set | `33 02 02 00`. **Seen** |
 | Scoreboard | set | `33 06 03 00 red(2) blue(2)`. **Seen:** accepted |
-| Music visualiser | set | `33 len 04 style levels…`, 20 to 100 levels, or `33 02 04 style+80` for the device's own microphone. Only in the vendor's code: its app has no screen for it. Not tried |
-| Light | set | `33 len 05 00 style speed rgb…` with up to 8 colours, or `33 06 05 01 style rgb` for one. The same: not tried |
+| Music visualiser | set | `33 len 04 style levels…`, 20 to 100 levels, or `33 02 04 style+80` for the device's own microphone. The vendor's app has no screen for it. **Seen:** accepted; nobody has looked at the panel yet |
+| Light | set | `33 len 05 00 style speed rgb…` with up to 8 colours, or `33 06 05 01 style rgb` for one. **Seen:** accepted, the same |
 | Mirror, time | set | `3A 01 on`, `05 09 year(2) month day h m s ms(2)`. **Seen:** status 3 on a 64x64 backpack, so not supported |
 | What is playing | get | `36 00`. Reply: mode, index, program numbers |
 | Play | set | `36 len mode index numbers…`. Mode 0 loops the list, 1 stays on one |

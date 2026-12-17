@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.vibribbonee.backpackart.Action
 import dev.vibribbonee.backpackart.BackpackService
+import dev.vibribbonee.backpackart.MatrixIdle
 import dev.vibribbonee.backpackart.OwnCover
 import dev.vibribbonee.backpackart.OwnCoverStore
 import dev.vibribbonee.backpackart.Settings
@@ -45,21 +48,22 @@ internal val PICTURE_TYPES = arrayOf("image/*", "video/*")
 @Composable
 internal fun DefaultPicture(settings: Settings, status: Status, store: SettingsStore) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var chosen by remember { mutableStateOf<PanelPicture?>(null) }
-    var reading by remember { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf<Uri?>(null) }
+    var made by remember { mutableStateOf<Arranged?>(null) }
     var failed by remember { mutableStateOf(false) }
     val ready = status.link as? LinkState.Ready
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null || ready == null) return@rememberLauncherForActivityResult
-        reading = true; failed = false
-        scope.launch {
-            chosen = readPicked(context, uri, Pictures(ready.width, ready.height, settings.crop, settings.scaling, settings.autoContrast))?.picture
-            reading = false; failed = chosen == null
-        }
+        if (uri != null) { failed = false; made = null; chosen = uri }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Toggle("Keep the cover while paused", null, settings.showWhilePaused) { on -> store.update { it.copy(showWhilePaused = on) } }
+        if (settings.panels) {
+            if (settings.backpacks) Heading("LED panel")
+            Choice(listOf("Dark", "Its own picture", "Clock"), settings.matrixIdle.ordinal) { i -> store.update { it.copy(matrixIdle = MatrixIdle.entries[i]) } }
+            if (settings.matrixIdle == MatrixIdle.CLOCK && !(settings.backpacks && settings.clockWhenIdle)) ClockLook(settings, store)
+            if (settings.backpacks) Heading("Backpack")
+        }
+        if (!settings.backpacks) return@Column
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             val now = if (settings.clockWhenIdle) 2 else if (settings.blankWhenIdle) 1 else 0
             listOf("Picture", "Dark", "Clock").forEachIndexed { i, name ->
@@ -69,7 +73,6 @@ internal fun DefaultPicture(settings: Settings, status: Status, store: SettingsS
         if (settings.clockWhenIdle) return@Column ClockLook(settings, store)
         Text(
             when {
-                reading -> "Preparing your picture…"
                 failed -> "That file could not be read. Try another one."
                 settings.blankWhenIdle -> "The backpack stays on and lights up with the next song."
                 settings.defaultSlot != null -> "Your own picture, saved on the backpack (program ${settings.defaultSlot})."
@@ -77,19 +80,18 @@ internal fun DefaultPicture(settings: Settings, status: Status, store: SettingsS
             },
         )
         if (!settings.blankWhenIdle) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ open.launch(PICTURE_TYPES) }, enabled = ready != null && !reading) { Text("Pick image, GIF or video") }
+            OutlinedButton({ open.launch(PICTURE_TYPES) }, enabled = ready != null) { Text("Pick image, GIF or video") }
             if (settings.defaultSlot != null) TextButton({ BackpackService.perform(Action.UseNormal) }, enabled = ready != null) { Text("Remove") }
         }
     }
-    chosen?.let { p ->
-        AlertDialog(
-            onDismissRequest = { chosen = null },
-            title = { Text("Save on the backpack?") },
-            text = { PanelPreview(p) },
-            confirmButton = { TextButton({ BackpackService.perform(Action.SaveDefault(p)); chosen = null }) { Text("Save") } },
-            dismissButton = { TextButton({ chosen = null }) { Text("Cancel") } },
-        )
-    }
+    val uri = chosen
+    if (uri != null && ready != null) AlertDialog(
+        onDismissRequest = { chosen = null },
+        title = { Text("Save on the backpack?") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { Arrange(uri, ready.width to ready.height, settings, { chosen = null; failed = true }) { made = it } } },
+        confirmButton = { TextButton({ made?.let { BackpackService.perform(Action.SaveDefault(it.picture)) }; chosen = null }, enabled = made != null) { Text("Save") } },
+        dismissButton = { TextButton({ chosen = null }) { Text("Cancel") } },
+    )
 }
 
 /** Lets the user choose a picture for the song that is playing, or for its album. */
@@ -104,6 +106,8 @@ internal fun OwnCoverSection(track: Track, settings: Settings, status: Status) {
     // The song may change while the user is choosing, so remember which one it was about.
     var about by remember { mutableStateOf<Track?>(null) }
     var picked by remember { mutableStateOf<Picked?>(null) }
+    var arranging by remember { mutableStateOf<Uri?>(null) }
+    var made by remember { mutableStateOf<Arranged?>(null) }
     var linking by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -115,7 +119,7 @@ internal fun OwnCoverSection(track: Track, settings: Settings, status: Status) {
         scope.launch { picked = find(); busy = false; if (picked == null) problem = failure }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) read("That file could not be read. Try another one.") { readPicked(context, uri, pictures) }
+        if (uri != null) { problem = null; made = null; arranging = uri }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -166,24 +170,25 @@ internal fun OwnCoverSection(track: Track, settings: Settings, status: Status) {
         )
     }
 
-    val found = picked
+    val file = arranging
+    val found = if (file != null) made?.let { Picked(it.picture, it.file()) } else picked
     val target = about
-    if (found != null && target != null) {
+    if ((found != null || file != null) && target != null) {
         val album = OwnCover.albumKey(target)
         val song = OwnCover.songKey(target)
-        fun save(key: String) { picked = null; scope.launch(Dispatchers.IO) { store.save(key, found.file, if (key == song) target.label else "${OnlineArt.artists(target.artist).lastOrNull().orEmpty()} – ${target.album}") } }
+        fun save(key: String) { val found = found ?: return; picked = null; arranging = null; scope.launch(Dispatchers.IO) { store.save(key, found.file, if (key == song) target.label else "${OnlineArt.artists(target.artist).lastOrNull().orEmpty()} – ${target.album}") } }
         AlertDialog(
-            onDismissRequest = { picked = null },
+            onDismissRequest = { picked = null; arranging = null },
             title = { Text("Use this cover?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PanelPreview(found.picture)
-                    Text(if (found.picture.animated) "It moves: ${found.picture.frames.size} frames." else "This is a still picture.")
-                    if (song != null) Button({ save(song) }, Modifier.fillMaxWidth()) { Text("For ${target.title}") }
-                    if (album != null) OutlinedButton({ save(album) }, Modifier.fillMaxWidth()) { Text("For the album ${target.album}") }
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (file != null) Arrange(file, (ready?.width ?: 64) to (ready?.height ?: 64), settings, { arranging = null; problem = "That file could not be read. Try another one." }) { made = it }
+                    else if (found != null) PanelPreview(found.picture)
+                    if (song != null) Button({ save(song) }, Modifier.fillMaxWidth(), enabled = found != null) { Text("For ${target.title}") }
+                    if (album != null) OutlinedButton({ save(album) }, Modifier.fillMaxWidth(), enabled = found != null) { Text("For the album ${target.album}") }
                 }
             },
-            confirmButton = { TextButton({ picked = null }) { Text("Cancel") } },
+            confirmButton = { TextButton({ picked = null; arranging = null }) { Text("Cancel") } },
         )
     }
 }

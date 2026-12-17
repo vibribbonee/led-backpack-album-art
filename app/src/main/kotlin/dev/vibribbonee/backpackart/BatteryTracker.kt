@@ -65,7 +65,8 @@ class BatteryTracker private constructor(private val context: Context) {
         var known: PanelPicture? = null; var light = 0f
         var was: LinkState.Ready? = null
         combine(status, _battery) { s, b ->
-            if (!b.on) return@combine null
+            // Off is the user's own doing, so nothing to ask about.
+            if (!b.on || s.link == LinkState.Off) return@combine null
             val ready = s.link as? LinkState.Ready
             if (ready == null) return@combine Use(null, 0f)
             val p = s.picture
@@ -143,7 +144,7 @@ class BatteryTracker private constructor(private val context: Context) {
     private fun load() = Battery().let { d ->
         Battery(
             on = prefs.getBoolean("on", d.on), mah = prefs.getInt("mah", d.mah), told = prefs.getFloat("told", -1f).takeIf { it >= 0 },
-            used = prefs.getFloat("used", 0f), phone = prefs.getFloat("phone", 0f), scale = prefs.getFloat("scale", 1f), learned = prefs.getInt("learned", 0),
+            used = prefs.getFloat("used", 0f), hours = prefs.getFloat("hours", 0f), phone = prefs.getFloat("phone", 0f), scale = prefs.getFloat("scale", 1f), learned = prefs.getInt("learned", 0),
             phoneToo = if (prefs.contains("phoneToo")) prefs.getBoolean("phoneToo", false) else null,
             warn = prefs.getBoolean("warn", d.warn), warned = prefs.getFloat("warned", 1f),
         )
@@ -152,7 +153,7 @@ class BatteryTracker private constructor(private val context: Context) {
     @Synchronized
     private fun save() = _battery.value.let { b ->
         prefs.edit {
-            putBoolean("on", b.on); putInt("mah", b.mah); putFloat("told", b.told ?: -1f); putFloat("used", b.used); putFloat("phone", b.phone)
+            putBoolean("on", b.on); putInt("mah", b.mah); putFloat("told", b.told ?: -1f); putFloat("used", b.used); putFloat("hours", b.hours); putFloat("phone", b.phone)
             putFloat("scale", b.scale); putInt("learned", b.learned); putBoolean("warn", b.warn); putFloat("warned", b.warned)
             if (b.phoneToo == null) remove("phoneToo") else putBoolean("phoneToo", b.phoneToo)
         }

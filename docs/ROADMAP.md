@@ -20,6 +20,6 @@ The owner wants this app to replace LOY SPACE and LOY PLAY completely, so this l
 
 Everything is drawn on the phone and sent as a picture, so these mostly need a screen each:
 
-- A visualiser that follows the music. The backpack may have one built in (`ani_num` types 4 and 5), not tried
+- A visualiser that follows the music. The backpack accepts levels and draws them itself (`ani_num` type 4). Levels can come from the phone's own sound, or the microphone for songs playing nearby; a BPM alone does not say when the beat falls
 
 Firmware updates are out of scope: a mistake could brick the backpack.

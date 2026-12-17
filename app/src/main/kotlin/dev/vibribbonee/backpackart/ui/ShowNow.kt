@@ -33,7 +33,6 @@ import dev.vibribbonee.backpackart.image.Faces
 import dev.vibribbonee.backpackart.image.GifEncoder
 import dev.vibribbonee.backpackart.image.PanelPicture
 import dev.vibribbonee.backpackart.image.Pattern
-import dev.vibribbonee.backpackart.image.Pictures
 import dev.vibribbonee.backpackart.image.TextEffect
 import dev.vibribbonee.backpackart.image.TextPicture
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +53,8 @@ internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: Setting
     var tool by rememberSaveable { mutableStateOf(Tool.TEXT) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (t in Tool.entries) FilterChip(tool == t, { tool = t }, { Text(t.title) })
+            // Timers run on the backpack itself.
+            for (t in Tool.entries) if (t != Tool.TIMER || s.backpacks) FilterChip(tool == t, { tool = t }, { Text(t.title) })
         }
         if (ready == null) Hint("Connect your backpack or LED panel to show something on it.")
         val size = (ready?.width ?: 64) to (ready?.height ?: 64)
@@ -181,23 +181,20 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
 
 @Composable
 private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var file by remember { mutableStateOf<PanelPicture?>(null) }
-    var note by remember { mutableStateOf<String?>(null) }
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            note = "Preparing your picture…"
-            scope.launch {
-                file = readPicked(context, uri, Pictures(size.first, size.second, s.crop, s.scaling, s.autoContrast))?.picture
-                note = if (file == null) "That file could not be read. Try another one." else null
-            }
-        }
-    }
-    Stage(file, s, status, canShow)
-    OutlinedButton({ open.launch(PICTURE_TYPES) }, Modifier.fillMaxWidth()) { Text("Pick image, GIF or video") }
-    note?.let { Hint(it) }
-    if (file?.animated == true) SlowHint()
+    var uri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var made by remember { mutableStateOf<Arranged?>(null) }
+    var unreadable by remember { mutableStateOf(false) }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) { uri = it; made = null; unreadable = false } }
+    val file = uri
+    if (file == null) PanelPreview(null, null, 240.dp)
+    else Arrange(file, size, s, { uri = null; unreadable = true }) { made = it }
+    status.progress?.let { LinearProgressIndicator({ it }, Modifier.fillMaxWidth()) }
+    val pinned by BackpackService.pinned.collectAsState()
+    val p = made?.picture
+    Buttons(p, status, canShow, p != null && (pinned as? Pin.Picture)?.picture === p, keep = true)
+    OutlinedButton({ open.launch(PICTURE_TYPES) }, Modifier.fillMaxWidth()) { Text(if (file == null) "Pick image, GIF or video" else "Pick another one") }
+    if (unreadable) Hint("That file could not be read. Try another one.")
+    if (p?.animated == true) SlowHint()
 }
 
 @Composable private fun SlowHint() = Hint("Moving pictures can take a while to send the first time.")

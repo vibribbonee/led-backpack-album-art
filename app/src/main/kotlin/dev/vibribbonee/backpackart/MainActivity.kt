@@ -28,7 +28,7 @@ import dev.vibribbonee.backpackart.ui.BatteryPage
 import dev.vibribbonee.backpackart.ui.DayPage
 import dev.vibribbonee.backpackart.ui.DefaultPicture
 import dev.vibribbonee.backpackart.ui.Home
-import dev.vibribbonee.backpackart.ui.MatrixPage
+import dev.vibribbonee.backpackart.ui.Displays
 import dev.vibribbonee.backpackart.ui.MusicApps
 import dev.vibribbonee.backpackart.ui.OnlineCovers
 import dev.vibribbonee.backpackart.ui.OwnCoverPage
@@ -115,7 +115,7 @@ private fun App(resumed: Int) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when (page) {
-                null -> Home(settings, status, matrix, track, store, nearby, canSeeMusic, { choose(matrix = settings.address == null && settings.hasDisplay) }) { page = it }
+                null -> Home(settings, status, matrix, track, store, nearby, canSeeMusic, { choose(matrix = settings.activeBackpack == null && settings.hasDisplay) }) { page = it }
                 Page.SHOW -> ShowNow(settings, status, matrix, store)
                 Page.OWN -> OwnCoverPage(track, settings, status)
                 Page.DAY -> DayPage(settings, store)
@@ -126,31 +126,19 @@ private fun App(resumed: Int) {
                 Page.ONLINE -> OnlineCovers(settings, status, store)
                 Page.ABOUT -> About()
                 Page.BATTERY -> BatteryPage()
-                Page.MATRIX -> MatrixPage(settings, matrix, track, store, { choose(matrix = true) }) { BackpackService.start(context) }
-                Page.BACKPACK -> {
-                    Text(settings.name ?: "No backpack chosen", style = MaterialTheme.typography.titleMedium)
-                    Panel(status)
-                    Password(settings, status, store)
-                    OutlinedButton({ choose(matrix = false) }) { Text(if (settings.address == null) "Choose backpack" else "Use a different backpack") }
-                    Heading("Other displays")
-                    Toggle("LED panel support", "Adds a page for an LED panel, next to or instead of a backpack", settings.panels) { on ->
-                        store.update { it.copy(panels = on) }
-                        BackpackService.start(context)
-                    }
-                    SupportedPanels()
-                }
+                Page.DISPLAYS -> Displays(settings, status, matrix, track, store, ::choose) { BackpackService.start(context) }
             }
         }
     }
     if (picking && pickMatrix) Picker("LED panel", PanelKind.entries.flatMap { it.names }, "Turn the panel on, and disconnect it everywhere else: in iPixel Color, or in Home Assistant if it uses the panel.", { picking = false }) { _, address ->
         picking = false
-        store.update { it.copy(panels = true, matrix = address, matrixOn = true, enabled = true) }
+        store.update { it.copy(panels = true, matrix = address, enabled = true) }
         BackpackService.start(context)
     } else if (picking) Picker("backpack", BACKPACK_NAMES, "Turn the backpack on and disconnect it in LOY SPACE.", { picking = false }) { name, address ->
         picking = false
         store.update {
-            if (it.address == address) it.copy(enabled = true)
-            else it.copy(address = address, name = name, enabled = true, password = "", defaultSlot = null, normalPlayback = null, coverSlots = emptyList(), slotOnShow = 0)
+            if (it.address == address) it.copy(enabled = true, backpacks = true)
+            else it.copy(address = address, name = name, enabled = true, backpacks = true, password = "", defaultSlot = null, normalPlayback = null, coverSlots = emptyList(), slotOnShow = 0)
         }
         BackpackService.start(context)
     }

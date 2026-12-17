@@ -20,7 +20,7 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Shows, deletes and adds pictures saved on the backpack, and chooses which ones loop when nothing is playing. Pictures saved with this app have a preview and can be downloaded again.
 - Turns the screen on and off, and rotates it.
 - Estimates how full the power bank is and warns when it gets low. Off by default; a rough guess at first, which improves when you tell it the real level.
-- Shows the same on an LED panel, next to the backpack or without one. Turn on **LED panel support** under Displays. Works with panels that normally use iPixel Color; only a 32x32 one has been tried. Stills are not stored on it; moving covers replace its stored picture.
+- Shows the same on an LED panel, next to the backpack or without one. Turn on **LED panel** under Displays, where each display can be switched off or forgotten. Works with panels that normally use iPixel Color; only a 32x32 one has been tried. Stills are not stored on it; moving covers replace its stored picture.
 - Sets, uses or removes the backpack's own 6-digit password.
 
 Covers are sent as a temporary preview and do not use up your saved programs. Animations over about 19 KB do not fit in a preview, so the app saves up to 8 of them in free programs and reuses those.

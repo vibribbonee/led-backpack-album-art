@@ -33,6 +33,8 @@ class BatteryTest {
 
     @Test fun `does not learn from a small drop`() = assertEquals(1f, full.drained(5f, 2f).tell(0.95f).scale)
 
+    @Test fun `does not learn from a correction right away`() = assertEquals(1f, full.drained(5f, 0.1f).tell(0.2f).scale)
+
     @Test fun `warns once per level`() {
         val low = full.drained(1f, 26f)
         assertNull(full.warning()); assertEquals(0.2f, low.warning())
