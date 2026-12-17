@@ -30,7 +30,9 @@ class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.
             val c = px[i]
             (table[c shr 16 and 255] shl 16) or (table[c shr 8 and 255] shl 8) or table[c and 255]
         }
-        return if (!animated) Ystp.still(width, height, adjust(frames[0].rgb))
+        val first = frames[0].rgb
+        return if (!animated && first.all { it == first[0] }) Ystp.solid(width, height, adjust(first)[0])
+        else if (!animated) Ystp.still(width, height, adjust(first))
         else GifEncoder.encode(width, height, frames.map { GifEncoder.Frame(adjust(it.rgb), it.delayMs) })
     }
 }

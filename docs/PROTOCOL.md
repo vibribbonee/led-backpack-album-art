@@ -9,6 +9,7 @@ Worked out by reading LOY SPACE 1.2.19 and LOY PLAY 1.7.15. Unless marked **seen
 - Notifications starting with the text `AT` are not replies.
 
 - **Seen:** right after a reconnect the list of services can be empty. Wait and ask again.
+- **Seen:** clearing the preview that is on show makes the backpack fall back to its saved program. The app therefore alternates between 127 and 126; both are accepted.
 - **Seen:** previews (number 127) show on the panel, and the saved programs stay listed.
 
 ## Packet

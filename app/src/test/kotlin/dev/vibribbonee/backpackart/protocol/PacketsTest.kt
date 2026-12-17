@@ -73,4 +73,11 @@ class PacketsTest {
         val p = ReplyReader().feed(reply(0x83, bytes(0x36, 4, 0, 1, 0, 4))).single().playback
         assertEquals(Playback(0, 1, listOf(1, 5)), p)
     }
+
+    @Test fun `a solid picture fits in one packet`() {
+        val f = Ystp.solid(64, 64, 0x112233)
+        assertEquals(21 + 512, f.size)
+        assertArrayEquals(bytes(1, 0x11, 0x22, 0x33, 0, 0, 0), f.copyOfRange(14, 21))
+        assertEquals(4, Packets.preview(64, 64, f, Packets.OTHER_PREVIEW_ID).size)
+    }
 }

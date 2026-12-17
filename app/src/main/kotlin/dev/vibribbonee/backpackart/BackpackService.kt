@@ -81,6 +81,8 @@ class BackpackService : Service() {
 
     /** The file on the panel right now, so an unchanged cover is not sent twice. Null when unknown. */
     @Volatile private var onPanel: ByteArray? = null
+    /** The preview slot that is on show. The next picture goes in the other one. */
+    private var slotOnShow = Packets.OTHER_PREVIEW_ID
     private val redraw = MutableStateFlow(0)
 
     /** Finished online lookups, including ones that found nothing. */
@@ -151,7 +153,8 @@ class BackpackService : Service() {
             try {
                 rememberNormal()
                 if (w.song == null) {
-                    delay(PAUSE_GRACE_MS) // a pause between songs should not flash the normal picture
+                    // A pause between songs should not flash the normal picture. After a reconnect that is already showing.
+                    delay(if (w.blank && onPanel == null) SKIP_GRACE_MS else PAUSE_GRACE_MS)
                     if (w.blank) send(PanelPicture.black(w.size.first, w.size.second), w, Showing.BLANK) else showNormal()
                 } else {
                     delay(SKIP_GRACE_MS) // skipping through songs should not send every cover
@@ -205,9 +208,11 @@ class BackpackService : Service() {
         if (!file.contentEquals(onPanel)) {
             onPanel = null
             val started = System.nanoTime()
-            link.send(Packets.preview(p.width, p.height, file)) { f -> _status.update { it.copy(progress = f) } }
+            val slot = if (slotOnShow == Packets.PREVIEW_ID) Packets.OTHER_PREVIEW_ID else Packets.PREVIEW_ID
+            link.send(Packets.preview(p.width, p.height, file, slot)) { f -> _status.update { it.copy(progress = f) } }
             Log.i(TAG, "Sent ${file.size} bytes, ${p.frames.size} frame(s), in ${(System.nanoTime() - started) / 1_000_000} ms")
             onPanel = file
+            slotOnShow = slot
         }
         _status.update { it.copy(showing = what, picture = p, progress = null, message = null) }
     }
@@ -216,7 +221,7 @@ class BackpackService : Service() {
     private suspend fun rememberNormal() {
         val p = link.playback() ?: return
         Log.i(TAG, "Backpack is playing $p")
-        if (onPanel != null || (Packets.PREVIEW_ID + 1) in p.ids || p.ids.isEmpty()) return
+        if (onPanel != null || p.ids.any { it > Packets.PROGRAMS } || p.ids.isEmpty()) return
         if (store.now.defaultSlot != null && p.ids == listOf(store.now.defaultSlot)) return
         store.update { it.copy(normalPlayback = (listOf(p.mode, p.index) + p.ids).joinToString(",")) }
     }

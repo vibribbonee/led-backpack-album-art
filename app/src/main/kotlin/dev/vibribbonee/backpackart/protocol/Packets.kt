@@ -10,6 +10,8 @@ object Packets {
     const val CHUNK = 960
     /** Program slot the firmware treats as a preview: shown at once, not kept in storage. */
     const val PREVIEW_ID = 128 - 1
+    /** A second one. Sending starts by clearing its slot, so the next picture goes in the slot that is not on show. */
+    const val OTHER_PREVIEW_ID = 128 - 2
 
     /** Programs the vendor app offers, numbered from 1. */
     const val PROGRAMS = 60
@@ -65,8 +67,8 @@ object Packets {
     fun deleteStored(id: Int) = set(0x08, 2, 0, id - 1)
 
     /** Shows [image] (a GIF file or [Ystp] picture) straight away without writing it to storage. */
-    fun preview(width: Int, height: Int, image: ByteArray) = program(
-        id = PREVIEW_ID, stored = false, width = width, height = height, image = image, key = null,
+    fun preview(width: Int, height: Int, image: ByteArray, id: Int = PREVIEW_ID) = program(
+        id = id, stored = false, width = width, height = height, image = image, key = null,
     )
 
     /** Saves [image] in the backpack as program [id] (1-based) and plays it. [key] lets us recognise it later. */
@@ -115,6 +117,11 @@ object Packets {
 
 /** The vendor's uncompressed picture format, used for still covers because it keeps full colour. */
 object Ystp {
+    /** One colour, as a 1-bit picture with a palette: small enough for a single packet. */
+    fun solid(width: Int, height: Int, rgb: Int): ByteArray =
+        "YSTP01".toByteArray(Charsets.US_ASCII) + le16(width) + le16(height) + le16(1) + le16(width) +
+            bytes(1, rgb shr 16, rgb shr 8, rgb, 0, 0, 0) + ByteArray((width + 7) / 8 * height)
+
     /** @param argb row by row from the top left. */
     fun still(width: Int, height: Int, argb: IntArray): ByteArray {
         val out = ByteArrayOutputStream(15 + width * height * 3)
