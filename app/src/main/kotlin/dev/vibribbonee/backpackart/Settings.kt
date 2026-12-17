@@ -36,6 +36,8 @@ data class Settings(
     val allowedApps: Set<String> = emptySet(),
     val ignoredApps: Set<String> = emptySet(),
     val newAppsOn: Boolean = false,
+    /** Ask about a new app in the notification too, not only in the app. */
+    val askInNotification: Boolean = true,
 ) {
     fun follows(app: String) = app in allowedApps || (newAppsOn && app !in ignoredApps)
     fun asksAbout(app: String) = !newAppsOn && app !in allowedApps && app !in ignoredApps
@@ -77,6 +79,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             coverSlots = prefs.getString("coverSlots", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() },
             seenApps = prefs.getStringSet("seenApps", null).orEmpty().toSet(),
             allowedApps = prefs.getStringSet("allowedApps", null).orEmpty().toSet(),
+            askInNotification = prefs.getBoolean("notifyNewApps", d.askInNotification),
             newAppsOn = prefs.getBoolean("newAppsOn", d.newAppsOn),
             ignoredApps = prefs.getStringSet("ignoredApps", null).orEmpty().toSet(),
         )
@@ -94,7 +97,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             putString("normalPlayback", s.normalPlayback); putInt("slotOnShow", s.slotOnShow)
             putString("coverSlots", s.coverSlots.joinToString(","))
             putStringSet("seenApps", s.seenApps); putStringSet("ignoredApps", s.ignoredApps)
-            putStringSet("allowedApps", s.allowedApps); putBoolean("newAppsOn", s.newAppsOn)
+            putStringSet("allowedApps", s.allowedApps); putBoolean("newAppsOn", s.newAppsOn); putBoolean("notifyNewApps", s.askInNotification)
         }
         _flow.value = s
     }

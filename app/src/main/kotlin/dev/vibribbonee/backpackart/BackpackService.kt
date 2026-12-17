@@ -65,17 +65,21 @@ class BackpackService : Service() {
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(1, notification(NowPlayingListener.asking.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        startForeground(1, notification(question(NowPlayingListener.asking.value, store.now)), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         lastStart = startId
         val app = intent?.getStringExtra(APP)
         when (intent?.action) {
             TURN_OFF -> store.update { it.copy(enabled = false) }
+            STOP_ASKING -> store.update { it.copy(askInNotification = false) }
             SHOW_APP, HIDE_APP -> if (app != null) store.update { it.answer(app, intent.action == SHOW_APP) }
         }
         if (!started) {
             started = true
             scope.launch { link.state.collect { s -> _status.update { it.copy(link = s) } } }
-            scope.launch { NowPlayingListener.asking.collect { getSystemService(NotificationManager::class.java).notify(1, notification(it)) } }
+            scope.launch {
+                combine(NowPlayingListener.asking, store.flow, ::question).distinctUntilChanged()
+                    .collect { getSystemService(NotificationManager::class.java).notify(1, notification(it)) }
+            }
             scope.launch { manageLink() }
             scope.launch { managePicture() }
             scope.launch { for (a in actions) perform(a) }
@@ -169,7 +173,10 @@ class BackpackService : Service() {
 
     private suspend fun quietly(block: suspend () -> Unit) = try { block() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
 
-    /** Also asks about an app that plays for the first time, as the phone is usually in a pocket by then. */
+    /** The app to ask about in the notification, if the user wants that. */
+    private fun question(asking: String?, s: Settings) = asking?.takeIf { s.askInNotification }
+
+    /** Android requires one while the app works in the background. */
     private fun notification(asking: String? = null): Notification {
         val label = asking?.let { NowPlayingListener.label(this, it) }
         fun button(text: String, action: String, id: Int) = Notification.Action.Builder(
@@ -184,8 +191,11 @@ class BackpackService : Service() {
             .setContentTitle(if (label == null) "Album art on your backpack" else "Show covers from $label?")
             .setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-            .apply { if (label != null) { addAction(button("Show", SHOW_APP, 2)); addAction(button("Don't show", HIDE_APP, 3)) } }
-            .addAction(button("Turn off", TURN_OFF, 1))
+            .apply {
+                // Android shows three buttons at most.
+                if (label == null) addAction(button("Turn off", TURN_OFF, 1))
+                else { addAction(button("Show", SHOW_APP, 2)); addAction(button("Don't show", HIDE_APP, 3)); addAction(button("Don't ask", STOP_ASKING, 4)) }
+            }
             .build()
     }
 
@@ -195,6 +205,7 @@ class BackpackService : Service() {
         private const val TURN_OFF = "dev.vibribbonee.backpackart.TURN_OFF"
         private const val SHOW_APP = "dev.vibribbonee.backpackart.SHOW_APP"
         private const val HIDE_APP = "dev.vibribbonee.backpackart.HIDE_APP"
+        private const val STOP_ASKING = "dev.vibribbonee.backpackart.STOP_ASKING"
         private const val APP = "app"
 
         private val _status = MutableStateFlow(Status())

@@ -43,6 +43,9 @@ internal fun MusicApps(s: Settings, store: SettingsStore) {
         Toggle("Turn on new apps automatically", if (s.newAppsOn) "Turn off the ones you do not want" else "Off: you are asked the first time an app plays", s.newAppsOn) { on ->
             store.update { it.copy(newAppsOn = on) }
         }
+        if (!s.newAppsOn) Toggle("Also ask in the notification", "Otherwise only here in the app", s.askInNotification) { on ->
+            store.update { it.copy(askInNotification = on) }
+        }
         if (apps.isNotEmpty()) HorizontalDivider()
         for ((id, label) in apps) key(id) { Toggle(label, null, s.follows(id)) { on -> store.update { it.answer(id, on) } } }
     }

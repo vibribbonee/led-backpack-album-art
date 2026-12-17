@@ -5,7 +5,7 @@ Finished items are removed; the worklog and git history keep them.
 ## Next
 
 - The remaining hardware checks in the worklog.
-- A source for animated covers that does not need Last.fm Pro.
+- Animated covers without Last.fm Pro. Apple's free album search (`itunes.apple.com/search`, no key) gives an album page on music.apple.com, and some of those pages contain the link to a square video (`videoArtwork` → `motionDetailSquare`, an HLS playlist). Seen on 1 of 4 albums tried. Not an official interface, so it may break; keep it opt-in and ask once per album.
 
 ## Worth doing
 
