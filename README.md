@@ -19,6 +19,7 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Sets the brightness, or lets it follow a curve through the day that you draw yourself. Moving the slider holds until the next time point.
 - Shows, deletes and adds pictures saved on the backpack, and chooses which ones loop when nothing is playing. Pictures saved with this app have a preview and can be downloaded again.
 - Turns the screen on and off, and rotates it.
+- Shows the same on an LED panel that normally uses iPixel Color, next to the backpack or without one. Stills are not stored on it; moving covers replace its stored picture.
 - Sets, uses or removes the backpack's own 6-digit password.
 
 Covers are sent as a temporary preview and do not use up your saved programs. Animations over about 19 KB do not fit in a preview, so the app saves up to 8 of them in free programs and reuses those.
@@ -53,6 +54,6 @@ Want to send your own pictures from a script or another app? [Make your own thin
 
 ## More
 
-[Bluetooth protocol](docs/PROTOCOL.md) · [Roadmap](docs/ROADMAP.md) · [Working on this with an AI](AGENTS.md)
+[Bluetooth protocol](docs/PROTOCOL.md) · [LED panels](docs/PANEL.md) · [Roadmap](docs/ROADMAP.md) · [Working on this with an AI](AGENTS.md)
 
 Not affiliated with the makers of LOY SPACE or the backpack. [MIT license](LICENSE). Claude assisted with development, testing and documentation.

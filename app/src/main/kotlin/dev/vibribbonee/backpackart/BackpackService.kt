@@ -18,6 +18,7 @@ import android.util.Log
 import dev.vibribbonee.backpackart.ble.BackpackException
 import dev.vibribbonee.backpackart.ble.BackpackLink
 import dev.vibribbonee.backpackart.ble.LinkState
+import dev.vibribbonee.backpackart.ble.MatrixLink
 import dev.vibribbonee.backpackart.image.Faces
 import dev.vibribbonee.backpackart.image.PanelPicture
 import dev.vibribbonee.backpackart.protocol.Packets
@@ -47,7 +48,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 
 @OptIn(ExperimentalCoroutinesApi::class) // transformLatest
-/** Runs while the switch is on: keeps the backpack connected and decides what it shows. */
+/** Runs while the switch is on: keeps the displays connected and decides what they show. */
 class BackpackService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val store by lazy { SettingsStore.get(this) }
@@ -66,10 +67,14 @@ class BackpackService : Service() {
                 override suspend fun request(command: Packets.Command) { link.request(command) }
                 override suspend fun storedKeys() = link.storedKeys()
             },
-            PhoneCovers(scope, contentResolver, ownCovers, _status) { Log.i(TAG, it) },
+            covers,
             store, _status, keep = { key, p -> store.now.address?.let { programs.keep(it, key, p) } },
         ) { Log.i(TAG, it) }
     }
+    private val covers by lazy { PhoneCovers(scope, contentResolver, ownCovers, _status) { Log.i(TAG, it) } }
+    private val matrixLink by lazy { MatrixLink(this) }
+    private val matrixRedraw = MutableStateFlow(0)
+    private val matrixDirector by lazy { MatrixDirector(matrixLink, MatrixCovers(), _matrix) { Log.i(TAG, it) } }
     private val programs by lazy { ProgramStore.get(this) }
     private val ownCovers by lazy { OwnCoverStore.get(this) }
 
@@ -94,6 +99,10 @@ class BackpackService : Service() {
             }
             scope.launch { manageLink() }
             scope.launch { managePicture() }
+            scope.launch { matrixLink.state.collect { s -> _matrix.update { it.copy(link = s, message = null) } } }
+            scope.launch { manageMatrixLink() }
+            scope.launch { manageMatrixPicture() }
+            scope.launch { manageMatrixBrightness() }
             scope.launch { manageCast() }
             scope.launch { manageBrightness() }
             scope.launch { endCountdown() }
@@ -108,10 +117,19 @@ class BackpackService : Service() {
     override fun onDestroy() {
         scope.cancel()
         _status.value = Status(message = _status.value.message)
+        _matrix.value = Status()
         _pinned.value = null
         byHand.value = null
         getSystemService(AlarmManager::class.java).cancel(wake())
-        if (awake.isHeld) awake.release()
+    }
+
+    // Each is true while that display may still need the service, to hang up properly.
+    @Volatile private var backpackBusy = true
+    @Volatile private var matrixBusy = true
+
+    private fun stopIfDone() {
+        // Not when it was switched on again meanwhile: hanging up takes a few seconds.
+        if (!backpackBusy && !matrixBusy && !store.now.let { it.enabled && it.hasDisplay }) stopSelf(lastStart)
     }
 
     private suspend fun manageLink() {
@@ -120,9 +138,10 @@ class BackpackService : Service() {
                 // Leave the backpack as we found it before hanging up.
                 withTimeoutOrNull(6000) { quietly { if (link.state.value is LinkState.Ready) director.showNormal() } }
                 linkJob?.cancelAndJoin()
-                // Not when it was switched on again meanwhile: hanging up takes a few seconds.
-                if (store.now.let { !it.enabled || it.address == null }) stopSelf(lastStart)
+                backpackBusy = false
+                stopIfDone()
             } else {
+                backpackBusy = true
                 // Setting a password from here already unlocked this connection.
                 if (link.state.value is LinkState.Ready && address == linkedTo && password == justSet) return@collect
                 linkJob?.cancelAndJoin()
@@ -134,19 +153,26 @@ class BackpackService : Service() {
     private var linkedTo: String? = null
     @Volatile private var justSet: String? = null
 
-    private suspend fun managePicture() {
-        val size = link.state.map { (it as? LinkState.Ready)?.let { r -> r.width to r.height } }.distinctUntilChanged()
-        combine(size, Songs.track, store.flow, ownCovers.flow, combine(redraw, _pinned, dark, clocks(), ::Screen)) { sz, t, s, own, screen ->
+    /** Puts together what a display should show, from everything that has a say in it. */
+    private fun wanted(state: Flow<LinkState>, redraw: Flow<Int>, clock: Flow<PanelPicture?>, look: Wanted.(Settings) -> Wanted): Flow<Wanted> {
+        val size = state.map { (it as? LinkState.Ready)?.let { r -> r.width to r.height } }.distinctUntilChanged()
+        return combine(size, Songs.track, store.flow, ownCovers.flow, combine(redraw, _pinned, dark, clock, ::Screen)) { sz, t, s, own, screen ->
             val track = t?.takeIf { s.enabled && (it.playing || s.showWhilePaused) }
             Wanted(
                 size = sz, song = track?.let(::Song), own = track?.let { OwnCover.find(own, it) }, crop = s.crop, scaling = s.scaling, gamma = s.gamma,
                 findMissing = s.findMissing, findAnimated = s.findAnimated, lastFmKey = s.lastFmKey,
-                blankWhenIdle = s.blankWhenIdle || s.clockWhenIdle, // dark for a song without a cover
                 autoContrast = s.autoContrast, smoothCovers = s.smoothCovers,
                 pinned = if (screen.pin == Pin.Clock) screen.clock?.let(Pin::Picture) else screen.pin,
-                dark = screen.dark, clock = screen.clock.takeIf { s.clockWhenIdle }, redraw = screen.redraw,
-            )
-        }.distinctUntilChanged().collectLatest { w ->
+                dark = screen.dark, clock = screen.clock, redraw = screen.redraw,
+            ).look(s)
+        }.distinctUntilChanged()
+    }
+
+    private suspend fun managePicture() {
+        wanted(link.state, redraw, clocks(link.state) { it.clockWhenIdle }) { s ->
+            // Dark for a song without a cover.
+            copy(blankWhenIdle = s.blankWhenIdle || s.clockWhenIdle, clock = clock.takeIf { s.clockWhenIdle })
+        }.collectLatest { w ->
             try {
                 director.update(w)
             } catch (e: CancellationException) {
@@ -160,6 +186,49 @@ class BackpackService : Service() {
         }
     }
 
+    private suspend fun manageMatrixLink() {
+        var job: Job? = null
+        store.flow.map { it.activeMatrix.takeIf { _ -> it.enabled } }.distinctUntilChanged().collect { address ->
+            withTimeoutOrNull(6000) { quietly { if (matrixLink.state.value is LinkState.Ready) matrixDirector.letGo(store.now.matrixIdle != MatrixIdle.OWN) } }
+            job?.cancelAndJoin()
+            matrixBusy = address != null
+            if (address == null) stopIfDone() else job = scope.launch { matrixLink.run(address) }
+        }
+    }
+
+    private suspend fun manageMatrixPicture() {
+        wanted(matrixLink.state, matrixRedraw, clocks(matrixLink.state) { it.matrixIdle == MatrixIdle.CLOCK }) { s ->
+            copy(blankWhenIdle = s.matrixIdle != MatrixIdle.OWN, clock = clock.takeIf { s.matrixIdle == MatrixIdle.CLOCK }, turns = s.matrixTurns)
+        }.collectLatest { w ->
+            try {
+                matrixDirector.update(w)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not update the LED panel", e)
+                _matrix.update { it.copy(message = e.message, progress = null) }
+                matrixDirector.forget()
+                if (matrixLink.state.value is LinkState.Ready) { delay(5000); matrixRedraw.value++ }
+            }
+        }
+    }
+
+    private suspend fun manageMatrixBrightness() =
+        combine(matrixLink.state.map { it is LinkState.Ready }, store.flow.map { it.matrixBrightness }, dayLevel) { ready, most, day ->
+            if (!ready) null else if (day == null) most else (most * day / DayBrightness.MAX).coerceAtLeast(1)
+        }.distinctUntilChanged().collectLatest { level -> if (level != null) quietly { matrixLink.brightness(level) } }
+
+    /** Online covers are made once, at the backpack's size, when both displays want them. */
+    private inner class MatrixCovers : Covers by covers {
+        override suspend fun animated(w: Wanted) = shared(w) { covers.animated(it) }
+        override suspend fun missing(w: Wanted) = shared(w) { covers.missing(it) }
+        private suspend fun shared(w: Wanted, find: suspend (Wanted) -> PanelPicture?): PanelPicture? {
+            val (width, height) = w.size!!
+            val other = (link.state.value as? LinkState.Ready)?.takeIf { width == height && it.width == it.height && it.width > width }
+            return find(if (other == null) w else w.copy(size = other.width to other.height))?.resized(width, height)
+        }
+    }
+
     /** Back to album art once everyone has seen the zeros. */
     private suspend fun endCountdown() = _pinned.collectLatest { p ->
         if (p !is Pin.Countdown) return@collectLatest
@@ -170,12 +239,13 @@ class BackpackService : Service() {
     private class Screen(val redraw: Int, val pin: Pin?, val dark: Boolean, val clock: PanelPicture?)
 
     /** The time as a picture, anew every minute, or null while nobody wants it. */
-    private fun clocks(): Flow<PanelPicture?> = combine(store.flow, _pinned, link.state, Songs.track, dark) { s, pin, l, t, off ->
-        val idle = s.clockWhenIdle && !off && s.enabled && (t == null || !t.playing && !s.showWhilePaused)
+    private fun clocks(state: Flow<LinkState>, wanted: (Settings) -> Boolean): Flow<PanelPicture?> = combine(store.flow, _pinned, state, Songs.track, dark) { s, pin, l, t, off ->
+        val idle = wanted(s) && !off && s.enabled && (t == null || !t.playing && !s.showWhilePaused)
         (l as? LinkState.Ready)?.takeIf { pin == Pin.Clock || idle && pin == null }?.let { Triple(it.width to it.height, s.clockColour, s.clockDate) }
     }.distinctUntilChanged().transformLatest { look ->
         if (look == null) return@transformLatest emit(null)
         val (size, rgb, date) = look
+        val awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BackpackArt:clock").apply { setReferenceCounted(false) }
         try {
             while (true) {
                 awake.acquire(90_000) // the phone would otherwise sleep through the minutes
@@ -185,13 +255,12 @@ class BackpackService : Service() {
             }
         } finally { if (awake.isHeld) awake.release() }
     }
-    private val awake by lazy {
-        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BackpackArt:clock").apply { setReferenceCounted(false) }
-    }
 
     private class ByHand(val level: Int, val until: Long)
     private val byHand = MutableStateFlow<ByHand?>(null)
     private val dark = MutableStateFlow(false)
+    /** Null while the brightness does not follow the day. */
+    private val dayLevel = MutableStateFlow<Int?>(null)
     /** Goes up when an alarm says the brightness is due, as [delay] stands still while the phone sleeps. */
     private val due = MutableStateFlow(0)
 
@@ -200,13 +269,14 @@ class BackpackService : Service() {
         combine(store.flow.map { s -> s.day.takeIf { s.dayOn } }.distinctUntilChanged(), ready, byHand, due) { day, level, hand, _ -> Triple(day, level, hand) }
             .collectLatest { (day, current, hand) ->
                 val alarms = getSystemService(AlarmManager::class.java)
-                if (day == null) { dark.value = false; byHand.value = null; _status.update { it.copy(handUntil = null) }; return@collectLatest alarms.cancel(wake()) }
+                if (day == null) { dark.value = false; dayLevel.value = null; byHand.value = null; _status.update { it.copy(handUntil = null) }; return@collectLatest alarms.cancel(wake()) }
                 while (true) {
                     val now = LocalTime.now(); val minute = now.hour * 60 + now.minute
                     val held = hand?.takeIf { System.currentTimeMillis() < it.until }
                     _status.update { it.copy(handUntil = held?.until) }
                     val level = held?.level ?: day.levelAt(minute)
                     dark.value = level == 0
+                    dayLevel.value = level
                     if (current != null && level > 0 && current != level) {
                         // Its answer changes the state, which starts this over.
                         try { link.setBrightness(level) } catch (e: BackpackException) { Log.w(TAG, "Brightness: ${e.message}"); delay(10_000); continue }
@@ -231,9 +301,9 @@ class BackpackService : Service() {
         byHand.value = ByHand(level, System.currentTimeMillis() + wait)
     }
 
-    /** Only looks around while it matters: the backpack is there and the phone itself is quiet. */
+    /** Only looks around while it matters: a display is there and the phone itself is quiet. */
     private suspend fun manageCast() {
-        combine(store.flow, link.state, NowPlayingListener.track) { s, l, t -> s.cast && l is LinkState.Ready && t?.playing != true }
+        combine(store.flow, link.state, matrixLink.state, NowPlayingListener.track) { s, l, m, t -> s.cast && (l is LinkState.Ready || m is LinkState.Ready) && t?.playing != true }
             .distinctUntilChanged().collectLatest { look ->
                 if (!look) return@collectLatest
                 delay(2000) // not for every pause between songs
@@ -316,7 +386,7 @@ class BackpackService : Service() {
         ).build()
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_backpack)
-            .setContentTitle(if (label == null) "Album art on your backpack" else "Show covers from $label?")
+            .setContentTitle(if (label != null) "Show covers from $label?" else if (store.now.address == null) "Album art on your LED panel" else "Album art on your backpack")
             .setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .apply {
@@ -339,6 +409,9 @@ class BackpackService : Service() {
 
         private val _status = MutableStateFlow(Status())
         val status: StateFlow<Status> = _status
+        private val _matrix = MutableStateFlow(Status())
+        /** The same for an LED panel, next to or instead of a backpack. */
+        val matrix: StateFlow<Status> = _matrix
         private val _pinned = MutableStateFlow<Pin?>(null)
         val pinned: StateFlow<Pin?> = _pinned
         /** Shows [p] until it is taken away again with null. */
@@ -355,10 +428,10 @@ class BackpackService : Service() {
         fun canRun(context: Context) =
             context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
-        /** Does nothing unless the switch is on and a backpack is chosen. */
+        /** Does nothing unless the switch is on and there is a display. */
         fun start(context: Context) {
             val s = SettingsStore.get(context).now
-            if (!s.enabled || s.address == null || !canRun(context)) return
+            if (!s.enabled || !s.hasDisplay || !canRun(context)) return
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL, "Backpack connection", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
             )

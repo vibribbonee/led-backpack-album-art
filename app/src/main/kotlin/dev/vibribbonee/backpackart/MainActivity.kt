@@ -21,10 +21,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.ble.BACKPACK_NAMES
+import dev.vibribbonee.backpackart.ble.MATRIX_NAMES
 import dev.vibribbonee.backpackart.ui.About
 import dev.vibribbonee.backpackart.ui.DayPage
 import dev.vibribbonee.backpackart.ui.DefaultPicture
 import dev.vibribbonee.backpackart.ui.Home
+import dev.vibribbonee.backpackart.ui.MatrixPage
 import dev.vibribbonee.backpackart.ui.MusicApps
 import dev.vibribbonee.backpackart.ui.OnlineCovers
 import dev.vibribbonee.backpackart.ui.OwnCoverPage
@@ -69,9 +72,11 @@ private fun App(resumed: Int) {
     val store = remember { SettingsStore.get(context) }
     val settings by store.flow.collectAsState()
     val status by BackpackService.status.collectAsState()
+    val matrix by BackpackService.matrix.collectAsState()
     val track by remember { Songs.track }.collectAsState(null)
     val snackbar = remember { SnackbarHostState() }
     var picking by remember { mutableStateOf(false) }
+    var pickMatrix by rememberSaveable { mutableStateOf(false) }
     var asked by remember { mutableIntStateOf(0) }
     val nearby = remember(resumed, asked) {
         listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -84,7 +89,7 @@ private fun App(resumed: Int) {
         asked++
         if (r[Manifest.permission.BLUETOOTH_SCAN] == true) picking = true
     }
-    fun choose() { if (nearby) picking = true else askNearby.launch(PERMISSIONS.toTypedArray()) }
+    fun choose(matrix: Boolean) { pickMatrix = matrix; if (nearby) picking = true else askNearby.launch(PERMISSIONS.toTypedArray()) }
 
     LaunchedEffect(status.message) { status.message?.let { snackbar.showSnackbar(it); BackpackService.clearMessage() } }
 
@@ -106,8 +111,8 @@ private fun App(resumed: Int) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when (page) {
-                null -> Home(settings, status, track, store, nearby, canSeeMusic, ::choose) { page = it }
-                Page.SHOW -> ShowNow(settings, status, store)
+                null -> Home(settings, status, matrix, track, store, nearby, canSeeMusic, { choose(matrix = settings.address == null && settings.hasDisplay) }) { page = it }
+                Page.SHOW -> ShowNow(settings, status, matrix, store)
                 Page.OWN -> OwnCoverPage(track, settings, status)
                 Page.DAY -> DayPage(settings, store)
                 Page.PROGRAMS -> Programs(settings, status)
@@ -116,16 +121,21 @@ private fun App(resumed: Int) {
                 Page.IDLE -> DefaultPicture(settings, status, store)
                 Page.ONLINE -> OnlineCovers(settings, status, store)
                 Page.ABOUT -> About()
+                Page.MATRIX -> MatrixPage(settings, matrix, track, store, { choose(matrix = true) }) { BackpackService.start(context) }
                 Page.BACKPACK -> {
                     Text(settings.name ?: "No backpack chosen", style = MaterialTheme.typography.titleMedium)
                     Panel(status)
                     Password(settings, status, store)
-                    OutlinedButton(::choose) { Text(if (settings.address == null) "Choose backpack" else "Use a different backpack") }
+                    OutlinedButton({ choose(matrix = false) }) { Text(if (settings.address == null) "Choose backpack" else "Use a different backpack") }
                 }
             }
         }
     }
-    if (picking) Picker({ picking = false }) { name, address ->
+    if (picking && pickMatrix) Picker("LED panel", MATRIX_NAMES, "Turn the panel on, and disconnect it everywhere else: in iPixel Color, or in Home Assistant if it uses the panel.", { picking = false }) { _, address ->
+        picking = false
+        store.update { it.copy(matrix = address, matrixOn = true, enabled = true) }
+        BackpackService.start(context)
+    } else if (picking) Picker("backpack", BACKPACK_NAMES, "Turn the backpack on and disconnect it in LOY SPACE.", { picking = false }) { name, address ->
         picking = false
         store.update {
             if (it.address == address) it.copy(enabled = true)

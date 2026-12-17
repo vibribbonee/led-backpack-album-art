@@ -58,7 +58,45 @@ class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.
         return mapped { ((it - low) * gain).roundToInt().coerceIn(0, 255) }
     }
 
-    private fun darkened(gamma: Float): PanelPicture {
+    fun sameAs(o: PanelPicture) = width == o.width && height == o.height && frames.size == o.frames.size &&
+        frames.indices.all { frames[it].delayMs == o.frames[it].delayMs && frames[it].rgb.contentEquals(o.frames[it].rgb) }
+
+    /** For a display of another size. Keeps the whole picture, with black bars if the shape differs. */
+    fun resized(w: Int, h: Int): PanelPicture {
+        if (w == width && h == height) return this
+        val scale = minOf(w.toFloat() / width, h.toFloat() / height)
+        val left = (w - width * scale) / 2; val top = (h - height * scale) / 2
+        fun from(at: Int, start: Float, size: Int) = ((at - start) / scale).let { a -> a.toInt() until maxOf(a.toInt() + 1, ((at + 1 - start) / scale).roundToInt()).coerceAtMost(size) }
+        return PanelPicture(w, h, frames.map { f ->
+            GifEncoder.Frame(IntArray(w * h) { i ->
+                val x = i % w; val y = i / w
+                if (x < left.toInt() || y < top.toInt() || x >= w - left.toInt() || y >= h - top.toInt()) return@IntArray 0
+                var r = 0; var g = 0; var b = 0; var n = 0
+                for (sy in from(y, top, height)) for (sx in from(x, left, width)) {
+                    val c = f.rgb[sy * width + sx]; r += c shr 16 and 255; g += c shr 8 and 255; b += c and 255; n++
+                }
+                if (n == 0) 0 else (r / n shl 16) or (g / n shl 8) or (b / n)
+            }, f.delayMs)
+        })
+    }
+
+    /** Quarter turns clockwise. Displays that are not square only turn upside down. */
+    fun turned(quarters: Int): PanelPicture {
+        val turn = quarters.mod(4).let { if (width != height && it % 2 == 1) 0 else it }
+        if (turn == 0) return this
+        return PanelPicture(width, height, frames.map { f ->
+            GifEncoder.Frame(IntArray(f.rgb.size) { i ->
+                val x = i % width; val y = i / width
+                when (turn) {
+                    1 -> f.rgb[(height - 1 - x) * width + y]
+                    2 -> f.rgb[f.rgb.size - 1 - i]
+                    else -> f.rgb[x * width + width - 1 - y]
+                }
+            }, f.delayMs)
+        })
+    }
+
+    fun darkened(gamma: Float): PanelPicture {
         return mapped { ((it / 255f).pow(gamma) * 255).roundToInt() }
     }
 

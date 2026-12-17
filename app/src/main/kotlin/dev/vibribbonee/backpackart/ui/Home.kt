@@ -17,20 +17,19 @@ import dev.vibribbonee.backpackart.OwnCover
 import dev.vibribbonee.backpackart.OwnCoverStore
 import dev.vibribbonee.backpackart.Settings
 import dev.vibribbonee.backpackart.SettingsStore
-import dev.vibribbonee.backpackart.Showing
 import dev.vibribbonee.backpackart.Status
 import dev.vibribbonee.backpackart.Track
 import dev.vibribbonee.backpackart.Updater
 import dev.vibribbonee.backpackart.ble.LinkState
 
 internal enum class Page(val title: String) {
-    SHOW("Show something now"), OWN("Your own covers"), DAY("Brightness through the day"), PROGRAMS("Saved on the backpack"), LOOK("Picture look"), APPS("Music sources"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Backpack"), ABOUT("About and updates")
+    SHOW("Show something now"), OWN("Your own covers"), DAY("Brightness through the day"), PROGRAMS("Saved on the backpack"), LOOK("Picture look"), APPS("Music sources"), IDLE("When nothing is playing"), ONLINE("Online covers"), BACKPACK("Backpack"), MATRIX("LED panel"), ABOUT("About and updates")
 }
 
 /** What you need every day. Everything that is set once has its own page. */
 @Composable
 internal fun ColumnScope.Home(
-    s: Settings, status: Status, track: Track?, store: SettingsStore,
+    s: Settings, status: Status, matrix: Status, track: Track?, store: SettingsStore,
     nearby: Boolean, canSeeMusic: Boolean, choose: () -> Unit, open: (Page) -> Unit,
 ) {
     val context = LocalContext.current
@@ -39,9 +38,14 @@ internal fun ColumnScope.Home(
 
     val updater = remember { Updater.get(context) }
     val update by updater.status.collectAsState()
-    PanelPreview(remember(status.picture, s.gamma) { status.picture?.asSeen(s.gamma) }, status.progress)
-    ConnectionStatus(s, status, track)
-    if (s.address == null) Button(choose, Modifier.fillMaxWidth()) { Text("Choose backpack") }
+    val main = if (s.address == null && s.hasDisplay) matrix else status
+    PanelPreview(remember(main.picture, s.gamma) { main.picture?.asSeen(s.gamma) }, main.progress)
+    if (s.address != null || !s.hasDisplay) ConnectionStatus(s, status, track)
+    if (s.activeMatrix != null) MatrixConnection(s, matrix, track)
+    if (!s.hasDisplay) {
+        Button(choose, Modifier.fillMaxWidth()) { Text("Choose backpack") }
+        OutlinedButton({ open(Page.MATRIX) }, Modifier.fillMaxWidth()) { Text("Use an LED panel instead") }
+    }
     else Toggle("Show album art", null, s.enabled) { on ->
         store.update { it.copy(enabled = on) }
         if (on && !nearby) choose() else BackpackService.start(context)
@@ -55,12 +59,13 @@ internal fun ColumnScope.Home(
         if (!it.on) Button({ BackpackService.perform(Action.Power(true)) }, Modifier.fillMaxWidth()) { Text("Turn the screen on") }
         Brightness(it, s, status)
     }
+    if (matrix.link is LinkState.Ready) MatrixBrightness(s, store)
 
     val pinned by BackpackService.pinned.collectAsState()
     if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text("Back to album art") }
 
     Card(Modifier.fillMaxWidth()) {
-        PageRow(Page.SHOW.title, if (pinned != null) "On your backpack now" else "Text, a picture, a GIF or a video") { open(Page.SHOW) }
+        PageRow(Page.SHOW.title, if (pinned != null) "On show now" else "Text, a picture, a GIF or a video") { open(Page.SHOW) }
         run {
             val own by remember { OwnCoverStore.get(context) }.flow.collectAsState()
             PageRow(Page.OWN.title, when {
@@ -82,6 +87,7 @@ internal fun ColumnScope.Home(
         }) { open(Page.ONLINE) }
         if (s.address != null) PageRow(Page.PROGRAMS.title, status.programs?.let { "${it.size} pictures" } ?: "See, show and delete pictures") { open(Page.PROGRAMS) }
         PageRow(Page.BACKPACK.title, if (s.address == null) "Not chosen yet" else if (s.password.isEmpty()) "No password" else "Password on") { open(Page.BACKPACK) }
+        PageRow(Page.MATRIX.title, if (s.matrix == null) "Show covers on one too" else if (!s.matrixOn) "Off" else if (matrix.link is LinkState.Ready) "Connected" else "Not connected") { open(Page.MATRIX) }
         PageRow(Page.ABOUT.title, update.newer?.let { "Version ${it.version} is available" } ?: "Version ${updater.installed}") { open(Page.ABOUT) }
     }
 }
@@ -95,14 +101,7 @@ private fun Settings.appsSummary(context: Context) =
 
 @Composable
 private fun ConnectionStatus(s: Settings, status: Status, track: Track?) = when (status.link) {
-    is LinkState.Ready -> Connection(Light.GOOD, "Backpack connected", if (!status.link.on) "Its screen is off" else if (status.progress != null) "Sending…" else when (status.showing) {
-        Showing.COVER -> track?.label?.ifBlank { null } ?: "Showing the current cover"
-        Showing.PICTURE -> "Showing what you chose"
-        Showing.NORMAL -> "Showing its normal picture"
-        Showing.BLANK -> "Dark"
-        Showing.CLOCK -> "Showing the time"
-        Showing.NOTHING -> "Nothing sent yet"
-    })
+    is LinkState.Ready -> Connection(Light.GOOD, "Backpack connected", if (!status.link.on) "Its screen is off" else if (status.progress != null) "Sending…" else status.showing.text(track, "Dark"))
     LinkState.Searching -> Connection(Light.WAITING, "Looking for the backpack", "Turn it on, and close LOY SPACE: only one app can be connected.")
     LinkState.BluetoothOff -> Connection(Light.BAD, "Bluetooth is off", "Turn it on to reach your backpack.")
     LinkState.PasswordNeeded -> Connection(Light.BAD, "Backpack locked", "Enter its password below.")

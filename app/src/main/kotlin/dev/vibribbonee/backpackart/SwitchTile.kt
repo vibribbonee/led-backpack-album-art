@@ -20,7 +20,7 @@ class SwitchTile : TileService() {
     override fun onStartListening() {
         scope?.cancel()
         scope = MainScope().also { s ->
-            s.launch { combine(SettingsStore.get(this@SwitchTile).flow, BackpackService.status) { a, b -> a to b.link }.collect { (a, b) -> draw(a, b) } }
+            s.launch { combine(SettingsStore.get(this@SwitchTile).flow, BackpackService.status, BackpackService.matrix) { a, b, m -> a to if (a.address == null) m.link else b.link }.collect { (a, b) -> draw(a, b) } }
         }
     }
 
@@ -29,8 +29,8 @@ class SwitchTile : TileService() {
 
     override fun onClick() {
         val store = SettingsStore.get(this)
-        // Choosing a backpack and allowing Bluetooth only work in the app.
-        if (store.now.address == null || !BackpackService.canRun(this)) return openApp()
+        // Choosing a display and allowing Bluetooth only work in the app.
+        if (!store.now.hasDisplay || !BackpackService.canRun(this)) return openApp()
         store.update { it.copy(enabled = !it.enabled) }
         try {
             BackpackService.start(this)
@@ -41,10 +41,10 @@ class SwitchTile : TileService() {
 
     private fun draw(s: Settings, link: LinkState) {
         val tile = qsTile ?: return
-        val on = s.enabled && s.address != null
+        val on = s.enabled && s.hasDisplay
         tile.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.subtitle = when {
-            s.address == null -> "Not set up"
+            !s.hasDisplay -> "Not set up"
             !on -> "Off"
             link is LinkState.Ready -> "Connected"
             link == LinkState.PasswordNeeded || link == LinkState.PasswordWrong -> "Locked"

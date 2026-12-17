@@ -10,19 +10,22 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-data class FoundBackpack(val name: String, val address: String, val rssi: Int)
+data class FoundDisplay(val name: String, val address: String, val rssi: Int)
 
-/** Nearby backpacks, strongest signal first, for as long as the flow is collected. */
+/** The vendor apps recognise their displays by how the name starts. */
+val BACKPACK_NAMES = listOf("YS", "TL")
+val MATRIX_NAMES = listOf("LED_BLE_")
+
+/** Nearby displays with such a name, strongest signal first, for as long as the flow is collected. */
 @SuppressLint("MissingPermission") // the picker asks for Nearby devices first
-fun scanForBackpacks(context: Context): Flow<List<FoundBackpack>> = callbackFlow {
+fun scanForDisplays(context: Context, names: List<String>): Flow<List<FoundDisplay>> = callbackFlow {
     val scanner = context.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner
-    val found = LinkedHashMap<String, FoundBackpack>()
+    val found = LinkedHashMap<String, FoundDisplay>()
     val callback = object : ScanCallback() {
         override fun onScanResult(type: Int, r: ScanResult) {
             val name = r.scanRecord?.deviceName ?: return
-            // The vendor app recognises its displays by these two name prefixes.
-            if (!name.startsWith("YS") && !name.startsWith("TL")) return
-            found[r.device.address] = FoundBackpack(name, r.device.address, r.rssi)
+            if (names.none(name::startsWith)) return
+            found[r.device.address] = FoundDisplay(name, r.device.address, r.rssi)
             trySend(found.values.sortedByDescending { it.rssi })
         }
     }

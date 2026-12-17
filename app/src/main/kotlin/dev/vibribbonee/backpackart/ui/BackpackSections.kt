@@ -18,7 +18,7 @@ import dev.vibribbonee.backpackart.Settings
 import dev.vibribbonee.backpackart.SettingsStore
 import dev.vibribbonee.backpackart.Status
 import dev.vibribbonee.backpackart.ble.LinkState
-import dev.vibribbonee.backpackart.ble.scanForBackpacks
+import dev.vibribbonee.backpackart.ble.scanForDisplays
 import kotlin.math.roundToInt
 
 @Composable
@@ -82,18 +82,18 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
 }
 
 @Composable
-internal fun Picker(close: () -> Unit, pick: (String, String) -> Unit) {
+internal fun Picker(display: String, names: List<String>, hint: String, close: () -> Unit, pick: (String, String) -> Unit) {
     val context = LocalContext.current
-    val found by remember { scanForBackpacks(context) }.collectAsState(emptyList())
+    val found by remember { scanForDisplays(context, names) }.collectAsState(emptyList())
     val off = remember(found) { context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled != true }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("Choose your backpack") },
+        title = { Text("Choose your $display") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (found.isEmpty()) {
                     if (!off) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text(if (off) "Bluetooth is off. Turn it on, then choose your backpack again." else "Turn the backpack on and disconnect it in LOY SPACE.", Modifier.padding(top = 12.dp))
+                    Text(if (off) "Bluetooth is off. Turn it on, then choose your $display again." else hint, Modifier.padding(top = 12.dp))
                 }
                 found.forEach { b ->
                     Text(b.name, Modifier.fillMaxWidth().clickable { pick(b.name, b.address) }.padding(vertical = 14.dp), style = MaterialTheme.typography.bodyLarge)

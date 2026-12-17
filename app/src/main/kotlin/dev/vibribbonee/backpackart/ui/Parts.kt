@@ -79,7 +79,7 @@ internal fun PanelPreview(p: PanelPicture?, progress: Float? = null, widest: Dp 
     }
     val image = remember(p, frame) { p?.let { bitmapOf(it, frame).asImageBitmap() } }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.widthIn(max = widest).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color.Black).padding(10.dp)) {
+        Box(Modifier.widthIn(max = widest).fillMaxWidth().aspectRatio(if (p == null) 1f else p.width.toFloat() / p.height).clip(RoundedCornerShape(20.dp)).background(Color.Black).padding(10.dp)) {
             Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (p == null) "Backpack panel" else "Cover on the backpack" }) {
                 if (image == null || p == null) return@Canvas
                 drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.None)

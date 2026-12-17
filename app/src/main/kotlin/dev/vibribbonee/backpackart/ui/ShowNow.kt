@@ -45,21 +45,22 @@ private enum class Tool(val title: String) { TEXT("Text"), FILE("Picture"), DRAW
 
 /** Puts something on the backpack right away. It stays until the user goes back to album art. */
 @Composable
-internal fun ShowNow(s: Settings, status: Status, store: SettingsStore) {
-    val ready = status.link as? LinkState.Ready
+internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: SettingsStore) {
+    val backpack = status.link as? LinkState.Ready
+    val ready = backpack ?: matrix.link as? LinkState.Ready // made for the larger one; the panel makes it fit
     var tool by rememberSaveable { mutableStateOf(Tool.TEXT) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (t in Tool.entries) FilterChip(tool == t, { tool = t }, { Text(t.title) })
         }
-        if (ready == null) Hint("Connect your backpack to show something on it.")
+        if (ready == null) Hint("Connect your backpack or LED panel to show something on it.")
         val size = (ready?.width ?: 64) to (ready?.height ?: 64)
         when (tool) {
-            Tool.TEXT -> TextTool(s, status, size)
-            Tool.FILE -> FileTool(s, status, size)
-            Tool.DRAW -> DrawTool(s, status, size)
-            Tool.CLOCK -> ClockTool(s, status, size, store)
-            Tool.SCORE -> ScoreTool(s, status, size)
+            Tool.TEXT -> TextTool(s, status, ready != null, size)
+            Tool.FILE -> FileTool(s, status, ready != null, size)
+            Tool.DRAW -> DrawTool(s, status, ready != null, size)
+            Tool.CLOCK -> ClockTool(s, status, ready != null, size, store)
+            Tool.SCORE -> ScoreTool(s, ready != null, size)
             Tool.TIMER -> TimerTool(status)
         }
     }
@@ -67,25 +68,25 @@ internal fun ShowNow(s: Settings, status: Status, store: SettingsStore) {
 
 /** The preview, and what to do with it. */
 @Composable
-private fun Stage(p: PanelPicture?, s: Settings, status: Status) {
+private fun Stage(p: PanelPicture?, s: Settings, status: Status, canShow: Boolean) {
     val pinned by BackpackService.pinned.collectAsState()
     PanelPreview(remember(p, s.gamma) { p?.asSeen(s.gamma) }, status.progress, 240.dp)
-    Buttons(p, status, (pinned as? Pin.Picture)?.picture === p && p != null)
+    Buttons(p, status, canShow, (pinned as? Pin.Picture)?.picture === p && p != null)
 }
 
 @Composable
-private fun Buttons(p: PanelPicture?, status: Status, shown: Boolean) {
+private fun Buttons(p: PanelPicture?, status: Status, canShow: Boolean, shown: Boolean) {
     val pinned by BackpackService.pinned.collectAsState()
     val ready = status.link is LinkState.Ready
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ BackpackService.pin(p?.let(Pin::Picture)) }, Modifier.weight(1f), enabled = ready && p != null && !shown) { Text(if (shown) "On your backpack" else "Show on backpack") }
+        Button({ BackpackService.pin(p?.let(Pin::Picture)) }, Modifier.weight(1f), enabled = canShow && p != null && !shown) { Text(if (shown) "On show" else "Show now") }
         if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text("Back to album art") }
     }
     TextButton({ p?.let { BackpackService.perform(Action.SaveProgram(it)) } }, enabled = ready && p != null && status.progress == null) { Text("Save on the backpack") }
 }
 
 @Composable
-private fun TextTool(s: Settings, status: Status, size: Pair<Int, Int>) {
+private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>) {
     var text by rememberSaveable { mutableStateOf("") }
     var colour by rememberSaveable { mutableIntStateOf(0xFFFFFF) }
     var scroll by rememberSaveable { mutableStateOf(false) }
@@ -93,7 +94,7 @@ private fun TextTool(s: Settings, status: Status, size: Pair<Int, Int>) {
         delay(150) // not for every letter
         value = if (text.isBlank()) null else withContext(Dispatchers.Default) { TextPicture.draw(text.trim(), colour, scroll, size.first, size.second) }
     }
-    Stage(words, s, status)
+    Stage(words, s, status, canShow)
     OutlinedTextField(text, { text = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("Text") })
     Colours(colour) { colour = it }
     Toggle("Scroll the text", "Large letters that move past", scroll) { scroll = it }
@@ -101,7 +102,7 @@ private fun TextTool(s: Settings, status: Status, size: Pair<Int, Int>) {
 }
 
 @Composable
-private fun FileTool(s: Settings, status: Status, size: Pair<Int, Int>) {
+private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var file by remember { mutableStateOf<PanelPicture?>(null) }
@@ -115,7 +116,7 @@ private fun FileTool(s: Settings, status: Status, size: Pair<Int, Int>) {
             }
         }
     }
-    Stage(file, s, status)
+    Stage(file, s, status, canShow)
     OutlinedButton({ open.launch(PICTURE_TYPES) }, Modifier.fillMaxWidth()) { Text("Pick image, GIF or video") }
     note?.let { Hint(it) }
     if (file?.animated == true) SlowHint()
@@ -124,7 +125,7 @@ private fun FileTool(s: Settings, status: Status, size: Pair<Int, Int>) {
 @Composable private fun SlowHint() = Hint("Moving pictures can take a while to send the first time.")
 
 @Composable
-private fun DrawTool(s: Settings, status: Status, size: Pair<Int, Int>) {
+private fun DrawTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>) {
     val (w, h) = size
     var px by rememberSaveable(size) { mutableStateOf(IntArray(w * h)) }
     var undo by remember(size) { mutableStateOf(emptyList<IntArray>()) }
@@ -151,14 +152,14 @@ private fun DrawTool(s: Settings, status: Status, size: Pair<Int, Int>) {
     }
     val shown = mine != null && pinned === mine
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ BackpackService.pin(Pin.Picture(picture).also { mine = it }) }, Modifier.weight(1f), enabled = status.link is LinkState.Ready && !shown) { Text(if (shown) "Follows your drawing" else "Show on backpack") }
+        Button({ BackpackService.pin(Pin.Picture(picture).also { mine = it }) }, Modifier.weight(1f), enabled = canShow && !shown) { Text(if (shown) "Follows your drawing" else "Show now") }
         if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text("Back to album art") }
     }
     TextButton({ BackpackService.perform(Action.SaveProgram(picture)) }, enabled = status.link is LinkState.Ready && status.progress == null) { Text("Save on the backpack") }
 }
 
 @Composable
-private fun ClockTool(s: Settings, status: Status, size: Pair<Int, Int>, store: SettingsStore) {
+private fun ClockTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>, store: SettingsStore) {
     val context = LocalContext.current
     val pinned by BackpackService.pinned.collectAsState()
     val now = nowMinute()
@@ -167,7 +168,7 @@ private fun ClockTool(s: Settings, status: Status, size: Pair<Int, Int>, store: 
     }
     PanelPreview(remember(face, s.gamma) { face.asSeen(s.gamma) }, status.progress, 240.dp)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ BackpackService.pin(Pin.Clock) }, Modifier.weight(1f), enabled = status.link is LinkState.Ready && pinned != Pin.Clock) { Text(if (pinned == Pin.Clock) "On your backpack" else "Show on backpack") }
+        Button({ BackpackService.pin(Pin.Clock) }, Modifier.weight(1f), enabled = canShow && pinned != Pin.Clock) { Text(if (pinned == Pin.Clock) "On show" else "Show now") }
         if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text("Back to album art") }
     }
     ClockLook(s, store)
@@ -196,6 +197,7 @@ private fun TimerTool(status: Status) {
         Hint("The backpack counts by itself. A lost connection restarts a stopwatch.")
     }
     if (on != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text("Back to album art") }
+    if (!ready) Hint("These run on the backpack, so they need one.")
     Heading("Countdown")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((label, value, set) in listOf(Triple("Minutes", minutes) { v: String -> minutes = v }, Triple("Seconds", seconds) { v: String -> seconds = v }))
@@ -208,7 +210,7 @@ private fun TimerTool(status: Status) {
 }
 
 @Composable
-private fun ScoreTool(s: Settings, status: Status, size: Pair<Int, Int>) {
+private fun ScoreTool(s: Settings, canShow: Boolean, size: Pair<Int, Int>) {
     var left by rememberSaveable { mutableIntStateOf(0) }
     var right by rememberSaveable { mutableIntStateOf(0) }
     var leftRgb by rememberSaveable { mutableIntStateOf(0xFF2020) }
@@ -220,7 +222,7 @@ private fun ScoreTool(s: Settings, status: Status, size: Pair<Int, Int>) {
     val shown = mine != null && pinned === mine
     PanelPreview(remember(picture, s.gamma) { picture.asSeen(s.gamma) }, null, 240.dp)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ BackpackService.pin(Pin.Picture(picture).also { mine = it }) }, Modifier.weight(1f), enabled = status.link is LinkState.Ready && !shown) { Text(if (shown) "Follows the score" else "Show on backpack") }
+        Button({ BackpackService.pin(Pin.Picture(picture).also { mine = it }) }, Modifier.weight(1f), enabled = canShow && !shown) { Text(if (shown) "Follows the score" else "Show now") }
         if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text("Back to album art") }
     }
     Side("Left", left, leftRgb, { left = it }) { leftRgb = it }

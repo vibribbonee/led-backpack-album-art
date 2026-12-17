@@ -57,6 +57,8 @@ data class Wanted(
     /** Goes instead of the normal picture when nothing is playing. */
     val clock: PanelPicture? = null,
     val redraw: Int = 0,
+    /** Quarter turns clockwise, for an LED panel. The backpack turns pictures itself. */
+    val turns: Int = 0,
 )
 
 /**
