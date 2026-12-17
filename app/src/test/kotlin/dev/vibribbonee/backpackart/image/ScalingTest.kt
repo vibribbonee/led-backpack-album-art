@@ -18,4 +18,12 @@ class ScalingTest {
         assertEquals(0xFFFFFF, out[4])
         assertEquals(0x404040, out[0])
     }
+
+    @Test fun `the preview follows the contrast`() {
+        val grey = PanelPicture(1, 1, listOf(GifEncoder.Frame(intArrayOf(0x808080), 0)))
+        fun seen(gamma: Float) = grey.asSeen(gamma).frames[0].rgb[0] and 255
+        assertEquals(0x80, seen(PanelPicture.LED_GAMMA))
+        assertTrue(seen(1f) > 0x80)
+        assertTrue(seen(2.6f) < 0x80)
+    }
 }

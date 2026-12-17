@@ -1,24 +1,39 @@
 package dev.vibribbonee.backpackart.ui
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Shader
+import android.graphics.Typeface
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.OwnCover
+import dev.vibribbonee.backpackart.OwnCoverStore
 import dev.vibribbonee.backpackart.Settings
 import dev.vibribbonee.backpackart.SettingsStore
 import dev.vibribbonee.backpackart.Status
+import dev.vibribbonee.backpackart.Track
+import dev.vibribbonee.backpackart.ble.LinkState
+import dev.vibribbonee.backpackart.image.PanelPicture
+import dev.vibribbonee.backpackart.image.Pictures
 import dev.vibribbonee.backpackart.image.Scaling
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** How covers are drawn. */
 @Composable
-internal fun PictureLook(s: Settings, status: Status, store: SettingsStore) {
+internal fun PictureLook(s: Settings, status: Status, track: Track?, store: SettingsStore) {
     var gamma by remember(s.gamma) { mutableFloatStateOf(s.gamma) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        // Changes show here as soon as the backpack has them.
-        status.picture?.let { PanelPreview(it, status.progress, 200.dp) }
-        Toggle("Keep showing while paused", null, s.showWhilePaused) { on -> store.update { it.copy(showWhilePaused = on) } }
+        LookPreview(s, gamma, status, track)
         Toggle("Fill the panel", "Cuts off the edges of covers that are not square", s.crop) { on -> store.update { it.copy(crop = on) } }
         Column {
             Text("Picture style")
@@ -41,8 +56,47 @@ internal fun PictureLook(s: Settings, status: Status, store: SettingsStore) {
         Column {
             Text("Contrast")
             Slider(gamma, { gamma = it }, valueRange = 1f..2.6f, onValueChangeFinished = { store.update { it.copy(gamma = gamma) } })
+            Text("Higher makes colours deeper, lower makes them paler.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** Drawn here from the original cover, so it follows every change at once and works without a backpack. */
+@Composable
+private fun LookPreview(s: Settings, gamma: Float, status: Status, track: Track?) {
+    val context = LocalContext.current
+    val covers = remember { OwnCoverStore.get(context) }
+    val all by covers.flow.collectAsState()
+    val own = track?.let { OwnCover.find(all, it) }
+    val ready = status.link as? LinkState.Ready
+    val (width, height) = (ready?.width ?: 64) to (ready?.height ?: 64)
+    val picture by produceState<PanelPicture?>(null, own, track?.art, width, height, s.crop, s.scaling) {
+        value = withContext(Dispatchers.Default) {
+            val pictures = Pictures(width, height, s.crop, s.scaling)
+            own?.let(covers::read)?.let(pictures::decode) ?: pictures.still(track?.art ?: sample())
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PanelPreview(remember(picture, gamma) { picture?.asSeen(gamma) }, status.progress, 240.dp)
+        Text(
+            if (own != null || track?.art != null) "An impression. The real LEDs are brighter." else "A sample. Play a song to see its cover here.",
+            Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** Has what the settings change: soft colours, hard edges, text, and sides that can be cut off. */
+private fun sample(): Bitmap {
+    val b = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    Canvas(b).apply {
+        paint.shader = LinearGradient(0f, 0f, 0f, 480f, intArrayOf(0xFF2B2A6B.toInt(), 0xFFC2477F.toInt(), 0xFFF6A55A.toInt()), null, Shader.TileMode.CLAMP)
+        drawPaint(paint); paint.shader = null
+        paint.color = 0xFFFFE9A8.toInt(); drawCircle(430f, 190f, 80f, paint)
+        paint.color = 0xFF1D3B4F.toInt(); drawPath(Path().apply { moveTo(0f, 480f); lineTo(200f, 230f); lineTo(340f, 400f); lineTo(450f, 310f); lineTo(640f, 480f); close() }, paint)
+        paint.color = 0xFFFFFFFF.toInt(); paint.textSize = 130f; paint.typeface = Typeface.DEFAULT_BOLD; drawText("Aa", 110f, 170f, paint)
+    }
+    return b
 }
 
 @Composable

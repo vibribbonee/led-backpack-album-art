@@ -22,20 +22,33 @@ class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.
     fun gif() = GifEncoder.encode(width, height, frames)
 
     companion object {
+        const val LED_GAMMA = 1.6f
         fun black(width: Int, height: Int) = PanelPicture(width, height, listOf(GifEncoder.Frame(IntArray(width * height), 0)))
     }
 
     /** The file that goes to the backpack. Stills keep full colour; animations share 256. */
     fun encode(gamma: Float): ByteArray {
+        val p = darkened(gamma)
+        val first = p.frames[0].rgb
+        return if (!animated && first.all { it == first[0] }) Ystp.solid(width, height, first[0])
+        else if (!animated) Ystp.still(width, height, first)
+        else p.gif()
+    }
+
+    /**
+     * Roughly how [gamma] looks on the LEDs, for a phone screen. LEDs show mid-tones too bright, which [LED_GAMMA]
+     * makes up for: at that setting the panel looks like the original, below it paler, above it deeper.
+     */
+    fun asSeen(gamma: Float) = if (gamma == LED_GAMMA) this else darkened(gamma / LED_GAMMA)
+
+    private fun darkened(gamma: Float): PanelPicture {
         val table = IntArray(256) { ((it / 255f).pow(gamma) * 255).roundToInt() }
-        fun adjust(px: IntArray) = IntArray(px.size) { i ->
-            val c = px[i]
-            (table[c shr 16 and 255] shl 16) or (table[c shr 8 and 255] shl 8) or table[c and 255]
-        }
-        val first = frames[0].rgb
-        return if (!animated && first.all { it == first[0] }) Ystp.solid(width, height, adjust(first)[0])
-        else if (!animated) Ystp.still(width, height, adjust(first))
-        else GifEncoder.encode(width, height, frames.map { GifEncoder.Frame(adjust(it.rgb), it.delayMs) })
+        return PanelPicture(width, height, frames.map { f ->
+            GifEncoder.Frame(IntArray(f.rgb.size) { i ->
+                val c = f.rgb[i]
+                (table[c shr 16 and 255] shl 16) or (table[c shr 8 and 255] shl 8) or table[c and 255]
+            }, f.delayMs)
+        })
     }
 }
 

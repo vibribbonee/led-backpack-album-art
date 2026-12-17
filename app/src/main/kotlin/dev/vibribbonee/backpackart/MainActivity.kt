@@ -101,7 +101,7 @@ private fun App(resumed: Int) {
             when (page) {
                 null -> Home(settings, status, track, store, nearby, canSeeMusic, ::choose) { page = it }
                 Page.OWN -> OwnCoverPage(track, settings, status)
-                Page.LOOK -> PictureLook(settings, status, store)
+                Page.LOOK -> PictureLook(settings, status, track, store)
                 Page.APPS -> MusicApps(settings, store)
                 Page.IDLE -> DefaultPicture(settings, status, store)
                 Page.ONLINE -> OnlineCovers(settings, status, store)

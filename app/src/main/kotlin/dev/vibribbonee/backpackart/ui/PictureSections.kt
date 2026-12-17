@@ -58,6 +58,7 @@ internal fun DefaultPicture(settings: Settings, status: Status, store: SettingsS
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Toggle("Keep the cover while paused", null, settings.showWhilePaused) { on -> store.update { it.copy(showWhilePaused = on) } }
         Toggle("Dark screen", "The backpack stays on and lights up with the next song", settings.blankWhenIdle) { on -> store.update { it.copy(blankWhenIdle = on) } }
         Text(
             when {

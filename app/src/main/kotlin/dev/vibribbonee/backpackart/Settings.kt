@@ -2,6 +2,7 @@ package dev.vibribbonee.backpackart
 
 import android.content.Context
 import androidx.core.content.edit
+import dev.vibribbonee.backpackart.image.PanelPicture
 import dev.vibribbonee.backpackart.image.Scaling
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +16,7 @@ data class Settings(
     val crop: Boolean = true,
     val scaling: Scaling = Scaling.SHARP,
     /** 1.0 sends colours as they are; higher values darken mid-tones, which LEDs show too bright. */
-    val gamma: Float = 1.6f,
+    val gamma: Float = PanelPicture.LED_GAMMA,
     val showWhilePaused: Boolean = false,
     val findMissing: Boolean = false,
     val findAnimated: Boolean = false,

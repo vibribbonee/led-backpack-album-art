@@ -35,7 +35,7 @@ internal fun ColumnScope.Home(
     val asking by NowPlayingListener.asking.collectAsState()
     val locked = status.link == LinkState.PasswordNeeded || status.link == LinkState.PasswordWrong
 
-    PanelPreview(status.picture, status.progress)
+    PanelPreview(remember(status.picture, s.gamma) { status.picture?.asSeen(s.gamma) }, status.progress)
     ConnectionStatus(s, status, track)
     if (s.address == null) Button(choose, Modifier.fillMaxWidth()) { Text("Choose backpack") }
     else Toggle("Show album art", null, s.enabled) { on ->
