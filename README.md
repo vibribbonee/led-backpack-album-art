@@ -10,7 +10,7 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Returns to the backpack's normal picture when the music stops, or goes dark if you prefer.
 - Saves your own image, GIF or short video on the backpack as that normal picture.
 - Your own GIF, picture or video for a song or a whole album, from a file or a link.
-- Three picture styles: smooth, sharp, and pixel for pixel art.
+- Three picture styles: sharp (the default), smooth, and pixel for pixel art.
 - Optionally looks for missing covers online (Deezer, TheAudioDB, MusicBrainz) and animated ones (Last.fm, needs an API key from a paid Last.fm Pro account since December 2026). Both are off by default.
 - Sets the brightness, and sets, uses or removes the backpack's own 6-digit password.
 

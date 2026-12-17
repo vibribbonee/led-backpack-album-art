@@ -13,7 +13,7 @@ data class Settings(
     val password: String = "",
     /** Cut the edges off instead of adding black bars when a cover is not square. */
     val crop: Boolean = true,
-    val scaling: Scaling = Scaling.SMOOTH,
+    val scaling: Scaling = Scaling.SHARP,
     /** 1.0 sends colours as they are; higher values darken mid-tones, which LEDs show too bright. */
     val gamma: Float = 1.6f,
     val showWhilePaused: Boolean = false,
@@ -51,7 +51,8 @@ class SettingsStore private constructor(context: Context) : Memory {
             name = prefs.getString("name", null),
             password = prefs.getString("password", "").orEmpty(),
             crop = prefs.getBoolean("crop", d.crop),
-            scaling = Scaling.entries.firstOrNull { it.name == prefs.getString("scaling", null) } ?: d.scaling,
+            // "scaling" was saved by 0.1.0 whether or not it was chosen, so it would hide the new default.
+            scaling = Scaling.entries.firstOrNull { it.name == prefs.getString("style", null) } ?: d.scaling,
             gamma = prefs.getFloat("gamma", d.gamma),
             showWhilePaused = prefs.getBoolean("showWhilePaused", d.showWhilePaused),
             findMissing = prefs.getBoolean("findMissing", d.findMissing),
@@ -70,7 +71,7 @@ class SettingsStore private constructor(context: Context) : Memory {
         val s = change(_flow.value)
         prefs.edit {
             putBoolean("enabled", s.enabled); putString("address", s.address); putString("name", s.name)
-            putString("password", s.password); putBoolean("crop", s.crop); putString("scaling", s.scaling.name); putFloat("gamma", s.gamma)
+            putString("password", s.password); putBoolean("crop", s.crop); remove("scaling"); putString("style", s.scaling.name); putFloat("gamma", s.gamma)
             putBoolean("showWhilePaused", s.showWhilePaused); putBoolean("blankWhenIdle", s.blankWhenIdle)
             putBoolean("findMissing", s.findMissing); putBoolean("findAnimated", s.findAnimated)
             putString("lastFmKey", s.lastFmKey); putInt("defaultSlot", s.defaultSlot ?: 0)

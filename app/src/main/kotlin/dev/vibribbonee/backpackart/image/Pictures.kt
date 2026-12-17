@@ -40,7 +40,7 @@ class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.
 }
 
 /** Turns bitmaps, GIFs and videos into [PanelPicture]s. */
-class Pictures(private val width: Int, private val height: Int, private val crop: Boolean, private val scaling: Scaling = Scaling.SMOOTH) {
+class Pictures(private val width: Int, private val height: Int, private val crop: Boolean, private val scaling: Scaling) {
 
     fun still(bitmap: Bitmap) = PanelPicture(width, height, listOf(GifEncoder.Frame(scale(bitmap), 0)))
 

@@ -40,7 +40,7 @@ data class Wanted(
     val song: Song?,
     val own: OwnCover? = null,
     val crop: Boolean = true,
-    val scaling: Scaling = Scaling.SMOOTH,
+    val scaling: Scaling = Scaling.SHARP,
     val gamma: Float = 1.6f,
     val findMissing: Boolean = false,
     val findAnimated: Boolean = false,
