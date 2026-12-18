@@ -35,5 +35,6 @@ class ScalingTest {
         val full = cover(0, 255)
         assertTrue(full.stretched() === full)
         assertEquals(0, cover(0, 0).stretched().frames[0].rgb[0])
+        assertTrue(cover(60).stretched().frames[0].rgb[0] and 255 >= 60) // one flat colour does not go black
     }
 }

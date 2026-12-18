@@ -51,8 +51,10 @@ class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.
         for (f in frames) for (c in f.rgb) count[(c shr 16 and 255) * 77 + (c shr 8 and 255) * 150 + (c and 255) * 29 shr 8]++
         val edge = frames.size * width * height / 100
         fun from(steps: IntProgression): Int { var seen = 0; for (i in steps) { seen += count[i]; if (seen > edge) return i }; return steps.last }
-        val low = from(0..255).coerceAtMost(64); val high = from(255 downTo 0)
+        var low = from(0..255).coerceAtMost(64); val high = from(255 downTo 0)
         val gain = (255f / (high - low).coerceAtLeast(1)).coerceAtMost(MAX_GAIN)
+        // The brightest part never gets darker. Otherwise one flat colour, all of it "darkest", would turn black.
+        low = low.coerceAtMost((high * (1 - 1 / gain)).toInt()).coerceAtLeast(0)
         if (low == 0 && gain <= 1f) return this
         return mapped { ((it - low) * gain).roundToInt().coerceIn(0, 255) }
     }
