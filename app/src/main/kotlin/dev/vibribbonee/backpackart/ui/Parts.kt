@@ -1,5 +1,6 @@
 package dev.vibribbonee.backpackart.ui
 
+import dev.vibribbonee.backpackart.tr
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -80,7 +81,7 @@ internal fun PanelPreview(p: PanelPicture?, progress: Float? = null, widest: Dp 
     val image = remember(p, frame) { p?.let { bitmapOf(it, frame).asImageBitmap() } }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(Modifier.widthIn(max = widest).fillMaxWidth().aspectRatio(if (p == null) 1f else p.width.toFloat() / p.height).clip(RoundedCornerShape(20.dp)).background(Color.Black).padding(10.dp)) {
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (p == null) "Backpack panel" else "Cover on the backpack" }) {
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (p == null) tr(R.string.backpack_panel) else tr(R.string.cover_on_the_backpack) }) {
                 if (image == null || p == null) return@Canvas
                 drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.None)
                 val step = size.width / p.width

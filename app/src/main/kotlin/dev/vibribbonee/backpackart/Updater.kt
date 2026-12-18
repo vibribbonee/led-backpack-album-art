@@ -64,8 +64,8 @@ class Updater private constructor(private val context: Context) {
             _status.value = UpdateStatus(
                 newer = release?.takeIf { isNewer(it.version, installed) },
                 message = when {
-                    result.isFailure -> "Could not reach GitHub. Try again later.".takeIf { !quiet }
-                    release == null || !isNewer(release.version, installed) -> "You have the newest version.".takeIf { !quiet }
+                    result.isFailure -> tr(R.string.could_not_reach_github_try_again_later).takeIf { !quiet }
+                    release == null || !isNewer(release.version, installed) -> tr(R.string.you_have_the_newest_version).takeIf { !quiet }
                     else -> null
                 },
             )
@@ -80,7 +80,7 @@ class Updater private constructor(private val context: Context) {
         scope.launch {
             val problem = try { commit(fetch(release)); null } catch (e: Exception) {
                 Log.w(TAG, "Update failed", e)
-                if (e is WrongFile) "The download was not right, so it was not installed." else "The download failed. Try again."
+                if (e is WrongFile) tr(R.string.the_download_was_not_right_so_it_was_not) else tr(R.string.the_download_failed_try_again)
             }
             _status.update { it.copy(progress = null, message = problem) }
         }
@@ -147,9 +147,9 @@ class Updater private constructor(private val context: Context) {
                 ?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> {}
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                _status.update { it.copy(message = "Android refused this update. It may be signed with another key, as when you built the app yourself.") }
-            PackageInstaller.STATUS_FAILURE_STORAGE -> _status.update { it.copy(message = "There is not enough free space on your phone.") }
-            else -> _status.update { it.copy(message = "Android could not install the update.") }
+                _status.update { it.copy(message = tr(R.string.android_refused_this_update_it_may_be_si)) }
+            PackageInstaller.STATUS_FAILURE_STORAGE -> _status.update { it.copy(message = tr(R.string.there_is_not_enough_free_space_on_your_p)) }
+            else -> _status.update { it.copy(message = tr(R.string.android_could_not_install_the_update)) }
         }
     }
 

@@ -44,11 +44,11 @@ class SwitchTile : TileService() {
         val on = s.enabled && s.hasDisplay
         tile.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.subtitle = when {
-            !s.hasDisplay -> "Not set up"
-            !on -> "Off"
-            link is LinkState.Ready -> "Connected"
-            link == LinkState.PasswordNeeded || link == LinkState.PasswordWrong -> "Locked"
-            else -> "Searching"
+            !s.hasDisplay -> tr(R.string.not_set_up)
+            !on -> tr(R.string.off)
+            link is LinkState.Ready -> tr(R.string.connected)
+            link == LinkState.PasswordNeeded || link == LinkState.PasswordWrong -> tr(R.string.locked)
+            else -> tr(R.string.searching)
         }
         tile.updateTile()
     }

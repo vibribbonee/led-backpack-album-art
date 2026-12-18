@@ -1,5 +1,7 @@
 package dev.vibribbonee.backpackart.ui
 
+import dev.vibribbonee.backpackart.tr
+import dev.vibribbonee.backpackart.R
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -38,33 +40,33 @@ internal fun PictureLook(saved: Settings, status: Status, track: Track?, store: 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         LookPreview(s, s.gamma, status, track)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ store.update { draft.on(it) } }, Modifier.weight(1f), enabled = changed) { Text(if (changed) "Apply" else "Applied") }
-            if (changed) OutlinedButton({ draft = look(saved) }) { Text("Undo") }
+            Button({ store.update { draft.on(it) } }, Modifier.weight(1f), enabled = changed) { Text(if (changed) tr(R.string.apply) else tr(R.string.applied)) }
+            if (changed) OutlinedButton({ draft = look(saved) }) { Text(tr(R.string.undo)) }
         }
-        Toggle("Fill the panel", "Cuts off the edges of covers that are not square", s.crop) { draft = draft.copy(crop = it) }
+        Toggle(tr(R.string.fill_the_panel), tr(R.string.cuts_off_the_edges_of_covers_that_are_no), s.crop) { draft = draft.copy(crop = it) }
         Column {
-            Text("Picture style")
+            Text(tr(R.string.picture_style))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Scaling.entries.forEachIndexed { i, style ->
                     SegmentedButton(s.scaling == style, { draft = draft.copy(scaling = style) }, SegmentedButtonDefaults.itemShape(i, Scaling.entries.size)) {
-                        Text(when (style) { Scaling.SMOOTH -> "Smooth"; Scaling.SHARP -> "Sharp"; Scaling.PIXEL -> "Pixel" })
+                        Text(when (style) { Scaling.SMOOTH -> tr(R.string.smooth); Scaling.SHARP -> tr(R.string.sharp); Scaling.PIXEL -> tr(R.string.pixel) })
                     }
                 }
             }
             Text(
                 when (s.scaling) {
-                    Scaling.SMOOTH -> "Soft and even. Good for photos."
-                    Scaling.SHARP -> "Crisper edges, faces and text."
-                    Scaling.PIXEL -> "Keeps hard edges. Best for pixel art."
+                    Scaling.SMOOTH -> tr(R.string.soft_and_even_good_for_photos)
+                    Scaling.SHARP -> tr(R.string.crisper_edges_faces_and_text)
+                    Scaling.PIXEL -> tr(R.string.keeps_hard_edges_best_for_pixel_art)
                 },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Toggle("Auto contrast", "Brightens dull covers so they stand out more", s.autoContrast) { draft = draft.copy(autoContrast = it) }
+        Toggle(tr(R.string.auto_contrast), tr(R.string.brightens_dull_covers_so_they_stand_out), s.autoContrast) { draft = draft.copy(autoContrast = it) }
         Column {
-            Text("Contrast")
+            Text(tr(R.string.contrast))
             Slider(s.gamma, { draft = draft.copy(gamma = it) }, valueRange = 1f..2.6f)
-            Text("Higher makes colours deeper, lower makes them paler.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr(R.string.higher_makes_colours_deeper_lower_makes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -91,7 +93,7 @@ private fun LookPreview(s: Settings, gamma: Float, status: Status, track: Track?
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PanelPreview(remember(picture, gamma) { picture?.asSeen(gamma) }, status.progress, 240.dp)
         Text(
-            if (own != null || track?.art != null) "An impression. The real LEDs are brighter." else "A sample. Play a song to see its cover here.",
+            if (own != null || track?.art != null) tr(R.string.an_impression_the_real_leds_are_brighter) else tr(R.string.a_sample_play_a_song_to_see_its_cover_he),
             Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
     }
@@ -114,21 +116,21 @@ private fun sample(): Bitmap {
 @Composable
 internal fun OnlineCovers(s: Settings, status: Status, store: SettingsStore) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Hint("Covers normally come from your music app. These look further, and are off unless you turn them on.")
-        Toggle("Find missing covers online", "Sends the song and artist to Deezer, TheAudioDB and MusicBrainz", s.findMissing) { on -> store.update { it.copy(findMissing = on) } }
-        Toggle("Look for animated covers", "Sends the artist and album to Apple Music. Many albums have none. Longer ones are saved in free programs on your backpack", s.findAnimated) { on -> store.update { it.copy(findAnimated = on) } }
-        if (s.findAnimated) Toggle("Smoother movement", "More frames per second. Covers take longer to send the first time", s.smoothCovers) { on -> store.update { it.copy(smoothCovers = on) } }
+        Hint(tr(R.string.covers_normally_come_from_your_music_app))
+        Toggle(tr(R.string.find_missing_covers_online), tr(R.string.sends_the_song_and_artist_to_deezer_thea), s.findMissing) { on -> store.update { it.copy(findMissing = on) } }
+        Toggle(tr(R.string.look_for_animated_covers), tr(R.string.sends_the_artist_and_album_to_apple_musi), s.findAnimated) { on -> store.update { it.copy(findAnimated = on) } }
+        if (s.findAnimated) Toggle(tr(R.string.smoother_movement), tr(R.string.more_frames_per_second_covers_take_longe), s.smoothCovers) { on -> store.update { it.copy(smoothCovers = on) } }
         if (s.findAnimated || s.lastFmKey.isNotEmpty()) {
             var key by remember { mutableStateOf(s.lastFmKey) }
             OutlinedTextField(key, { key = it.trim(); store.update { o -> o.copy(lastFmKey = key) } }, Modifier.fillMaxWidth(),
-                label = { Text("Last.fm API key (optional)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                supportingText = { Text("Also looks on Last.fm. Needs a key from a paid Last.fm Pro account") })
+                label = { Text(tr(R.string.last_fm_api_key_optional)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                supportingText = { Text(tr(R.string.also_looks_on_last_fm_needs_a_key_from_a)) })
             val answer = status.lastFm?.takeIf { it.key == s.lastFmKey }
             when {
                 s.lastFmKey.isEmpty() -> Unit
-                answer == null -> Connection(Light.WAITING, "Last.fm not checked yet", "The key is tried with the next song.")
-                answer.problem == null -> Connection(Light.GOOD, "Last.fm connected", null)
-                else -> Connection(Light.BAD, "Last.fm refused the key", "Its reason: ${answer.problem}.")
+                answer == null -> Connection(Light.WAITING, tr(R.string.last_fm_not_checked_yet), tr(R.string.the_key_is_tried_with_the_next_song))
+                answer.problem == null -> Connection(Light.GOOD, tr(R.string.last_fm_connected), null)
+                else -> Connection(Light.BAD, tr(R.string.last_fm_refused_the_key), tr(R.string.its_reason, answer.problem))
             }
         }
     }

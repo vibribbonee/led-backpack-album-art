@@ -1,5 +1,7 @@
 package dev.vibribbonee.backpackart.ui
 
+import dev.vibribbonee.backpackart.tr
+import dev.vibribbonee.backpackart.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,31 +20,31 @@ import kotlin.math.roundToInt
 @Composable
 internal fun Displays(s: Settings, backpack: Status, panel: Status, track: Track?, store: SettingsStore, choose: (matrix: Boolean) -> Unit, started: () -> Unit) {
     fun change(how: (Settings) -> Settings) { store.update(how); started() }
-    Toggle("Backpack", "Off disconnects it and hides its options. LOY SPACE can connect then", s.backpacks) { on -> change { it.copy(backpacks = on) } }
+    Toggle(tr(R.string.backpack), tr(R.string.off_disconnects_it_and_hides_its_options), s.backpacks) { on -> change { it.copy(backpacks = on) } }
     if (s.backpacks) {
-        if (s.address == null) Button({ choose(false) }) { Text("Choose backpack") }
+        if (s.address == null) Button({ choose(false) }) { Text(tr(R.string.choose_backpack)) }
         else {
             s.name?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             ConnectionStatus(s, backpack, track)
             Panel(backpack)
             Password(s, backpack, store)
-            Paired("backpack", if (s.password.isEmpty()) null else "This also forgets its password. Make sure you have it written down: there is no known way to reset it.", { choose(false) }) { change { it.copy(address = null, name = null, password = "") } }
+            Paired(tr(R.string.word_backpack), if (s.password.isEmpty()) null else tr(R.string.this_also_forgets_its_password_make_sure), { choose(false) }) { change { it.copy(address = null, name = null, password = "") } }
         }
     }
     HorizontalDivider()
-    Toggle("LED panel", "Shows the same, next to the backpack or instead of it. Off lets another app or device connect", s.panels) { on -> change { it.copy(panels = on) } }
+    Toggle(tr(R.string.led_panel), tr(R.string.shows_the_same_next_to_the_backpack_or_i), s.panels) { on -> change { it.copy(panels = on) } }
     if (s.panels) {
-        if (s.matrix == null) { SupportedPanels(); Button({ choose(true) }) { Text("Choose LED panel") } }
+        if (s.matrix == null) { SupportedPanels(); Button({ choose(true) }) { Text(tr(R.string.choose_led_panel)) } }
         else {
             MatrixConnection(s, panel, track)
             PanelPreview(remember(panel.picture, s.gamma) { panel.picture?.asSeen(s.gamma) }, panel.progress, 160.dp)
             MatrixBrightness(s, store)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Rotation")
+                Text(tr(R.string.rotation))
                 Choice(List(4) { "${it * 90}°" }, s.matrixTurns) { i -> store.update { it.copy(matrixTurns = i) } }
             }
-            Hint("Moving covers replace the picture stored on the panel.")
-            Paired("LED panel", null, { choose(true) }) { change { it.copy(matrix = null) } }
+            Hint(tr(R.string.moving_covers_replace_the_picture_stored))
+            Paired(tr(R.string.led_panel), null, { choose(true) }) { change { it.copy(matrix = null) } }
         }
     }
 }
@@ -51,20 +53,20 @@ internal fun Displays(s: Settings, backpack: Status, panel: Status, track: Track
 private fun Paired(what: String, warning: String?, other: () -> Unit, forget: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(other) { Text("Use a different one") }
-        TextButton({ confirm = true }) { Text("Forget") }
+        OutlinedButton(other) { Text(tr(R.string.use_a_different_one)) }
+        TextButton({ confirm = true }) { Text(tr(R.string.forget)) }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Forget this $what?") },
-        text = { Text(warning ?: "You can choose it again at any time.") },
-        confirmButton = { TextButton({ confirm = false; forget() }) { Text("Forget") } },
-        dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
+        title = { Text(tr(R.string.forget_this, what)) },
+        text = { Text(warning ?: tr(R.string.you_can_choose_it_again_at_any_time)) },
+        confirmButton = { TextButton({ confirm = false; forget() }) { Text(tr(R.string.forget)) } },
+        dismissButton = { TextButton({ confirm = false }) { Text(tr(R.string.cancel)) } },
     )
 }
 
 @Composable
-internal fun SupportedPanels() = Hint("For panels that normally use ${PanelKind.entries.joinToString(" or ") { it.app }}.")
+internal fun SupportedPanels() = Hint(tr(R.string.for_panels_that_normally_use, PanelKind.entries.joinToString(tr(R.string.list_or)) { it.app }))
 
 @Composable
 internal fun Choice(names: List<String>, now: Int, choose: (Int) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -75,26 +77,26 @@ internal fun Choice(names: List<String>, now: Int, choose: (Int) -> Unit) = Sing
 internal fun MatrixBrightness(s: Settings, store: SettingsStore) {
     var level by remember(s.matrixBrightness) { mutableFloatStateOf(s.matrixBrightness.toFloat()) }
     Column {
-        Text("LED panel brightness")
-        if (s.dayOn) Hint("The most it gets. Brightness through the day lowers it.")
+        Text(tr(R.string.led_panel_brightness))
+        if (s.dayOn) Hint(tr(R.string.the_most_it_gets_brightness_through_the))
         Slider(level, { level = it }, valueRange = 1f..100f, onValueChangeFinished = { store.update { it.copy(matrixBrightness = level.roundToInt()) } })
     }
 }
 
 @Composable
 internal fun MatrixConnection(s: Settings, status: Status, track: Track?) = when (status.link) {
-    is LinkState.Ready -> Connection(Light.GOOD, "LED panel connected", status.message ?: if (status.progress != null) "Sending…" else status.showing.text(track, "Off"))
-    LinkState.BluetoothOff -> Connection(Light.BAD, "Bluetooth is off", "Turn it on to reach your LED panel.")
-    is LinkState.Unknown -> Connection(Light.BAD, "LED panel not supported yet", "It says it is type ${status.link.type}. Report that on this app's GitHub page to get it added.")
-    LinkState.Off -> Connection(Light.OFF, "LED panel not connected", "Turn on Show album art to use it.")
-    else -> Connection(Light.WAITING, "Looking for the LED panel", "Turn it on, and disconnect it everywhere else: only one app or device can be connected.")
+    is LinkState.Ready -> Connection(Light.GOOD, tr(R.string.led_panel_connected), status.message ?: if (status.progress != null) tr(R.string.sending) else status.showing.text(track, tr(R.string.off)))
+    LinkState.BluetoothOff -> Connection(Light.BAD, tr(R.string.bluetooth_is_off), tr(R.string.turn_it_on_to_reach_your_led_panel))
+    is LinkState.Unknown -> Connection(Light.BAD, tr(R.string.led_panel_not_supported_yet), tr(R.string.it_says_it_is_type_report_that_on_this_a, status.link.type))
+    LinkState.Off -> Connection(Light.OFF, tr(R.string.led_panel_not_connected), tr(R.string.turn_on_show_album_art_to_use_it))
+    else -> Connection(Light.WAITING, tr(R.string.looking_for_the_led_panel), tr(R.string.turn_it_on_and_disconnect_it_everywhere))
 }
 
 internal fun Showing.text(track: Track?, blank: String) = when (this) {
-    Showing.COVER -> track?.label?.ifBlank { null } ?: "Showing the current cover"
-    Showing.PICTURE -> "Showing what you chose"
-    Showing.NORMAL -> "Showing its normal picture"
+    Showing.COVER -> track?.label?.ifBlank { null } ?: tr(R.string.showing_the_current_cover)
+    Showing.PICTURE -> tr(R.string.showing_what_you_chose)
+    Showing.NORMAL -> tr(R.string.showing_its_normal_picture)
     Showing.BLANK -> blank
-    Showing.CLOCK -> "Showing the time"
-    Showing.NOTHING -> "Nothing sent yet"
+    Showing.CLOCK -> tr(R.string.showing_the_time)
+    Showing.NOTHING -> tr(R.string.nothing_sent_yet)
 }

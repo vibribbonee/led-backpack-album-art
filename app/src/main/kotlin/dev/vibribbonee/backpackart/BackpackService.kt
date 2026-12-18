@@ -321,7 +321,7 @@ class BackpackService : Service() {
                 Action.ListPrograms -> listPrograms()
                 is Action.SaveProgram -> {
                     val n = director.saveProgram(a.picture, store.now.gamma)
-                    _status.update { it.copy(progress = null, message = "Saved as program $n") }
+                    _status.update { it.copy(progress = null, message = tr(R.string.saved_as_program, n)) }
                     redraw.value++
                     listPrograms()
                 }
@@ -337,7 +337,7 @@ class BackpackService : Service() {
                 is Action.UseProgram -> { director.useProgram(a.number); director.forget(); redraw.value++; listPrograms() }
                 is Action.SaveDefault -> {
                     director.saveDefault(a.picture, store.now.gamma)
-                    _status.update { it.copy(progress = null, message = "Saved on the backpack") }
+                    _status.update { it.copy(progress = null, message = tr(R.string.saved_on_the_backpack)) }
                     redraw.value++
                 }
                 is Action.DropCover -> { director.dropSaved(a.key); redraw.value++ }
@@ -351,13 +351,13 @@ class BackpackService : Service() {
                     link.request(Packets.setPassword(a.password))
                     justSet = a.password
                     store.update { it.copy(password = a.password) }
-                    _status.update { it.copy(message = "Password set") }
+                    _status.update { it.copy(message = tr(R.string.password_set)) }
                 }
                 Action.RemovePassword -> {
                     link.request(Packets.removePassword())
                     justSet = ""
                     store.update { it.copy(password = "") }
-                    _status.update { it.copy(message = "Password removed") }
+                    _status.update { it.copy(message = tr(R.string.password_removed)) }
                 }
             }
         } catch (e: CancellationException) {
@@ -388,13 +388,13 @@ class BackpackService : Service() {
         ).build()
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_backpack)
-            .setContentTitle(if (label != null) "Show covers from $label?" else if (store.now.activeBackpack == null) "Album art on your LED panel" else "Album art on your backpack")
+            .setContentTitle(if (label != null) tr(R.string.show_covers_from, label) else if (store.now.activeBackpack == null) tr(R.string.album_art_on_your_led_panel) else tr(R.string.album_art_on_your_backpack))
             .setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .apply {
                 // Android shows three buttons at most.
-                if (label == null) addAction(button("Turn off", TURN_OFF, 1))
-                else { addAction(button("Show", SHOW_APP, 2)); addAction(button("Don't show", HIDE_APP, 3)); addAction(button("Don't ask", STOP_ASKING, 4)) }
+                if (label == null) addAction(button(tr(R.string.turn_off), TURN_OFF, 1))
+                else { addAction(button(tr(R.string.show), SHOW_APP, 2)); addAction(button(tr(R.string.dont_show), HIDE_APP, 3)); addAction(button(tr(R.string.dont_ask), STOP_ASKING, 4)) }
             }
             .build()
     }
@@ -435,7 +435,7 @@ class BackpackService : Service() {
             val s = SettingsStore.get(context).now
             if (!s.enabled || !s.hasDisplay || !canRun(context)) return
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL, "Backpack connection", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
+                NotificationChannel(CHANNEL, tr(R.string.backpack_connection), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
             )
             context.startForegroundService(Intent(context, BackpackService::class.java))
         }

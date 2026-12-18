@@ -1,5 +1,8 @@
 package dev.vibribbonee.backpackart.image
 
+import androidx.annotation.StringRes
+import dev.vibribbonee.backpackart.R
+import dev.vibribbonee.backpackart.tr
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -16,7 +19,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** What text does. All but [STILL] are short loops. */
-enum class TextEffect(val title: String) { STILL("Still"), SCROLL("Scroll"), BLINK("Blink"), PULSE("Pulse"), WAVE("Wave"), TYPE("Type"), RAINBOW("Rainbow") }
+enum class TextEffect(@StringRes private val res: Int) { STILL(R.string.effect_still), SCROLL(R.string.effect_scroll), BLINK(R.string.effect_blink), PULSE(R.string.effect_pulse), WAVE(R.string.effect_wave), TYPE(R.string.effect_type), RAINBOW(R.string.pattern_rainbow); val title get() = tr(res) }
 
 /** Draws text for the panel. The backpack itself has no fonts. */
 object TextPicture {

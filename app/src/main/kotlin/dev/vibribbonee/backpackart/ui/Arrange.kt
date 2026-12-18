@@ -1,5 +1,7 @@
 package dev.vibribbonee.backpackart.ui
 
+import dev.vibribbonee.backpackart.tr
+import dev.vibribbonee.backpackart.R
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -80,7 +82,7 @@ internal fun Arrange(uri: Uri, size: Pair<Int, Int>, s: Settings, failed: () -> 
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.width(240.dp).semantics { contentDescription = "Drag to move the picture, pinch to zoom" }.pointerInput(sizes) {
+            Box(Modifier.width(240.dp).semantics { contentDescription = tr(R.string.drag_to_move_the_picture_pinch_to_zoom) }.pointerInput(sizes) {
                 if (sizes == null) return@pointerInput
                 detectTransformGestures { _, pan, zoom, _ ->
                     touched = true
@@ -92,24 +94,24 @@ internal fun Arrange(uri: Uri, size: Pair<Int, Int>, s: Settings, failed: () -> 
         val p = place
         if (p == null || sizes == null || m == null) { LinearProgressIndicator(Modifier.fillMaxWidth()); return@Column }
         if (clip == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Hint("Drag to move, pinch to zoom.")
+        Hint(tr(R.string.drag_to_move_pinch_to_zoom))
         val least = p.least(sizes)
-        Text("Zoom")
+        Text(tr(R.string.zoom))
         // Even steps feel even when each multiplies.
         Slider(ln(p.zoom.coerceIn(least, Placement.MOST)), { v -> touched = true; place = p.copy(zoom = exp(v)).within(sizes) }, valueRange = ln(least)..ln(Placement.MOST))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ touched = true; place = p.copy(zoom = 1f, x = 0.5f, y = 0.5f) }) { Text("Fill") }
-            OutlinedButton({ touched = true; place = p.copy(zoom = least, x = 0.5f, y = 0.5f) }) { Text("Whole") }
-            OutlinedButton({ touched = true; place = p.turned(sizes) }) { Text("Turn") }
+            OutlinedButton({ touched = true; place = p.copy(zoom = 1f, x = 0.5f, y = 0.5f) }) { Text(tr(R.string.fill)) }
+            OutlinedButton({ touched = true; place = p.copy(zoom = least, x = 0.5f, y = 0.5f) }) { Text(tr(R.string.whole)) }
+            OutlinedButton({ touched = true; place = p.turned(sizes) }) { Text(tr(R.string.turn)) }
         }
         if (m.moving && m.length > SHORTEST_MS) {
             fun text(ms: Long) = if (ms >= 60_000) "%d:%04.1f".format(ms / 60_000, ms % 60_000 / 1000f) else "%.1f s".format(ms / 1000f)
             val most = minOf(m.length, Pictures.LONGEST_MS)
-            Text("Start at ${text(start)}")
+            Text(tr(R.string.start_at, text(start)))
             Slider(start.toFloat(), { v -> touched = true; start = (v / 100).toLong() * 100; long = minOf(long, m.length - start) }, valueRange = 0f..(m.length - SHORTEST_MS).toFloat())
-            Text("Length ${text(long)}")
+            Text(tr(R.string.length, text(long)))
             Slider(long.toFloat(), { v -> touched = true; long = ((v / 100).toLong() * 100).coerceIn(SHORTEST_MS, m.length); start = minOf(start, m.length - long) }, valueRange = SHORTEST_MS.toFloat()..maxOf(most, SHORTEST_MS + 1).toFloat())
-            Hint("It plays in a loop, at most ${Pictures.LONGEST_MS / 1000} seconds. Shorter is sent faster.")
+            Hint(tr(R.string.it_plays_in_a_loop_at_most_seconds_short, Pictures.LONGEST_MS / 1000))
         }
     }
 }

@@ -1,5 +1,8 @@
 package dev.vibribbonee.backpackart.image
 
+import androidx.annotation.StringRes
+import dev.vibribbonee.backpackart.R
+import dev.vibribbonee.backpackart.tr
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -8,9 +11,11 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** Moving light, drawn here as a short loop, so the display plays it without the phone. Each ends where it starts. */
-enum class Pattern(val title: String, val takesColour: Boolean) {
-    RAINBOW("Rainbow", false), PLASMA("Plasma", false), BREATHE("Breathe", true), RINGS("Rings", true),
-    STARS("Stars", true), RAIN("Rain", true), FIRE("Fire", false), BARS("Equaliser", false);
+enum class Pattern(@StringRes private val res: Int, val takesColour: Boolean) {
+    RAINBOW(R.string.pattern_rainbow, false), PLASMA(R.string.pattern_plasma, false), BREATHE(R.string.pattern_breathe, true), RINGS(R.string.pattern_rings, true),
+    STARS(R.string.pattern_stars, true), RAIN(R.string.pattern_rain, true), FIRE(R.string.pattern_fire, false), BARS(R.string.pattern_equaliser, false);
+
+    val title get() = tr(res)
 
     fun draw(rgb: Int, width: Int, height: Int): PanelPicture = PanelPicture(width, height, (0 until FRAMES).map { i ->
         GifEncoder.Frame(frame(i / FRAMES.toFloat(), rgb, width, height), STEP_MS)

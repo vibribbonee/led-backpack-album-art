@@ -1,5 +1,7 @@
 package dev.vibribbonee.backpackart.ui
 
+import dev.vibribbonee.backpackart.tr
+import dev.vibribbonee.backpackart.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -48,7 +50,7 @@ internal fun Programs(s: Settings, status: Status) {
             val ok = withContext(Dispatchers.IO) {
                 runCatching { context.contentResolver.openOutputStream(uri)!!.use { it.write(ProgramStore.file(copies.read(backpack, p.key, ready.width, ready.height)!!)) } }.isSuccess
             }
-            note = if (ok) "Program ${p.number} downloaded." else "Program ${p.number} could not be downloaded."
+            note = if (ok) tr(R.string.program_downloaded, p.number) else tr(R.string.program_could_not_be_downloaded, p.number)
         }
     }
     val saveGif = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/gif"), ::save)
@@ -57,30 +59,30 @@ internal fun Programs(s: Settings, status: Status) {
         val p = about
         if (uri != null && p != null && ready != null && backpack != null) scope.launch {
             val picture = readPicked(context, uri, Pictures(ready.width, ready.height, s.crop, s.scaling))?.picture
-            if (picture == null) note = "That file could not be read. Try another one."
+            if (picture == null) note = tr(R.string.that_file_could_not_be_read_try_another)
             else withContext(Dispatchers.IO) { copies.keep(backpack, p.key, picture) }
         }
     }
 
     val all = status.programs
-    if (ready == null || backpack == null) return Hint("Connect your backpack to see what is saved on it.")
-    if (all == null) return Column { LinearProgressIndicator(Modifier.fillMaxWidth()); Hint("Asking the backpack…") }
+    if (ready == null || backpack == null) return Hint(tr(R.string.connect_your_backpack_to_see_what_is_sav))
+    if (all == null) return Column { LinearProgressIndicator(Modifier.fillMaxWidth()); Hint(tr(R.string.asking_the_backpack)) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("${all.size} of ${Packets.PROGRAMS} in use", style = MaterialTheme.typography.titleMedium)
-        Hint("The backpack cannot send its pictures back. Those saved with this app have a preview; for others you can add one yourself. To save something new, use Show something now.")
+        Text(tr(R.string.of_in_use, all.size, Packets.PROGRAMS), style = MaterialTheme.typography.titleMedium)
+        Hint(tr(R.string.the_backpack_cannot_send_its_pictures_ba))
         note?.let { Text(it) }
-        if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text("Back to album art") }
+        if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
         val chosen = looping
         if (chosen == null) OutlinedButton({
             val now = Playback.parse(s.normalPlayback)?.takeIf { s.defaultSlot == null }
             looping = now?.let { if (it.mode == 0) it.ids else listOfNotNull(it.ids.getOrNull(it.index)) }.orEmpty().filter { n -> all.any { it.number == n } }
-        }, Modifier.fillMaxWidth()) { Text("Choose what loops when idle") }
+        }, Modifier.fillMaxWidth()) { Text(tr(R.string.choose_what_loops_when_idle)) }
         else {
-            Hint("They play in the order you choose them, whenever nothing else shows.")
+            Hint(tr(R.string.they_play_in_the_order_you_choose_them_w))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ BackpackService.perform(Action.Loop(chosen)); looping = null }, Modifier.weight(1f), enabled = chosen.isNotEmpty()) { Text("Loop ${chosen.size}") }
-                TextButton({ looping = if (chosen.size == all.size) emptyList() else all.map { it.number } }) { Text(if (chosen.size == all.size) "None" else "All") }
-                TextButton({ looping = null }) { Text("Cancel") }
+                Button({ BackpackService.perform(Action.Loop(chosen)); looping = null }, Modifier.weight(1f), enabled = chosen.isNotEmpty()) { Text(tr(R.string.loop, chosen.size)) }
+                TextButton({ looping = if (chosen.size == all.size) emptyList() else all.map { it.number } }) { Text(if (chosen.size == all.size) tr(R.string.none) else tr(R.string.all)) }
+                TextButton({ looping = null }) { Text(tr(R.string.cancel)) }
             }
         }
         for (p in all) key(p.number, p.key) {
@@ -89,12 +91,12 @@ internal fun Programs(s: Settings, status: Status) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(72.dp)) { PanelPreview(picture) }
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text("Program ${p.number}" + if (pinned == Pin.Program(p.number)) ", showing now" else "", style = MaterialTheme.typography.bodyLarge)
+                    Text(tr(R.string.program, p.number) + if (pinned == Pin.Program(p.number)) tr(R.string.showing_now) else "", style = MaterialTheme.typography.bodyLarge)
                     Hint(when (p.kind) {
-                        Program.Kind.OTHER_APP -> "Saved with another app"
-                        Program.Kind.COVER -> "Moving picture. This app may replace it"
-                        Program.Kind.NORMAL -> "Shows when nothing is playing"
-                        Program.Kind.SAVED -> "Saved with this app"
+                        Program.Kind.OTHER_APP -> tr(R.string.saved_with_another_app)
+                        Program.Kind.COVER -> tr(R.string.moving_picture_this_app_may_replace_it)
+                        Program.Kind.NORMAL -> tr(R.string.shows_when_nothing_is_playing)
+                        Program.Kind.SAVED -> tr(R.string.saved_with_this_app)
                     })
                 }
                 if (chosen != null) {
@@ -104,16 +106,16 @@ internal fun Programs(s: Settings, status: Status) {
                 }
             }
             if (chosen == null) Row {
-                TextButton({ BackpackService.pin(Pin.Program(p.number)) }, enabled = pinned != Pin.Program(p.number)) { Text("Show") }
+                TextButton({ BackpackService.pin(Pin.Program(p.number)) }, enabled = pinned != Pin.Program(p.number)) { Text(tr(R.string.show)) }
                 var more by remember { mutableStateOf(false) }
                 Box {
-                    TextButton({ more = true }) { Text("More") }
+                    TextButton({ more = true }) { Text(tr(R.string.more)) }
                     DropdownMenu(more, { more = false }) {
                         @Composable fun item(text: String, act: () -> Unit) = DropdownMenuItem({ Text(text) }, { more = false; act() })
-                        if (p.kind != Program.Kind.COVER && p.kind != Program.Kind.NORMAL) item("Use when nothing is playing") { BackpackService.perform(Action.UseProgram(p.number)) }
-                        picture?.let { pic -> item("Download") { about = p; if (pic.animated) saveGif.launch("backpack-${p.number}.gif") else savePng.launch("backpack-${p.number}.png") } }
-                        if (p.kind == Program.Kind.OTHER_APP) item(if (picture == null) "Add a preview" else "Change the preview") { about = p; attach.launch(PICTURE_TYPES) }
-                        item("Delete from backpack") { deleting = p }
+                        if (p.kind != Program.Kind.COVER && p.kind != Program.Kind.NORMAL) item(tr(R.string.use_when_nothing_is_playing)) { BackpackService.perform(Action.UseProgram(p.number)) }
+                        picture?.let { pic -> item(tr(R.string.download)) { about = p; if (pic.animated) saveGif.launch("backpack-${p.number}.gif") else savePng.launch("backpack-${p.number}.png") } }
+                        if (p.kind == Program.Kind.OTHER_APP) item(if (picture == null) tr(R.string.add_a_preview) else tr(R.string.change_the_preview)) { about = p; attach.launch(PICTURE_TYPES) }
+                        item(tr(R.string.delete_from_backpack)) { deleting = p }
                     }
                 }
             }
@@ -122,10 +124,10 @@ internal fun Programs(s: Settings, status: Status) {
     deleting?.let { p ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete program ${p.number}?") },
-            text = { Text("This removes it from the backpack. It cannot be undone.") },
-            confirmButton = { TextButton({ BackpackService.perform(Action.DeleteProgram(p.number)); deleting = null }) { Text("Delete") } },
-            dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } },
+            title = { Text(tr(R.string.delete_program, p.number)) },
+            text = { Text(tr(R.string.this_removes_it_from_the_backpack_it_can)) },
+            confirmButton = { TextButton({ BackpackService.perform(Action.DeleteProgram(p.number)); deleting = null }) { Text(tr(R.string.delete)) } },
+            dismissButton = { TextButton({ deleting = null }) { Text(tr(R.string.cancel)) } },
         )
     }
 }

@@ -134,9 +134,9 @@ class BatteryTracker private constructor(private val context: Context) {
         val left = _battery.value.level ?: return
         change { it.copy(warned = at) }
         val notes = context.getSystemService(NotificationManager::class.java)
-        notes.createNotificationChannel(NotificationChannel(CHANNEL, "Power bank low", NotificationManager.IMPORTANCE_DEFAULT))
+        notes.createNotificationChannel(NotificationChannel(CHANNEL, tr(R.string.power_bank_low), NotificationManager.IMPORTANCE_DEFAULT))
         notes.notify(2, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_backpack)
-            .setContentTitle("Backpack power bank about ${(left * 100).roundToInt()}%").setContentText("This is an estimate.")
+            .setContentTitle(tr(R.string.backpack_power_bank_about, (left * 100).roundToInt())).setContentText(tr(R.string.this_is_an_estimate))
             .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true).build())
     }

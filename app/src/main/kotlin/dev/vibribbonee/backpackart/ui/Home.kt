@@ -1,5 +1,7 @@
 package dev.vibribbonee.backpackart.ui
 
+import dev.vibribbonee.backpackart.tr
+import dev.vibribbonee.backpackart.R
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS
@@ -9,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.annotation.StringRes
 import androidx.compose.ui.unit.dp
 import dev.vibribbonee.backpackart.Action
 import dev.vibribbonee.backpackart.BackpackService
@@ -24,8 +27,10 @@ import dev.vibribbonee.backpackart.Track
 import dev.vibribbonee.backpackart.Updater
 import dev.vibribbonee.backpackart.ble.LinkState
 
-internal enum class Page(val title: String) {
-    SHOW("Show something now"), OWN("Your own covers"), DAY("Brightness through the day"), PROGRAMS("Saved on the backpack"), LOOK("Picture look"), APPS("Music sources"), IDLE("When nothing is playing"), ONLINE("Online covers"), DISPLAYS("Displays"), ABOUT("About and updates"), BATTERY("Power bank")
+internal enum class Page(@StringRes private val res: Int) {
+    SHOW(R.string.page_show_something_now), OWN(R.string.page_your_own_covers), DAY(R.string.page_brightness_through_the_day), PROGRAMS(R.string.saved_on_the_backpack), LOOK(R.string.page_picture_look), APPS(R.string.page_music_sources), IDLE(R.string.page_when_nothing_is_playing), ONLINE(R.string.page_online_covers), DISPLAYS(R.string.page_displays), ABOUT(R.string.page_about_and_updates), BATTERY(R.string.page_power_bank);
+
+    val title get() = tr(res)
 }
 
 /** What you need every day. Everything that is set once has its own page. */
@@ -45,16 +50,16 @@ internal fun ColumnScope.Home(
     if (s.activeBackpack != null) ConnectionStatus(s, status, track)
     if (s.activeMatrix != null) MatrixConnection(s, matrix, track)
     if (!s.hasDisplay) {
-        Text("Where should your album art go?", style = MaterialTheme.typography.titleMedium)
+        Text(tr(R.string.where_should_your_album_art_go), style = MaterialTheme.typography.titleMedium)
         Button({ if (s.address == null) choose() else { store.update { it.copy(backpacks = true) }; BackpackService.start(context) } }, Modifier.fillMaxWidth()) {
-            Text(if (s.address == null) "Choose backpack" else "Use your backpack")
+            Text(if (s.address == null) tr(R.string.choose_backpack) else tr(R.string.use_your_backpack))
         }
         OutlinedButton({
             store.update { it.copy(panels = true, backpacks = it.address != null && it.backpacks) }
             if (s.matrix == null) open(Page.DISPLAYS) else BackpackService.start(context)
-        }, Modifier.fillMaxWidth()) { Text(if (s.matrix == null) "Choose an LED panel" else "Use your LED panel") }
+        }, Modifier.fillMaxWidth()) { Text(if (s.matrix == null) tr(R.string.choose_an_led_panel) else tr(R.string.use_your_led_panel)) }
     }
-    else Toggle("Show album art", null, s.enabled) { on ->
+    else Toggle(tr(R.string.show_album_art), null, s.enabled) { on ->
         store.update { it.copy(enabled = on) }
         if (on && !nearby) choose() else BackpackService.start(context)
     }
@@ -65,46 +70,46 @@ internal fun ColumnScope.Home(
     PowerAsk()
     NewVersion(updater, update)
     (status.link as? LinkState.Ready)?.let {
-        if (!it.on) Button({ BackpackService.perform(Action.Power(true)) }, Modifier.fillMaxWidth()) { Text("Turn the screen on") }
+        if (!it.on) Button({ BackpackService.perform(Action.Power(true)) }, Modifier.fillMaxWidth()) { Text(tr(R.string.turn_the_screen_on)) }
         Brightness(it, s, status)
     }
     if (matrix.link is LinkState.Ready) MatrixBrightness(s, store)
 
     val pinned by BackpackService.pinned.collectAsState()
-    if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text("Back to album art") }
+    if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
 
     Group(null) {
-        PageRow(Page.SHOW.title, if (pinned != null) "On show now" else "Text, emoji, pictures, light, a clock and more") { open(Page.SHOW) }
+        PageRow(Page.SHOW.title, if (pinned != null) tr(R.string.on_show_now) else tr(R.string.text_emoji_pictures_light_a_clock_and_mo)) { open(Page.SHOW) }
         val own by remember { OwnCoverStore.get(context) }.flow.collectAsState()
         PageRow(Page.OWN.title, when {
-            track == null || OwnCover.songKey(track) == null -> if (own.isEmpty()) "Play a song to choose one" else "${own.size} saved"
-            OwnCover.find(own, track) != null -> "In use for ${track.title}"
-            else -> "Choose one for ${track.title}"
+            track == null || OwnCover.songKey(track) == null -> if (own.isEmpty()) tr(R.string.play_a_song_to_choose_one) else tr(R.string.n_saved, own.size)
+            OwnCover.find(own, track) != null -> tr(R.string.in_use_for, track.title)
+            else -> tr(R.string.choose_one_for, track.title)
         }) { open(Page.OWN) }
     }
-    Group("Album art") {
+    Group(tr(R.string.album_art)) {
         PageRow(Page.APPS.title, remember(s) { s.appsSummary(context) }) { open(Page.APPS) }
         PageRow(Page.ONLINE.title, when {
-            s.findMissing && s.findAnimated -> "Missing and animated covers"
-            s.findMissing -> "Missing covers"
-            s.findAnimated -> "Animated covers"
-            else -> "Off"
+            s.findMissing && s.findAnimated -> tr(R.string.missing_and_animated_covers)
+            s.findMissing -> tr(R.string.missing_covers)
+            s.findAnimated -> tr(R.string.animated_covers)
+            else -> tr(R.string.off)
         }) { open(Page.ONLINE) }
         PageRow(Page.LOOK.title, s.lookSummary()) { open(Page.LOOK) }
         PageRow(Page.IDLE.title, s.idleSummary()) { open(Page.IDLE) }
     }
-    Group("Display") {
-        PageRow(Page.DISPLAYS.title, listOfNotNull("Backpack".takeIf { s.activeBackpack != null }, "LED panel".takeIf { s.activeMatrix != null }).joinToString(" and ").ifEmpty { "None chosen yet" }) { open(Page.DISPLAYS) }
-        PageRow(Page.DAY.title, if (s.dayOn) "On, ${s.day.points.size} time points" else "Off") { open(Page.DAY) }
+    Group(tr(R.string.display)) {
+        PageRow(Page.DISPLAYS.title, listOfNotNull(tr(R.string.backpack).takeIf { s.activeBackpack != null }, tr(R.string.led_panel).takeIf { s.activeMatrix != null }).joinToString(tr(R.string.list_and)).ifEmpty { tr(R.string.none_chosen_yet) }) { open(Page.DISPLAYS) }
+        PageRow(Page.DAY.title, if (s.dayOn) tr(R.string.on_time_points, s.day.points.size) else tr(R.string.off)) { open(Page.DAY) }
         if (s.activeBackpack != null) {
-            PageRow(Page.PROGRAMS.title, status.programs?.let { "${it.size} pictures" } ?: "See, show and delete pictures") { open(Page.PROGRAMS) }
+            PageRow(Page.PROGRAMS.title, status.programs?.let { tr(R.string.n_pictures, it.size) } ?: tr(R.string.see_show_and_delete_pictures)) { open(Page.PROGRAMS) }
             val tracker = remember { BatteryTracker.get(context) }
             val battery by tracker.battery.collectAsState()
             val watts by tracker.watts.collectAsState()
             PageRow(Page.BATTERY.title, battery.summary(watts)) { open(Page.BATTERY) }
         }
     }
-    Group(null) { PageRow(Page.ABOUT.title, update.newer?.let { "Version ${it.version} is available" } ?: "Version ${updater.installed}") { open(Page.ABOUT) } }
+    Group(null) { PageRow(Page.ABOUT.title, update.newer?.let { tr(R.string.version_is_available, it.version) } ?: tr(R.string.version, updater.installed)) { open(Page.ABOUT) } }
 }
 
 @Composable
@@ -114,27 +119,27 @@ private fun Group(title: String?, rows: @Composable ColumnScope.() -> Unit) = Co
 }
 
 private fun Settings.idleSummary(): String {
-    val backpack = if (clockWhenIdle) "Clock" else if (blankWhenIdle) "Dark screen" else if (defaultSlot != null) "Your own picture" else "The backpack's normal picture"
-    val panel = when (matrixIdle) { MatrixIdle.OFF -> "Dark screen"; MatrixIdle.OWN -> "The panel's own picture"; MatrixIdle.CLOCK -> "Clock" }
-    return if (activeMatrix == null) backpack else if (activeBackpack == null) panel else if (backpack == panel) backpack else "Different per display"
+    val backpack = if (clockWhenIdle) tr(R.string.clock) else if (blankWhenIdle) tr(R.string.dark_screen) else if (defaultSlot != null) tr(R.string.your_own_picture) else tr(R.string.the_backpacks_normal_picture)
+    val panel = when (matrixIdle) { MatrixIdle.OFF -> tr(R.string.dark_screen); MatrixIdle.OWN -> tr(R.string.the_panels_own_picture); MatrixIdle.CLOCK -> tr(R.string.clock) }
+    return if (activeMatrix == null) backpack else if (activeBackpack == null) panel else if (backpack == panel) backpack else tr(R.string.different_per_display)
 }
 
-private fun Settings.lookSummary() = scaling.name.lowercase().replaceFirstChar { it.uppercase() } + if (crop) ", fills the panel" else ", whole cover"
+private fun Settings.lookSummary() = scaling.name.lowercase().replaceFirstChar { it.uppercase() } + if (crop) tr(R.string.fills_the_panel) else tr(R.string.whole_cover)
 
 private fun Settings.appsSummary(context: Context) =
     (seenApps.filter { follows(it) }.mapNotNull { NowPlayingListener.label(context, it) }.sorted() +
-        listOfNotNull("nearby songs".takeIf { nearby }, "casting".takeIf { cast })).joinToString()
-        .ifEmpty { if (newAppsOn) "New apps turn on automatically" else "None chosen yet" }
+        listOfNotNull(tr(R.string.nearby_songs).takeIf { nearby }, "casting".takeIf { cast })).joinToString()
+        .ifEmpty { if (newAppsOn) tr(R.string.new_apps_turn_on_automatically) else tr(R.string.none_chosen_yet) }
 
 @Composable
 internal fun ConnectionStatus(s: Settings, status: Status, track: Track?) = when (status.link) {
-    is LinkState.Ready -> Connection(Light.GOOD, "Backpack connected", if (!status.link.on) "Its screen is off" else if (status.progress != null) "Sending…" else status.showing.text(track, "Dark"))
-    LinkState.Searching -> Connection(Light.WAITING, "Looking for the backpack", "Turn it on, and close LOY SPACE: only one app can be connected.")
-    LinkState.BluetoothOff -> Connection(Light.BAD, "Bluetooth is off", "Turn it on to reach your backpack.")
-    LinkState.PasswordNeeded -> Connection(Light.BAD, "Backpack locked", "Enter its password below.")
-    LinkState.PasswordWrong -> Connection(Light.BAD, "Backpack locked", "That password is not right. Enter it again below.")
-    is LinkState.Unknown -> Connection(Light.BAD, "Not supported", null)
-    LinkState.Off -> Connection(Light.OFF, "Backpack not connected", if (s.address == null) "Choose your backpack to start." else "LOY SPACE can connect now.")
+    is LinkState.Ready -> Connection(Light.GOOD, tr(R.string.backpack_connected), if (!status.link.on) tr(R.string.its_screen_is_off) else if (status.progress != null) tr(R.string.sending) else status.showing.text(track, tr(R.string.dark)))
+    LinkState.Searching -> Connection(Light.WAITING, tr(R.string.looking_for_the_backpack), tr(R.string.turn_it_on_and_close_loy_space_only_one))
+    LinkState.BluetoothOff -> Connection(Light.BAD, tr(R.string.bluetooth_is_off), tr(R.string.turn_it_on_to_reach_your_backpack))
+    LinkState.PasswordNeeded -> Connection(Light.BAD, tr(R.string.backpack_locked), tr(R.string.enter_its_password_below))
+    LinkState.PasswordWrong -> Connection(Light.BAD, tr(R.string.backpack_locked), tr(R.string.that_password_is_not_right_enter_it_agai))
+    is LinkState.Unknown -> Connection(Light.BAD, tr(R.string.not_supported), null)
+    LinkState.Off -> Connection(Light.OFF, tr(R.string.backpack_not_connected), if (s.address == null) tr(R.string.choose_your_backpack_to_start) else tr(R.string.loy_space_can_connect_now))
 }
 
 @Composable
@@ -142,9 +147,9 @@ private fun MusicAccess() {
     val context = LocalContext.current
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Allow access to the current song", style = MaterialTheme.typography.titleSmall)
-            Text("Android shares the song and its cover only with apps that have notification access. Your notifications are ignored, except Now Playing's if you turn on songs playing nearby.")
-            Button({ openMusicAccess(context) }) { Text("Open settings") }
+            Text(tr(R.string.allow_access_to_the_current_song), style = MaterialTheme.typography.titleSmall)
+            Text(tr(R.string.android_shares_the_song_and_its_cover_on))
+            Button({ openMusicAccess(context) }) { Text(tr(R.string.open_settings)) }
         }
     }
 }
@@ -160,9 +165,9 @@ internal fun NearbyHidden(s: Settings) {
     if (!s.nearby || !hidden) return
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Songs playing nearby cannot be seen", style = MaterialTheme.typography.titleSmall)
-            Text("Android hides silent notifications from this app, and Now Playing's is one of them. Open settings and turn on Silent.")
-            Button({ openMusicAccess(context) }) { Text("Open settings") }
+            Text(tr(R.string.songs_playing_nearby_cannot_be_seen), style = MaterialTheme.typography.titleSmall)
+            Text(tr(R.string.android_hides_silent_notifications_from))
+            Button({ openMusicAccess(context) }) { Text(tr(R.string.open_settings)) }
         }
     }
 }
@@ -172,6 +177,6 @@ internal fun NearbyHidden(s: Settings) {
 internal fun OwnCoverPage(track: Track?, s: Settings, status: Status) {
     var last by remember { mutableStateOf(track) }
     LaunchedEffect(track) { if (track != null) last = track }
-    last?.let { OwnCoverSection(it, s, status) } ?: Hint("Play a song first, then choose a cover for it here.")
+    last?.let { OwnCoverSection(it, s, status) } ?: Hint(tr(R.string.play_a_song_first_then_choose_a_cover_fo))
     OwnCoverList(s)
 }

@@ -102,8 +102,8 @@ private fun App(resumed: Int) {
     val homeScroll = rememberScrollState()
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text(page?.title ?: "Backpack Art") }, navigationIcon = {
-                if (page != null) IconButton({ page = null }) { Icon(painterResource(R.drawable.ic_back), "Back") }
+            TopAppBar(title = { Text(page?.title ?: tr(R.string.app_name)) }, navigationIcon = {
+                if (page != null) IconButton({ page = null }) { Icon(painterResource(R.drawable.ic_back), tr(R.string.back)) }
             })
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -130,11 +130,11 @@ private fun App(resumed: Int) {
             }
         }
     }
-    if (picking && pickMatrix) Picker("LED panel", PanelKind.entries.flatMap { it.names }, "Turn the panel on, and disconnect it everywhere else: in iPixel Color, or in Home Assistant if it uses the panel.", { picking = false }) { _, address ->
+    if (picking && pickMatrix) Picker(tr(R.string.led_panel), PanelKind.entries.flatMap { it.names }, tr(R.string.turn_the_panel_on_and_disconnect_it_ever), { picking = false }) { _, address ->
         picking = false
         store.update { it.copy(panels = true, matrix = address, enabled = true) }
         BackpackService.start(context)
-    } else if (picking) Picker("backpack", BACKPACK_NAMES, "Turn the backpack on and disconnect it in LOY SPACE.", { picking = false }) { name, address ->
+    } else if (picking) Picker(tr(R.string.word_backpack), BACKPACK_NAMES, tr(R.string.turn_the_backpack_on_and_disconnect_it_i), { picking = false }) { name, address ->
         picking = false
         store.update {
             if (it.address == address) it.copy(enabled = true, backpacks = true)

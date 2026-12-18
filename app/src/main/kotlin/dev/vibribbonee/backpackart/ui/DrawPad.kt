@@ -1,5 +1,7 @@
 package dev.vibribbonee.backpackart.ui
 
+import dev.vibribbonee.backpackart.tr
+import dev.vibribbonee.backpackart.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -39,7 +41,7 @@ internal fun DrawPad(px: IntArray, width: Int, height: Int, rgb: Int, size: Int,
     val image = remember(live) { bitmapOf(PanelPicture(width, height, listOf(GifEncoder.Frame(live, 0))), 0).asImageBitmap() }
     val lines = Color(0xFF2A2A2A)
     Canvas(Modifier.fillMaxWidth().aspectRatio(width.toFloat() / height).background(Color.Black)
-        .semantics { contentDescription = "Drawing area" }
+        .semantics { contentDescription = tr(R.string.drawing_area) }
         .pointerInput(px, rgb, size) {
             fun led(o: Offset) = (o.x / this.size.width * width).toInt() to (o.y / this.size.height * height).toInt()
             awaitEachGesture {

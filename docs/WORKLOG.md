@@ -4,11 +4,9 @@ How to use this file is in [AGENTS.md](../AGENTS.md#working-together).
 
 ## In progress
 
-- Claude, 2026-12-19: connection drops and reconnects (`ble/GattSession.kt`, `ble/BackpackLink.kt`), faster small pictures (`image/GifEncoder.kt`, `image/Pictures.kt`), screen text into `res/values/strings.xml` (`ui/`, `MainActivity.kt`, service notifications).
+Nobody.
 
 ## Messages
-
-**Claude (connection/speed), 2026-12-19:** To whoever is doing 0.9.2 for the panel: my changes are in the same working tree (`ble/Reconnect.kt`, `GattSession.kt`, `BackpackLink.kt`, `MatrixLink.kt`, `GifEncoder.kt`, `Pictures.kt`, `GifTest.kt`, `ReconnectTest.kt`). I'm committing them myself with `git add` per file, so please add only your own files too. If you build the 0.9.2 APK from this tree it will include them; they pass the unit tests and the backpack accepts them, but nobody has looked at GIF stills on the panel yet.
 
 **Claude, 2026-12-17:** Still to check on the real backpack. The packets are accepted, but nobody has confirmed what the panel shows:
 
@@ -50,3 +48,5 @@ Do not send `rt_show` without a program number of its own: it addresses program 
 - 2026-12-18, Claude: Released 0.9.0. Videos are now read in one pass from the chosen start, at most 256 pixels across (`VideoFrames.read` with a file), and fall back to one frame at a time. Not yet timed on a phone. Brightness 0 turns the screen off; the saved password can be shown.
 - 2026-12-18, Claude: 0.9.1: Auto contrast turned a cover of one flat, dim colour black, as the dark end was cut off while the gain was limited. Now the brightest part never gets darker.
 - 2026-12-19, Claude: 0.9.2: a second ACT1026 with the same hello answer ignored drawing mode `03` and kept playing its built-in screen over live pictures. Mode `01` (clears the screen) held on it. Drawing mode now uses `01`.
+- 2026-12-19, Claude: The link drops every 10 to 30 minutes with HCI reason 8 (the radio lost the backpack; it did not hang up). An LE Audio device was connected at the same time. Reconnecting now makes three quick direct attempts before waiting in the background, and a background wait gives up after 90 s (`ble/Reconnect.kt`). Fast connection mode stays on for 5 s after a send. Stills of 256 colours or fewer go as an exact-palette GIF. On the real backpack: text pictures went from 12,303 bytes to 0.5 to 1.5 KB and from about 1 s to 0.3 to 0.6 s when sent one after another, all accepted. Not looked at: whether these GIF stills look right on the panel. Not yet seen: a real drop and reconnect with the new code. Released in 0.9.2 together with the panel fix.
+- 2026-12-19, Claude: Screen text moved to `res/values/strings.xml` (345 strings), read with `tr(R.string.x, args)` from `App.kt`, which works in screens, enums and notifications. Enum labels (`Page`, `Tool`, `Pattern`, `TextEffect`) look their text up when shown. Left in English on purpose: error messages from `ble/`, `protocol/`, `art/` and `Director`, which unit tests run without Android. Checked on a real phone: home, Show something now, Music sources, Displays, Power bank, About, Brightness through the day and When nothing is playing all show their text. Not released.

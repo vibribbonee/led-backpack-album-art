@@ -1,5 +1,7 @@
 package dev.vibribbonee.backpackart.ui
 
+import dev.vibribbonee.backpackart.tr
+import dev.vibribbonee.backpackart.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,12 +18,12 @@ internal fun NewVersion(updater: Updater, status: UpdateStatus) {
     val release = status.newer ?: return
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Version ${release.version} is available", style = MaterialTheme.typography.titleSmall)
+            Text(tr(R.string.version_is_available, release.version), style = MaterialTheme.typography.titleSmall)
             if (release.notes.isNotEmpty()) Hint(release.notes)
             val progress = status.progress
             if (progress != null) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
-            else Button(updater::install) { Text("Update") }
-            Hint("The app closes while Android installs it. Album art comes back by itself.")
+            else Button(updater::install) { Text(tr(R.string.update)) }
+            Hint(tr(R.string.the_app_closes_while_android_installs_it))
             status.message?.let { Text(it) }
         }
     }
@@ -34,12 +36,12 @@ internal fun About() {
     val updater = remember { Updater.get(context) }
     val status by updater.status.collectAsState()
     val automatic by updater.automatic.collectAsState()
-    Text("Version ${updater.installed}", style = MaterialTheme.typography.titleMedium)
+    Text(tr(R.string.version, updater.installed), style = MaterialTheme.typography.titleMedium)
     NewVersion(updater, status)
     if (status.newer == null) {
-        OutlinedButton({ updater.check() }, enabled = !status.checking) { Text(if (status.checking) "Looking…" else "Look for a new version") }
+        OutlinedButton({ updater.check() }, enabled = !status.checking) { Text(if (status.checking) tr(R.string.looking) else tr(R.string.look_for_a_new_version)) }
         status.message?.let { Text(it) }
     }
-    Toggle("Look for new versions", "Asks GitHub at most twice a day, when you open the app. You choose when to install", automatic) { updater.setAutomatic(it) }
-    TextButton({ links.openUri(Updater.WEBSITE) }) { Text("Open the project on GitHub") }
+    Toggle(tr(R.string.look_for_new_versions), tr(R.string.asks_github_at_most_twice_a_day_when_you), automatic) { updater.setAutomatic(it) }
+    TextButton({ links.openUri(Updater.WEBSITE) }) { Text(tr(R.string.open_the_project_on_github)) }
 }

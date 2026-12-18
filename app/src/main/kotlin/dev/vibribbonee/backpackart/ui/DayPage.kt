@@ -1,5 +1,7 @@
 package dev.vibribbonee.backpackart.ui
 
+import dev.vibribbonee.backpackart.tr
+import dev.vibribbonee.backpackart.R
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -35,7 +37,7 @@ internal fun timeText(minute: Int): String {
     return LocalTime.of(minute / 60 % 24, minute % 60).format(DateTimeFormatter.ofPattern(pattern))
 }
 
-internal fun levelText(level: Int) = if (level == 0) "Dark" else "$level"
+internal fun levelText(level: Int) = if (level == 0) tr(R.string.dark) else "$level"
 
 private fun minuteNow() = LocalTime.now().let { it.hour * 60 + it.minute }
 
@@ -50,32 +52,32 @@ internal fun DayPage(s: Settings, store: SettingsStore) {
     var editing by remember { mutableStateOf<DayPoint?>(null) }
     fun set(d: DayBrightness) = store.update { it.copy(day = d) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Toggle("Follow the time of day", "The slider on the home screen still works. It holds until your next time point", s.dayOn) { on -> store.update { it.copy(dayOn = on) } }
+        Toggle(tr(R.string.follow_the_time_of_day), tr(R.string.the_slider_on_the_home_screen_still_work), s.dayOn) { on -> store.update { it.copy(dayOn = on) } }
         DayCurve(s.day, now, ::set)
-        Hint("Drag a point to change it. Tap an empty spot to add one.")
+        Hint(tr(R.string.drag_a_point_to_change_it_tap_an_empty_s))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             DayShape.entries.forEachIndexed { i, shape ->
                 SegmentedButton(s.day.shape == shape, { set(s.day.copy(shape = shape)) }, SegmentedButtonDefaults.itemShape(i, DayShape.entries.size)) {
-                    Text(when (shape) { DayShape.SMOOTH -> "Smooth"; DayShape.STRAIGHT -> "Straight"; DayShape.STEPS -> "Steps" })
+                    Text(when (shape) { DayShape.SMOOTH -> tr(R.string.smooth); DayShape.STRAIGHT -> tr(R.string.straight); DayShape.STEPS -> tr(R.string.steps) })
                 }
             }
         }
         Column {
-            Heading("Time points")
+            Heading(tr(R.string.time_points))
             for (p in s.day.points) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ editing = p }, contentPadding = PaddingValues(0.dp)) { Text(timeText(p.minute)) }
                 var level by remember(p) { mutableFloatStateOf(p.level.toFloat()) }
                 Slider(level, { level = it }, Modifier.weight(1f).padding(horizontal = 8.dp), valueRange = 0f..15f, steps = 14,
                     onValueChangeFinished = { set(s.day.with(p.copy(level = level.roundToInt()))) })
                 Text(levelText(level.roundToInt()), Modifier.width(40.dp))
-                TextButton({ set(s.day.copy(points = s.day.points - p)) }, enabled = s.day.points.size > 1) { Text("Remove") }
+                TextButton({ set(s.day.copy(points = s.day.points - p)) }, enabled = s.day.points.size > 1) { Text(tr(R.string.remove)) }
             }
-            TextButton({ editing = DayPoint(-1, s.day.levelAt(now)) }, enabled = s.day.points.size < DayBrightness.MAX_POINTS) { Text("Add a time") }
+            TextButton({ editing = DayPoint(-1, s.day.levelAt(now)) }, enabled = s.day.points.size < DayBrightness.MAX_POINTS) { Text(tr(R.string.add_a_time)) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Heading("Start from an example")
-            Hint("This replaces your points.")
-            for ((name, points) in listOf("Bright by day, dim at night" to DayBrightness.DAYLIGHT, "Only dim in the evening" to DayBrightness.EVENING, "Dark from 23:00 to early morning" to DayBrightness.NIGHT_OFF))
+            Heading(tr(R.string.start_from_an_example))
+            Hint(tr(R.string.this_replaces_your_points))
+            for ((name, points) in listOf(tr(R.string.bright_by_day_dim_at_night) to DayBrightness.DAYLIGHT, tr(R.string.only_dim_in_the_evening) to DayBrightness.EVENING, tr(R.string.dark_from_23_00_to_early_morning) to DayBrightness.NIGHT_OFF))
                 OutlinedButton({ set(s.day.copy(points = points)) }, Modifier.fillMaxWidth(), enabled = s.day.points != points) { Text(name) }
         }
     }
@@ -94,8 +96,8 @@ private fun PickTime(start: Int, close: () -> Unit, pick: (Int) -> Unit) {
     AlertDialog(
         onDismissRequest = close,
         text = { TimePicker(state) },
-        confirmButton = { TextButton({ pick(state.hour * 60 + state.minute) }) { Text("OK") } },
-        dismissButton = { TextButton(close) { Text("Cancel") } },
+        confirmButton = { TextButton({ pick(state.hour * 60 + state.minute) }) { Text(tr(R.string.ok)) } },
+        dismissButton = { TextButton(close) { Text(tr(R.string.cancel)) } },
     )
 }
 
@@ -107,9 +109,9 @@ private fun DayCurve(saved: DayBrightness, now: Int, save: (DayBrightness) -> Un
     val grid = MaterialTheme.colorScheme.outlineVariant
     val marker = MaterialTheme.colorScheme.tertiary
     Column {
-        Text("Now, ${timeText(now)}: ${levelText(day.levelAt(now))}", style = MaterialTheme.typography.titleMedium)
+        Text(tr(R.string.now, timeText(now), levelText(day.levelAt(now))), style = MaterialTheme.typography.titleMedium)
         Canvas(Modifier.fillMaxWidth().height(200.dp).padding(vertical = 12.dp)
-            .semantics { contentDescription = "Brightness through the day. Use the list below to change it." }
+            .semantics { contentDescription = tr(R.string.brightness_through_the_day_use_the_list) }
             .pointerInput(saved) {
                 val edge = 10.dp.toPx(); val reach = 28.dp.toPx()
                 fun minute(x: Float) = ((x - edge) / (size.width - 2 * edge) * DayBrightness.DAY / DayBrightness.SNAP).roundToInt().times(DayBrightness.SNAP).coerceIn(0, DayBrightness.DAY - 1)

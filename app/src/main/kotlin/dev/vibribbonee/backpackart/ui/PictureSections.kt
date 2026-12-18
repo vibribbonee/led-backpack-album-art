@@ -1,5 +1,7 @@
 package dev.vibribbonee.backpackart.ui
 
+import dev.vibribbonee.backpackart.tr
+import dev.vibribbonee.backpackart.R
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -56,41 +58,41 @@ internal fun DefaultPicture(settings: Settings, status: Status, store: SettingsS
         if (uri != null) { failed = false; made = null; chosen = uri }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Toggle("Keep the cover while paused", null, settings.showWhilePaused) { on -> store.update { it.copy(showWhilePaused = on) } }
+        Toggle(tr(R.string.keep_the_cover_while_paused), null, settings.showWhilePaused) { on -> store.update { it.copy(showWhilePaused = on) } }
         if (settings.panels) {
-            if (settings.backpacks) Heading("LED panel")
-            Choice(listOf("Dark", "Its own picture", "Clock"), settings.matrixIdle.ordinal) { i -> store.update { it.copy(matrixIdle = MatrixIdle.entries[i]) } }
+            if (settings.backpacks) Heading(tr(R.string.led_panel))
+            Choice(listOf(tr(R.string.dark), tr(R.string.its_own_picture), tr(R.string.clock)), settings.matrixIdle.ordinal) { i -> store.update { it.copy(matrixIdle = MatrixIdle.entries[i]) } }
             if (settings.matrixIdle == MatrixIdle.CLOCK && !(settings.backpacks && settings.clockWhenIdle)) ClockLook(settings, store)
-            if (settings.backpacks) Heading("Backpack")
+            if (settings.backpacks) Heading(tr(R.string.backpack))
         }
         if (!settings.backpacks) return@Column
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             val now = if (settings.clockWhenIdle) 2 else if (settings.blankWhenIdle) 1 else 0
-            listOf("Picture", "Dark", "Clock").forEachIndexed { i, name ->
+            listOf(tr(R.string.picture), tr(R.string.dark), tr(R.string.clock)).forEachIndexed { i, name ->
                 SegmentedButton(now == i, { store.update { it.copy(blankWhenIdle = i == 1, clockWhenIdle = i == 2) } }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(name) }
             }
         }
         if (settings.clockWhenIdle) return@Column ClockLook(settings, store)
         Text(
             when {
-                failed -> "That file could not be read. Try another one."
-                settings.blankWhenIdle -> "The backpack stays on and lights up with the next song."
-                settings.defaultSlot != null -> "Your own picture, saved on the backpack (program ${settings.defaultSlot})."
-                else -> "Whatever the backpack normally shows."
+                failed -> tr(R.string.that_file_could_not_be_read_try_another)
+                settings.blankWhenIdle -> tr(R.string.the_backpack_stays_on_and_lights_up_with)
+                settings.defaultSlot != null -> tr(R.string.your_own_picture_saved_on_the_backpack_p, settings.defaultSlot)
+                else -> tr(R.string.whatever_the_backpack_normally_shows)
             },
         )
         if (!settings.blankWhenIdle) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ open.launch(PICTURE_TYPES) }, enabled = ready != null) { Text("Pick image, GIF or video") }
-            if (settings.defaultSlot != null) TextButton({ BackpackService.perform(Action.UseNormal) }, enabled = ready != null) { Text("Remove") }
+            OutlinedButton({ open.launch(PICTURE_TYPES) }, enabled = ready != null) { Text(tr(R.string.pick_image_gif_or_video)) }
+            if (settings.defaultSlot != null) TextButton({ BackpackService.perform(Action.UseNormal) }, enabled = ready != null) { Text(tr(R.string.remove)) }
         }
     }
     val uri = chosen
     if (uri != null && ready != null) AlertDialog(
         onDismissRequest = { chosen = null },
-        title = { Text("Save on the backpack?") },
+        title = { Text(tr(R.string.save_on_the_backpack)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) { Arrange(uri, ready.width to ready.height, settings, { chosen = null; failed = true }) { made = it } } },
-        confirmButton = { TextButton({ made?.let { BackpackService.perform(Action.SaveDefault(it.picture)) }; chosen = null }, enabled = made != null) { Text("Save") } },
-        dismissButton = { TextButton({ chosen = null }) { Text("Cancel") } },
+        confirmButton = { TextButton({ made?.let { BackpackService.perform(Action.SaveDefault(it.picture)) }; chosen = null }, enabled = made != null) { Text(tr(R.string.save)) } },
+        dismissButton = { TextButton({ chosen = null }) { Text(tr(R.string.cancel)) } },
     )
 }
 
@@ -126,23 +128,23 @@ internal fun OwnCoverSection(track: Track, settings: Settings, status: Status) {
         Text(track.label, style = MaterialTheme.typography.titleMedium)
         Text(
             problem ?: when {
-                busy -> "Getting the picture…"
-                current == null -> "Use your own GIF, picture or video instead of the normal cover."
-                current.wholeAlbum -> "Using your own cover for this album."
-                else -> "Using your own cover for this song."
+                busy -> tr(R.string.getting_the_picture)
+                current == null -> tr(R.string.use_your_own_gif_picture_or_video_instea)
+                current.wholeAlbum -> tr(R.string.using_your_own_cover_for_this_album)
+                else -> tr(R.string.using_your_own_cover_for_this_song)
             },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ about = track; open.launch(PICTURE_TYPES) }, enabled = !busy) { Text("Choose file") }
-            OutlinedButton({ about = track; linking = true }, enabled = !busy) { Text("Paste link") }
+            OutlinedButton({ about = track; open.launch(PICTURE_TYPES) }, enabled = !busy) { Text(tr(R.string.choose_file)) }
+            OutlinedButton({ about = track; linking = true }, enabled = !busy) { Text(tr(R.string.paste_link)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (track.album.isNotBlank()) TextButton({
                 val page = Uri.Builder().scheme("https").authority("www.last.fm").appendPath("music")
                     .appendPath(OnlineArt.artists(track.artist).last()).appendPath(track.album).appendPath("+images").build()
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, page)) }.onFailure { problem = "No browser found." }
-            }) { Text("Find on Last.fm") }
-            if (current != null) TextButton({ store.remove(current); BackpackService.perform(Action.DropCover(current.key)) }) { Text("Remove") }
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, page)) }.onFailure { problem = tr(R.string.no_browser_found) }
+            }) { Text(tr(R.string.find_on_last_fm)) }
+            if (current != null) TextButton({ store.remove(current); BackpackService.perform(Action.DropCover(current.key)) }) { Text(tr(R.string.remove)) }
         }
     }
 
@@ -150,23 +152,23 @@ internal fun OwnCoverSection(track: Track, settings: Settings, status: Status) {
         var link by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { linking = false },
-            title = { Text("Paste a link") },
+            title = { Text(tr(R.string.paste_a_link)) },
             text = {
-                OutlinedTextField(link, { link = it }, label = { Text("Link to a GIF or picture") }, singleLine = true,
-                    supportingText = { Text("The address of the picture itself, or of its page on Last.fm") })
+                OutlinedTextField(link, { link = it }, label = { Text(tr(R.string.link_to_a_gif_or_picture)) }, singleLine = true,
+                    supportingText = { Text(tr(R.string.the_address_of_the_picture_itself_or_of)) })
             },
             confirmButton = {
                 TextButton({
                     linking = false
-                    read("No picture found at that link. Hold your finger on the picture and copy its image address.") {
+                    read(tr(R.string.no_picture_found_at_that_link_hold_your)) {
                         withContext(Dispatchers.IO) {
                             var shown: PanelPicture? = null
                             OnlineArt("").fromLink(link) { data -> pictures.decode(data).also { shown = it } != null }?.let { Picked(shown!!, it) }
                         }
                     }
-                }, enabled = link.isNotBlank()) { Text("Get it") }
+                }, enabled = link.isNotBlank()) { Text(tr(R.string.get_it)) }
             },
-            dismissButton = { TextButton({ linking = false }) { Text("Cancel") } },
+            dismissButton = { TextButton({ linking = false }) { Text(tr(R.string.cancel)) } },
         )
     }
 
@@ -179,16 +181,16 @@ internal fun OwnCoverSection(track: Track, settings: Settings, status: Status) {
         fun save(key: String) { val found = found ?: return; picked = null; arranging = null; scope.launch(Dispatchers.IO) { store.save(key, found.file, if (key == song) target.label else "${OnlineArt.artists(target.artist).lastOrNull().orEmpty()} – ${target.album}") } }
         AlertDialog(
             onDismissRequest = { picked = null; arranging = null },
-            title = { Text("Use this cover?") },
+            title = { Text(tr(R.string.use_this_cover)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (file != null) Arrange(file, (ready?.width ?: 64) to (ready?.height ?: 64), settings, { arranging = null; problem = "That file could not be read. Try another one." }) { made = it }
+                    if (file != null) Arrange(file, (ready?.width ?: 64) to (ready?.height ?: 64), settings, { arranging = null; problem = tr(R.string.that_file_could_not_be_read_try_another) }) { made = it }
                     else if (found != null) PanelPreview(found.picture)
-                    if (song != null) Button({ save(song) }, Modifier.fillMaxWidth(), enabled = found != null) { Text("For ${target.title}") }
-                    if (album != null) OutlinedButton({ save(album) }, Modifier.fillMaxWidth(), enabled = found != null) { Text("For the album ${target.album}") }
+                    if (song != null) Button({ save(song) }, Modifier.fillMaxWidth(), enabled = found != null) { Text(tr(R.string.for_song, target.title)) }
+                    if (album != null) OutlinedButton({ save(album) }, Modifier.fillMaxWidth(), enabled = found != null) { Text(tr(R.string.for_the_album, target.album)) }
                 }
             },
-            confirmButton = { TextButton({ picked = null; arranging = null }) { Text("Cancel") } },
+            confirmButton = { TextButton({ picked = null; arranging = null }) { Text(tr(R.string.cancel)) } },
         )
     }
 }
@@ -200,13 +202,13 @@ internal fun OwnCoverList(s: Settings) {
     val all by store.flow.collectAsState()
     if (all.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Heading("All your covers")
+        Heading(tr(R.string.all_your_covers))
         for (c in all.values.sortedBy { store.label(it).lowercase() }) key(c.file) {
             val picture by produceState<PanelPicture?>(null, c) { value = withContext(Dispatchers.IO) { store.read(c)?.let(Pictures(64, 64, s.crop, s.scaling)::decode) } }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(56.dp)) { PanelPreview(picture?.first()) }
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(store.label(c)); Hint(if (c.wholeAlbum) "Album" else "Song") }
-                TextButton({ store.remove(c); BackpackService.perform(Action.DropCover(c.key)) }) { Text("Remove") }
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(store.label(c)); Hint(if (c.wholeAlbum) tr(R.string.album) else tr(R.string.song)) }
+                TextButton({ store.remove(c); BackpackService.perform(Action.DropCover(c.key)) }) { Text(tr(R.string.remove)) }
             }
         }
     }
