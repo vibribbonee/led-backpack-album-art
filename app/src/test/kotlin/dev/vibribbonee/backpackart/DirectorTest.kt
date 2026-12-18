@@ -186,6 +186,20 @@ class DirectorTest {
         assertEquals(0, backpack.flashes)
     }
 
+    @Test fun `songs of one album share their saved moving cover`() = runTest {
+        covers.animated = large(1)
+        director.update(playing("One"))
+        val stored = backpack.keys.size
+        val sent = backpack.sent
+        director.update(playing("Two"))
+        assertEquals("saved once", stored, backpack.keys.size)
+        assertEquals("only played", sent, backpack.sent)
+        assertEquals(stored, backpack.keys.size)
+        covers.animated = large(2)
+        director.update(playing("Three"))
+        assertEquals("another animation is saved", stored + 1, backpack.keys.size)
+    }
+
     @Test fun `saved covers stay out of the user's programs`() = runTest {
         for (i in 1..57) backpack.keys[i] = ByteArray(20) { 7 }
         for (i in 1..5) { covers.own = large(i); director.update(withOwn("Song $i")) }

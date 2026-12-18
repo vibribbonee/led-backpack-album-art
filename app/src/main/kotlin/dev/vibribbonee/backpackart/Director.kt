@@ -212,7 +212,10 @@ class Director(
             if (file.size <= Packets.MAX_PREVIEW) { send(p, gamma, Showing.COVER); return true }
             val keys = storedKeys()
             val about = keyStart(COVER, name)
+            // The same animation may already be saved for another song: Apple's moving covers belong to the album.
+            // Playing that one spares the backpack's storage a write and the user ten seconds of sending.
             val saved = keys.entries.firstOrNull { it.value.contentEquals(about + digest) }?.key
+                ?: keys.entries.firstOrNull { (_, k) -> k.startsWith(MARK + COVER.toByte()) && k.copyOfRange(k.size - 8, k.size).contentEquals(digest) }?.key
             val slot = saved ?: slotFor(about, keys) ?: return false
             // Replacing the program that is on show would let the saved one through.
             if (saved == null && slot - 1 == memory.now.slotOnShow) send(p.first(), gamma, status.value.showing)
