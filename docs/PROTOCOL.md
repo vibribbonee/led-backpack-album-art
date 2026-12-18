@@ -57,7 +57,7 @@ Program numbers are one lower on the wire than in the app.
 | Play | set | `36 len mode index numbers…`. Mode 0 loops the list, 1 stays on one |
 | Saved programs | get | `35 n numbers…`. Reply: 21 bytes each, number and 20-byte key, blank if unused. **Seen:** ask for 10 at a time; all 60 at once got no answer and the connection dropped |
 | Delete one | set | `08 02 00 number` |
-| Game | set | `30 01 id`: `80` Tetris, `81` Snake, `90` live drawing. Then `30 01 key` with JavaScript key codes: `73` start, `70` pause, `26` up, `28` down, `25` left, `27` right, `64` turn (LOY's round button, "done"), `65` exit. The backpack runs the game itself. Read from LOY PLAY's encoder; not tried on hardware |
+| Game | set | `30 01 id`: `80` Tetris, `81` Snake, `90` live drawing. Then `30 01 key` with JavaScript key codes: `73` start, `70` pause, `26` up, `28` down, `25` left, `27` right, `64` turn (LOY's round button, "done"), `65` exit. The backpack runs the game itself. Read from LOY PLAY's encoder; not tried on hardware | Seen on hardware: game numbers 2 to 9 (`82`…`89`) are answered OK but show nothing, so only Tetris and Snake exist.
 | Live drawing | set | After game `90`. `32 len 00 colour(4) x0(2) y0(2) x1(2) y1(2) mask`: one colour, a box and a 1-bit mask of it, row by row, highest bit first (a full 64x64 layer is 512 bytes, one packet). `32 0D 01 colour(4) x0 y0 x1 y1` fills a box. Colour is `r + g<<8 + b<<16`, little endian. Read from LOY PLAY's encoder; not tried on hardware |
 | Set password, 6 digits | set | `37 07 01 digits` |
 | Remove password | set | `37 01 02` |
