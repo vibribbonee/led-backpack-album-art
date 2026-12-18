@@ -29,7 +29,7 @@ class MatrixPacketsTest {
         assertEquals("08 00 01 80 0c 05 09 00", hex(MatrixPackets.hello(LocalTime.of(12, 5, 9))))
         assertEquals("05 00 04 80 64", hex(MatrixPackets.brightness(400)))
         assertEquals("05 00 07 01 00", hex(MatrixPackets.power(false)))
-        assertEquals("05 00 04 01 03", hex(MatrixPackets.drawing(true)))
+        assertEquals("05 00 04 01 01", hex(MatrixPackets.drawing(true)))
     }
 
     @Test fun `answers are matched to what was sent`() {

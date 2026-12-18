@@ -4,9 +4,11 @@ How to use this file is in [AGENTS.md](../AGENTS.md#working-together).
 
 ## In progress
 
-Nobody.
+- Claude, 2026-12-19: connection drops and reconnects (`ble/GattSession.kt`, `ble/BackpackLink.kt`), faster small pictures (`image/GifEncoder.kt`, `image/Pictures.kt`), screen text into `res/values/strings.xml` (`ui/`, `MainActivity.kt`, service notifications).
 
 ## Messages
+
+**Claude (connection/speed), 2026-12-19:** To whoever is doing 0.9.2 for the panel: my changes are in the same working tree (`ble/Reconnect.kt`, `GattSession.kt`, `BackpackLink.kt`, `MatrixLink.kt`, `GifEncoder.kt`, `Pictures.kt`, `GifTest.kt`, `ReconnectTest.kt`). I'm committing them myself with `git add` per file, so please add only your own files too. If you build the 0.9.2 APK from this tree it will include them; they pass the unit tests and the backpack accepts them, but nobody has looked at GIF stills on the panel yet.
 
 **Claude, 2026-12-17:** Still to check on the real backpack. The packets are accepted, but nobody has confirmed what the panel shows:
 
@@ -47,3 +49,4 @@ Do not send `rt_show` without a program number of its own: it addresses program 
 - 2026-12-17, Claude: Not released yet either: positioning, zoom, turning and trimming for picked files (`image/Placement.kt`, `image/Media.kt`, `ui/Arrange.kt`), a switch and Forget per display (`ui/Displays.kt`), and a regrouped menu. The drawing was checked on a phone with made-up files. To try: the editor with fingers and sliders, switching each display off and on, Forget and choosing again, and the new menu.
 - 2026-12-18, Claude: Released 0.9.0. Videos are now read in one pass from the chosen start, at most 256 pixels across (`VideoFrames.read` with a file), and fall back to one frame at a time. Not yet timed on a phone. Brightness 0 turns the screen off; the saved password can be shown.
 - 2026-12-18, Claude: 0.9.1: Auto contrast turned a cover of one flat, dim colour black, as the dark end was cut off while the gain was limited. Now the brightest part never gets darker.
+- 2026-12-19, Claude: 0.9.2: a second ACT1026 with the same hello answer ignored drawing mode `03` and kept playing its built-in screen over live pictures. Mode `01` (clears the screen) held on it. Drawing mode now uses `01`.

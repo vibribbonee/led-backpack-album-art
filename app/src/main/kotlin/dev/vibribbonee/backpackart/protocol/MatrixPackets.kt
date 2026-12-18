@@ -32,7 +32,8 @@ object MatrixPackets {
     fun brightness(percent: Int) = byteArrayOf(5, 0, 4, 0x80.toByte(), percent.coerceIn(1, 100).toByte())
     fun power(on: Boolean) = byteArrayOf(5, 0, 7, 1, if (on) 1 else 0)
     /** Without this, a stored GIF keeps playing over live pictures. What is on show stays, both ways. */
-    fun drawing(on: Boolean) = byteArrayOf(5, 0, 4, 1, if (on) 3 else 2)
+    /** On clears the screen: some panels ignore the variant that keeps it (3) and let their own program paint over live pictures. */
+    fun drawing(on: Boolean) = byteArrayOf(5, 0, 4, 1, if (on) 1 else 2)
     /** Out of drawing, and back to what is stored on the panel. */
     fun ownProgram() = byteArrayOf(5, 0, 4, 1, 0)
 
