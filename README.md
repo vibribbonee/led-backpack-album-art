@@ -15,6 +15,8 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Shows text, a picture, a GIF, a video, your own drawing, an emoji, a light pattern, a clock, a scoreboard, a countdown or a stopwatch right away, without a song. Text can scroll, blink, pulse, wave, type itself or go through the rainbow.
 - Three picture styles: sharp (the default), smooth, and pixel for pixel art. Contrast is adjustable, with a preview.
 - Can follow songs playing around you (Pixel phones with Now Playing) and what is being cast on your Wi-Fi. Both are new, off by default and not yet tried with a real song or Cast device.
+- Searches GIPHY for a GIF to show, with your own free GIPHY key. Off until you paste one; only your search words go to GIPHY.
+- Plays Tetris and Snake on the backpack, with your phone as the gamepad.
 - Optionally looks for missing covers online (Deezer, TheAudioDB, MusicBrainz) and animated ones (Apple Music, no account needed; many albums have none). Last.fm is an extra source for animated covers if you have an API key from a paid Last.fm Pro account. All off by default.
 - Sets the brightness, or lets it follow a curve through the day that you draw yourself. Moving the slider holds until the next time point.
 - Shows, deletes and adds pictures saved on the backpack, and chooses which ones loop when nothing is playing. Pictures saved with this app have a preview and can be downloaded again.

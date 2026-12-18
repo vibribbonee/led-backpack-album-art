@@ -395,4 +395,19 @@
     <string name="game_left">Left</string>
     <string name="game_right">Right</string>
     <string name="game_hint">The backpack runs the game itself; your phone is the gamepad. Covers wait until you go back to album art.</string>
+    <string name="search_giphy">Search GIPHY</string>
+    <string name="giphy_title">GIF search on GIPHY</string>
+    <string name="giphy_key_explained">GIPHY needs a key of your own. It is free: make an account, then create an API key for an app. Your search words go to GIPHY; nothing else does.</string>
+    <string name="giphy_get_key">Get a free key from GIPHY</string>
+    <string name="giphy_api_key">GIPHY API key</string>
+    <string name="giphy_use_key">Use this key</string>
+    <string name="giphy_search_words">Search words</string>
+    <string name="giphy_search">Search</string>
+    <string name="giphy_more">More</string>
+    <string name="giphy_nothing_found">Nothing found. Try other words.</string>
+    <string name="giphy_key_refused">GIPHY did not accept the key. Check it, or forget it and paste it again.</string>
+    <string name="giphy_unreachable">Could not reach GIPHY. Try again later.</string>
+    <string name="giphy_powered">Powered by GIPHY</string>
+    <string name="giphy_forget_key">Forget key</string>
+    <string name="close">Close</string>
 </resources>

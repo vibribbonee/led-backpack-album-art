@@ -66,7 +66,7 @@ internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: Setting
             Tool.TEXT -> TextTool(s, status, ready != null, size)
             Tool.LIBRARY -> LibraryTool(s, status, ready != null, size)
             Tool.LIGHT -> LightTool(s, status, ready != null, size)
-            Tool.FILE -> FileTool(s, status, ready != null, size)
+            Tool.FILE -> FileTool(s, status, ready != null, size, store)
             Tool.DRAW -> DrawTool(s, status, ready != null, size)
             Tool.CLOCK -> ClockTool(s, status, ready != null, size, store)
             Tool.SCORE -> ScoreTool(s, ready != null, size)
@@ -185,8 +185,9 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
 }
 
 @Composable
-private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>) {
+private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>, store: SettingsStore) {
     var uri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var searching by rememberSaveable { mutableStateOf(false) }
     var made by remember { mutableStateOf<Arranged?>(null) }
     var unreadable by remember { mutableStateOf(false) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) { uri = it; made = null; unreadable = false } }
@@ -198,6 +199,8 @@ private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     val p = made?.picture
     Buttons(p, status, canShow, p != null && (pinned as? Pin.Picture)?.picture === p, keep = true)
     OutlinedButton({ open.launch(PICTURE_TYPES) }, Modifier.fillMaxWidth()) { Text(if (file == null) tr(R.string.pick_image_gif_or_video) else tr(R.string.pick_another_one)) }
+    if (searching) GiphySearch(s, store, { searching = false }) { found -> uri = found; made = null; unreadable = false; searching = false }
+    else OutlinedButton({ searching = true }, Modifier.fillMaxWidth()) { Text(tr(R.string.search_giphy)) }
     if (unreadable) Hint(tr(R.string.that_file_could_not_be_read_try_another))
     if (p?.animated == true) SlowHint()
 }
