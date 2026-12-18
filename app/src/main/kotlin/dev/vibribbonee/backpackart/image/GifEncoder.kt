@@ -73,9 +73,16 @@ object GifEncoder {
     }
 }
 
-/** Median-cut palette over every frame, on 5-bit channels. */
-internal class Palette private constructor(val colors: List<Int>, private val lookup: ByteArray) {
-    fun index(rgb: Int) = lookup[bucket(rgb)].toInt() and 0xFF
+/**
+ * The colours as they are when there are 256 or fewer (text, drawings, pixel art); otherwise a median-cut palette
+ * over every frame, on 5-bit channels.
+ */
+internal class Palette private constructor(
+    val colors: List<Int>,
+    private val lookup: ByteArray,
+    private val exact: Map<Int, Int>? = null,
+) {
+    fun index(rgb: Int) = exact?.get(rgb and 0xFFFFFF) ?: (lookup[bucket(rgb)].toInt() and 0xFF)
 
     companion object {
         private fun bucket(c: Int) = (c shr 9 and 0x7C00) or (c shr 6 and 0x3E0) or (c shr 3 and 0x1F)
@@ -98,7 +105,18 @@ internal class Palette private constructor(val colors: List<Int>, private val lo
             }
         }
 
-        fun of(frames: List<GifEncoder.Frame>): Palette {
+        fun of(frames: List<GifEncoder.Frame>): Palette = exact(frames) ?: cut(frames)
+
+        private fun exact(frames: List<GifEncoder.Frame>): Palette? {
+            val seen = LinkedHashMap<Int, Int>()
+            for (f in frames) for (c in f.rgb) {
+                val k = c and 0xFFFFFF
+                if (k !in seen) { if (seen.size == 256) return null; seen[k] = seen.size }
+            }
+            return Palette(seen.keys.toList(), ByteArray(0), seen)
+        }
+
+        private fun cut(frames: List<GifEncoder.Frame>): Palette {
             val n = IntArray(32768); val r = LongArray(32768); val g = LongArray(32768); val b = LongArray(32768)
             for (f in frames) for (c in f.rgb) {
                 val k = bucket(c); n[k]++

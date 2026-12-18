@@ -48,19 +48,19 @@ class BackpackLink(private val context: Context) {
     suspend fun run(address: String, password: String) {
         val adapter = context.getSystemService(BluetoothManager::class.java).adapter
         val device = adapter.getRemoteDevice(address)
-        var direct = true
+        val retry = Reconnect()
         try {
             while (true) {
-                if (!adapter.isEnabled) { _state.value = LinkState.BluetoothOff; direct = true; delay(2000); continue }
+                if (!adapter.isEnabled) { _state.value = LinkState.BluetoothOff; retry.reset(); delay(2000); continue }
                 _state.value = LinkState.Searching
                 val s = Session(context, device)
                 try {
-                    // A direct attempt is quick when the backpack is on. After that Android waits for it in the
-                    // background, which costs next to no battery.
-                    s.open(background = !direct)
+                    // A direct attempt is quick when the backpack is on. After a few, Android waits for it in the
+                    // background, which costs next to no battery. See Reconnect.
+                    s.open(background = retry.background)
                     session = s
                     _state.value = greet(password)
-                    direct = true
+                    retry.connected()
                     s.closed.receive()
                     Log.i(TAG, "Connection lost")
                 } catch (e: BackpackException) {
@@ -69,13 +69,13 @@ class BackpackLink(private val context: Context) {
                         _state.value = if (e.code == Reply.PASSWORD_NEEDED) LinkState.PasswordNeeded else LinkState.PasswordWrong
                         return
                     }
-                    direct = !direct
+                    retry.failed()
                 } finally {
                     session = null
                     s.close()
                 }
                 _state.value = LinkState.Searching
-                delay(3000)
+                delay(retry.pauseMs)
             }
         } catch (e: CancellationException) {
             _state.value = LinkState.Off

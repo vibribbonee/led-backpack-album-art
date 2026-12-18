@@ -27,13 +27,26 @@ class PanelPicture(val width: Int, val height: Int, val frames: List<GifEncoder.
         fun black(width: Int, height: Int) = PanelPicture(width, height, listOf(GifEncoder.Frame(IntArray(width * height), 0)))
     }
 
-    /** The file that goes to the backpack. Stills keep full colour; animations share 256. */
+    /**
+     * The file that goes to the backpack. Stills keep full colour; animations share 256. A still with few colours
+     * (text, a drawing, a clock) goes as a GIF without losing any, which is a fraction of the size and so sends in
+     * one or two packets instead of thirteen.
+     */
     fun encode(gamma: Float): ByteArray {
         val p = darkened(gamma)
         val first = p.frames[0].rgb
-        return if (!animated && first.all { it == first[0] }) Ystp.solid(width, height, first[0])
-        else if (!animated) Ystp.still(width, height, first)
-        else p.gif()
+        if (animated) return p.gif()
+        if (first.all { it == first[0] }) return Ystp.solid(width, height, first[0])
+        val full = Ystp.still(width, height, first)
+        if (!fewColours(first)) return full
+        val gif = p.gif()
+        return if (gif.size < full.size) gif else full
+    }
+
+    private fun fewColours(rgb: IntArray): Boolean {
+        val seen = HashSet<Int>()
+        for (c in rgb) if (seen.add(c and 0xFFFFFF) && seen.size > 256) return false
+        return true
     }
 
     /**

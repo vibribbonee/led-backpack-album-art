@@ -59,6 +59,25 @@ class GifTest {
         assertTrue("off by $worst", worst <= 8)
     }
 
+    /** Up to 256 colours are kept as they are, whatever they are. */
+    @Test fun upTo256ColoursAreExact() {
+        val r = Random(2); val colours = IntArray(256) { r.nextInt(0x1000000) }
+        roundTrip(64, 64, listOf(GifEncoder.Frame(IntArray(4096) { colours[it % 256] }, 100)), 0)
+    }
+
+    @Test fun aStillWithFewColoursGoesAsASmallGif() {
+        val text = IntArray(4096) { if ((it / 64) in 20..40 && it % 7 < 3) 0xFFFFFF else 0 }
+        val file = PanelPicture(64, 64, listOf(GifEncoder.Frame(text, 0))).encode(1f)
+        assertTrue(file.size < 960) // one data packet
+        assertEquals(text.toList(), JavaGif(file).rgb(0, 64, 64).toList())
+    }
+
+    @Test fun aPhotoStaysInFullColour() {
+        val r = Random(3)
+        val file = PanelPicture(64, 64, listOf(GifEncoder.Frame(IntArray(4096) { r.nextInt(0x1000000) }, 0))).encode(1f)
+        assertEquals("YSTP01", String(file, 0, 6, Charsets.US_ASCII))
+    }
+
     @Test fun notAGif() {
         assertEquals(emptyList<Int>(), GifTiming.delays(ByteArray(40)))
         assertEquals(emptyList<Int>(), GifTiming.delays("GIF89a".toByteArray()))

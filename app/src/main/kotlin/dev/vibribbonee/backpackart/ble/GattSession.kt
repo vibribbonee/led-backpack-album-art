@@ -11,6 +11,8 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -44,7 +46,7 @@ internal abstract class GattSession(
         val g = device.connectGatt(context, background, this, BluetoothDevice.TRANSPORT_LE)
             ?: throw BackpackException("Bluetooth is off")
         gatt = g
-        if (background) step("connect", null) { true } else step("connect", 12_000) { true }
+        step("connect", if (background) Reconnect.BACKGROUND_MS else 12_000) { true }
         step("mtu", 5000) { g.requestMtu(517) }
         val service = findService(g)
         out = service.getCharacteristic(write)
@@ -78,10 +80,21 @@ internal abstract class GattSession(
         else { d.value = on; g.writeDescriptor(d) }
     }
 
+    private val handler = Handler(Looper.getMainLooper())
+    @Volatile private var high = false
+    private val relax = Runnable {
+        high = false
+        gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED)
+    }
+
+    /**
+     * Short connection intervals while sending. Each change is a negotiation that slows the link for a moment, so
+     * it stays fast for a few seconds after a send: pictures sent one after another (drawing, a clock) all benefit.
+     */
     fun highSpeed(on: Boolean) {
-        gatt?.requestConnectionPriority(
-            if (on) BluetoothGatt.CONNECTION_PRIORITY_HIGH else BluetoothGatt.CONNECTION_PRIORITY_BALANCED,
-        )
+        handler.removeCallbacks(relax)
+        if (!on) { handler.postDelayed(relax, LINGER_MS); return }
+        if (!high) { high = true; gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) }
     }
 
     suspend fun write(packet: ByteArray) = writeLock.withLock {
@@ -115,6 +128,7 @@ internal abstract class GattSession(
     }
 
     fun close() {
+        handler.removeCallbacks(relax); high = false
         gatt?.disconnect(); gatt?.close(); gatt = null
         lost()
     }
@@ -142,5 +156,8 @@ internal abstract class GattSession(
         incoming(value)
     }
 
-    private companion object { val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb") }
+    private companion object {
+        const val LINGER_MS = 5000L
+        val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+    }
 }
