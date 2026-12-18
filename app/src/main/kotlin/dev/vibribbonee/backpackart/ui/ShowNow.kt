@@ -55,7 +55,8 @@ internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: Setting
     val ready = backpack ?: matrix.link as? LinkState.Ready // made for the larger one; the panel makes it fit
     var tool by rememberSaveable { mutableStateOf(Tool.TEXT) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Wrapped, not scrolled: a scrolling row hid Clock, Scoreboard and Timer past the edge without a hint.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Timers run on the backpack itself.
             for (t in Tool.entries) if (t != Tool.TIMER || s.backpacks) FilterChip(tool == t, { tool = t }, { Text(t.title) })
         }
