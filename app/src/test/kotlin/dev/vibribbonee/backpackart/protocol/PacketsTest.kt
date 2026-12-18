@@ -94,5 +94,6 @@ class PacketsTest {
         assertEquals("aa55ffff09000100c1023001736e04", hex(Packets.gameKey(GameKey.START).frame(1)))
         assertEquals("aa55ffff09000100c1023001252004", hex(Packets.gameKey(GameKey.LEFT).frame(1)))
         assertEquals("aa55ffff09000100c1023001656004", hex(Packets.gameKey(GameKey.EXIT).frame(1)))
+        assertEquals("aa55ffff09000100c1023001645f04", hex(Packets.gameKey(GameKey.TURN).frame(1)))
     }
 }

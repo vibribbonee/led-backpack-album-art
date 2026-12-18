@@ -60,31 +60,35 @@ internal fun GameTool(status: Status) {
         if (on != null) OutlinedButton({ BackpackService.press(GameKey.PAUSE) }) { Text(tr(R.string.game_pause)) }
     }
     if (on != null) {
-        Gamepad()
+        Gamepad(turn = on.game == Games.TETRIS)
         OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
     }
     Hint(tr(R.string.game_hint))
 }
 
+/** A D-pad on the left and, for Tetris, the round turn button on the right, as on LOY PLAY's gamepad. */
 @Composable
-private fun Gamepad() = Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    PadButton("▲", tr(R.string.game_up), GameKey.UP, repeat = false)
-    Row(horizontalArrangement = Arrangement.spacedBy(72.dp)) {
-        PadButton("◀", tr(R.string.game_left), GameKey.LEFT, repeat = true)
-        PadButton("▶", tr(R.string.game_right), GameKey.RIGHT, repeat = true)
+private fun Gamepad(turn: Boolean) = Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        PadButton("▲", tr(R.string.game_up), GameKey.UP, repeat = false, size = 64)
+        Row(horizontalArrangement = Arrangement.spacedBy(56.dp)) {
+            PadButton("◀", tr(R.string.game_left), GameKey.LEFT, repeat = true, size = 64)
+            PadButton("▶", tr(R.string.game_right), GameKey.RIGHT, repeat = true, size = 64)
+        }
+        PadButton("▼", tr(R.string.game_down), GameKey.DOWN, repeat = true, size = 64)
     }
-    PadButton("▼", tr(R.string.game_down), GameKey.DOWN, repeat = true)
+    if (turn) PadButton("⟳", tr(R.string.game_turn), GameKey.TURN, repeat = false, size = 96)
 }
 
 /** Sends on touch, not on release, and again and again while held when [repeat]. */
 @Composable
-private fun PadButton(symbol: String, name: String, key: GameKey, repeat: Boolean) {
+private fun PadButton(symbol: String, name: String, key: GameKey, repeat: Boolean, size: Int) {
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.size(84.dp)
+        modifier = Modifier.size(size.dp)
             .semantics { contentDescription = name; role = Role.Button; onClick { BackpackService.press(key); true } }
             .pointerInput(key) {
                 awaitEachGesture {

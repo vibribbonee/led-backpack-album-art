@@ -163,5 +163,5 @@ internal fun ByteArray.putLe16(at: Int, v: Int) { this[at] = v.toByte(); this[at
 internal fun ByteArray.u8(at: Int) = this[at].toInt() and 0xFF
 internal fun ByteArray.le16At(at: Int) = u8(at) or (u8(at + 1) shl 8)
 
-/** The game buttons, as LOY PLAY sends them: JavaScript key codes, and letters for the rest. */
-enum class GameKey(val code: Int) { START(0x73), PAUSE(0x70), UP(0x26), DOWN(0x28), LEFT(0x25), RIGHT(0x27), EXIT(0x65) }
+/** The game buttons, as LOY PLAY sends them: JavaScript key codes, and letters for the rest. [TURN] is its round button, "done". */
+enum class GameKey(val code: Int) { START(0x73), PAUSE(0x70), UP(0x26), DOWN(0x28), LEFT(0x25), RIGHT(0x27), TURN(0x64), EXIT(0x65) }
