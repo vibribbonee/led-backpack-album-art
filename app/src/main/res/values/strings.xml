@@ -385,4 +385,14 @@
     <string name="n_saved">%1$s saved</string>
     <string name="list_and">" and "</string>
     <string name="n_pictures">%1$s pictures</string>
+    <string name="games">Games</string>
+    <string name="game_tetris">Tetris</string>
+    <string name="game_snake">Snake</string>
+    <string name="game_play">Play</string>
+    <string name="game_pause">Pause</string>
+    <string name="game_up">Up</string>
+    <string name="game_down">Down</string>
+    <string name="game_left">Left</string>
+    <string name="game_right">Right</string>
+    <string name="game_hint">The backpack runs the game itself; your phone is the gamepad. Covers wait until you go back to album art.</string>
 </resources>

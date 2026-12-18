@@ -46,7 +46,7 @@ import java.time.LocalDateTime
 
 private val COLOURS = listOf(tr(R.string.white) to 0xFFFFFF, tr(R.string.red) to 0xFF2020, tr(R.string.orange) to 0xFF8000, tr(R.string.yellow) to 0xFFE000, tr(R.string.green) to 0x20E040, tr(R.string.blue) to 0x2070FF, tr(R.string.pink) to 0xFF40B0)
 
-private enum class Tool(@StringRes private val res: Int) { TEXT(R.string.text), LIBRARY(R.string.library), FILE(R.string.picture), LIGHT(R.string.light), DRAW(R.string.draw), CLOCK(R.string.clock), SCORE(R.string.scoreboard), TIMER(R.string.timer); val title get() = tr(res) }
+private enum class Tool(@StringRes private val res: Int) { TEXT(R.string.text), LIBRARY(R.string.library), FILE(R.string.picture), LIGHT(R.string.light), DRAW(R.string.draw), CLOCK(R.string.clock), SCORE(R.string.scoreboard), TIMER(R.string.timer), GAME(R.string.games); val title get() = tr(res) }
 
 /** Puts something on the backpack right away. It stays until the user goes back to album art. */
 @Composable
@@ -58,7 +58,7 @@ internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: Setting
         // Wrapped, not scrolled: a scrolling row hid Clock, Scoreboard and Timer past the edge without a hint.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Timers run on the backpack itself.
-            for (t in Tool.entries) if (t != Tool.TIMER || s.backpacks) FilterChip(tool == t, { tool = t }, { Text(t.title) })
+            for (t in Tool.entries) if (t != Tool.TIMER && t != Tool.GAME || s.backpacks) FilterChip(tool == t, { tool = t }, { Text(t.title) })
         }
         if (ready == null) Hint(tr(R.string.connect_your_backpack_or_led_panel_to_sh))
         val size = (ready?.width ?: 64) to (ready?.height ?: 64)
@@ -71,6 +71,7 @@ internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: Setting
             Tool.CLOCK -> ClockTool(s, status, ready != null, size, store)
             Tool.SCORE -> ScoreTool(s, ready != null, size)
             Tool.TIMER -> TimerTool(status)
+            Tool.GAME -> GameTool(status)
         }
     }
 }

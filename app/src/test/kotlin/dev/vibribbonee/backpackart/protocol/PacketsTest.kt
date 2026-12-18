@@ -86,4 +86,13 @@ class PacketsTest {
         assertArrayEquals(bytes(1, 0x11, 0x22, 0x33, 0, 0, 0), f.copyOfRange(14, 21))
         assertEquals(4, Packets.preview(64, 64, f, Packets.OTHER_PREVIEW_ID).size)
     }
+
+    /** Made by LOY PLAY's own encoder: Tetris, Snake, start and left. */
+    @Test fun gamesMatchTheVendorApp() {
+        assertEquals("aa55ffff09000100c1023001807b04", hex(Packets.game(0).frame(1)))
+        assertEquals("aa55ffff09000100c1023001817c04", hex(Packets.game(1).frame(1)))
+        assertEquals("aa55ffff09000100c1023001736e04", hex(Packets.gameKey(GameKey.START).frame(1)))
+        assertEquals("aa55ffff09000100c1023001252004", hex(Packets.gameKey(GameKey.LEFT).frame(1)))
+        assertEquals("aa55ffff09000100c1023001656004", hex(Packets.gameKey(GameKey.EXIT).frame(1)))
+    }
 }

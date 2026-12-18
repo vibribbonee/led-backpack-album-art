@@ -21,6 +21,7 @@ import dev.vibribbonee.backpackart.ble.LinkState
 import dev.vibribbonee.backpackart.ble.MatrixLink
 import dev.vibribbonee.backpackart.image.Faces
 import dev.vibribbonee.backpackart.image.PanelPicture
+import dev.vibribbonee.backpackart.protocol.GameKey
 import dev.vibribbonee.backpackart.protocol.Packets
 import dev.vibribbonee.backpackart.protocol.Playback
 import kotlinx.coroutines.CancellationException
@@ -31,6 +32,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -111,6 +113,8 @@ class BackpackService : Service() {
             if (_pinned.value == null) director.dropSaved(Director.PINNED)
             scope.launch { store.flow.map { it.nearby }.distinctUntilChanged().collect { if (!it) Nearby.clear() } }
             scope.launch { for (a in actions) perform(a) }
+            // Game buttons go straight to the backpack. Presses it cannot keep up with are dropped, not queued.
+            scope.launch { for (k in keys) quietly { if (link.state.value is LinkState.Ready) link.request(Packets.gameKey(k)) } }
         }
         return START_STICKY
     }
@@ -421,10 +425,14 @@ class BackpackService : Service() {
             val before = _pinned.value
             _pinned.value = p
             if (p !is Pin.Picture && before is Pin.Picture) perform(Action.DropCover(Director.PINNED)) // its program, if it was too long for a preview
+            if (before is Pin.Game && p !is Pin.Game) press(GameKey.EXIT)
         }
         private val actions = Channel<Action>(Channel.BUFFERED)
 
         fun perform(a: Action) { actions.trySend(a) }
+        private val keys = Channel<GameKey>(4, BufferOverflow.DROP_OLDEST)
+        /** A button of the game on show. */
+        fun press(key: GameKey) { keys.trySend(key) }
         fun clearMessage() = _status.update { it.copy(message = null) }
 
         fun canRun(context: Context) =

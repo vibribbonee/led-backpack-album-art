@@ -70,6 +70,10 @@ object Packets {
     /** Runs on the backpack, at most 99:59:59. */
     fun countdown(seconds: Int) = seconds.coerceIn(0, 359_999).let { set(0x33, 5, 1, 0, it / 3600, it / 60 % 60, it % 60) }
     fun stopwatch() = set(0x33, 2, 2, 0)
+    /** Switches to one of the games the backpack runs itself. Read from LOY PLAY: 0 is Tetris, 1 Snake. */
+    fun game(id: Int) = set(0x30, 1, 0x80 or id)
+    /** A button of the game on show. */
+    fun gameKey(key: GameKey) = set(0x30, 1, key.code)
     fun setPassword(password: String): Command {
         require(password.length == 6 && password.all { it in '0'..'9' }) { "The backpack takes a 6-digit password" }
         return Command(TYPE_SET, bytes(0x37, 1 + password.length, 1) + password.toByteArray(Charsets.US_ASCII))
@@ -158,3 +162,6 @@ internal fun le16(v: Int) = bytes(v, v shr 8)
 internal fun ByteArray.putLe16(at: Int, v: Int) { this[at] = v.toByte(); this[at + 1] = (v shr 8).toByte() }
 internal fun ByteArray.u8(at: Int) = this[at].toInt() and 0xFF
 internal fun ByteArray.le16At(at: Int) = u8(at) or (u8(at + 1) shl 8)
+
+/** The game buttons, as LOY PLAY sends them: JavaScript key codes, and letters for the rest. */
+enum class GameKey(val code: Int) { START(0x73), PAUSE(0x70), UP(0x26), DOWN(0x28), LEFT(0x25), RIGHT(0x27), EXIT(0x65) }

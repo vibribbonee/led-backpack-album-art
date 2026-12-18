@@ -1,0 +1,105 @@
+package dev.vibribbonee.backpackart.ui
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.BackpackService
+import dev.vibribbonee.backpackart.Games
+import dev.vibribbonee.backpackart.Pin
+import dev.vibribbonee.backpackart.R
+import dev.vibribbonee.backpackart.Status
+import dev.vibribbonee.backpackart.ble.LinkState
+import dev.vibribbonee.backpackart.protocol.GameKey
+import dev.vibribbonee.backpackart.tr
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+internal fun Games.title() = tr(if (this == Games.TETRIS) R.string.game_tetris else R.string.game_snake)
+
+/** The backpack runs the game; this is its gamepad. While a game is on, covers wait. */
+@Composable
+internal fun GameTool(status: Status) {
+    val pinned by BackpackService.pinned.collectAsState()
+    val ready = status.link is LinkState.Ready
+    val on = pinned as? Pin.Game
+    var game by rememberSaveable { mutableStateOf(on?.game ?: Games.TETRIS) }
+    val view = LocalView.current
+    DisposableEffect(on != null) {
+        view.keepScreenOn = on != null // a game is no time for the phone to lock
+        onDispose { view.keepScreenOn = false }
+    }
+
+    if (!ready) Hint(tr(R.string.these_run_on_the_backpack_so_they_need_o))
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        Games.entries.forEachIndexed { i, g ->
+            SegmentedButton(game == g, { game = g; if (on != null) BackpackService.pin(Pin.Game(g, System.currentTimeMillis())) },
+                SegmentedButtonDefaults.itemShape(i, Games.entries.size)) { Text(g.title()) }
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button({ BackpackService.pin(Pin.Game(game, System.currentTimeMillis())) }, Modifier.weight(1f), enabled = ready) {
+            Text(if (on?.game == game) tr(R.string.start_over) else tr(R.string.game_play))
+        }
+        if (on != null) OutlinedButton({ BackpackService.press(GameKey.PAUSE) }) { Text(tr(R.string.game_pause)) }
+    }
+    if (on != null) {
+        Gamepad()
+        OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
+    }
+    Hint(tr(R.string.game_hint))
+}
+
+@Composable
+private fun Gamepad() = Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    PadButton("▲", tr(R.string.game_up), GameKey.UP, repeat = false)
+    Row(horizontalArrangement = Arrangement.spacedBy(72.dp)) {
+        PadButton("◀", tr(R.string.game_left), GameKey.LEFT, repeat = true)
+        PadButton("▶", tr(R.string.game_right), GameKey.RIGHT, repeat = true)
+    }
+    PadButton("▼", tr(R.string.game_down), GameKey.DOWN, repeat = true)
+}
+
+/** Sends on touch, not on release, and again and again while held when [repeat]. */
+@Composable
+private fun PadButton(symbol: String, name: String, key: GameKey, repeat: Boolean) {
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.size(84.dp)
+            .semantics { contentDescription = name; role = Role.Button; onClick { BackpackService.press(key); true } }
+            .pointerInput(key) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    BackpackService.press(key)
+                    val held = if (repeat) scope.launch { delay(HOLD_MS); while (true) { BackpackService.press(key); delay(REPEAT_MS) } } else null
+                    waitForUpOrCancellation()
+                    held?.cancel()
+                }
+            },
+    ) {
+        Box(contentAlignment = Alignment.Center) { Text(symbol, style = MaterialTheme.typography.headlineMedium) }
+    }
+}
+
+private const val HOLD_MS = 280L
+private const val REPEAT_MS = 110L

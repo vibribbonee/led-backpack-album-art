@@ -3,6 +3,7 @@ package dev.vibribbonee.backpackart
 import dev.vibribbonee.backpackart.ble.BackpackException
 import dev.vibribbonee.backpackart.image.PanelPicture
 import dev.vibribbonee.backpackart.image.Scaling
+import dev.vibribbonee.backpackart.protocol.GameKey
 import dev.vibribbonee.backpackart.protocol.Packets
 import dev.vibribbonee.backpackart.protocol.Playback
 import kotlinx.coroutines.coroutineScope
@@ -106,6 +107,7 @@ class Director(
             w.pinned is Pin.Program -> showProgram(w.pinned.number)
             w.pinned is Pin.Countdown -> run(w.pinned, Packets.countdown(((w.pinned.end - clock() + 500) / 1000).toInt().coerceAtLeast(0)))
             w.pinned is Pin.Stopwatch -> run(w.pinned, Packets.stopwatch())
+            w.pinned is Pin.Game -> run(w.pinned, Packets.game(w.pinned.game.id), Packets.gameKey(GameKey.START))
             w.dark -> show(PanelPicture.black(w.size.first, w.size.second), w.gamma, Showing.BLANK)
             w.song == null -> showIdle(w)
             else -> showCover(w)
@@ -164,10 +166,10 @@ class Director(
         status.update { it.copy(showing = Showing.PICTURE, picture = null, progress = null, message = null) }
     }
 
-    /** A countdown or stopwatch, which the backpack does by itself. */
-    private suspend fun run(pin: Pin, start: Packets.Command) = turn.withLock {
+    /** A countdown, stopwatch or game, which the backpack does by itself. */
+    private suspend fun run(pin: Pin, vararg start: Packets.Command) = turn.withLock {
         val mark = pin.toString().toByteArray()
-        if (!mark.contentEquals(onPanel)) { forget(); panel.request(start); onPanel = mark }
+        if (!mark.contentEquals(onPanel)) { forget(); start.forEach { panel.request(it) }; onPanel = mark }
         status.update { it.copy(showing = Showing.PICTURE, picture = null, progress = null, message = null) }
     }
 

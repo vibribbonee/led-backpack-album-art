@@ -200,6 +200,15 @@ class DirectorTest {
         assertEquals("another animation is saved", stored + 1, backpack.keys.size)
     }
 
+    @Test fun `a game stays on over the music and starts once`() = runTest {
+        covers.local = still(1)
+        director.update(playing("One").copy(pinned = Pin.Game(Games.TETRIS, 1)))
+        val sent = backpack.sent
+        director.update(playing("Two").copy(pinned = Pin.Game(Games.TETRIS, 1)))
+        assertEquals("no cover over the game", sent, backpack.sent)
+        assertEquals(null, status.value.picture)
+    }
+
     @Test fun `saved covers stay out of the user's programs`() = runTest {
         for (i in 1..57) backpack.keys[i] = ByteArray(20) { 7 }
         for (i in 1..5) { covers.own = large(i); director.update(withOwn("Song $i")) }

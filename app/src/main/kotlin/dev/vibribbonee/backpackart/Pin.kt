@@ -11,7 +11,12 @@ sealed interface Pin {
     /** These two run on the backpack itself. @param end when it is at zero, in milliseconds since 1970 */
     data class Countdown(val end: Long) : Pin
     data class Stopwatch(val start: Long) : Pin
+    /** A game the backpack runs itself; the phone is the gamepad. A new [round] starts it again. */
+    data class Game(val game: Games, val round: Long) : Pin
 }
+
+/** The games the backpack has built in, by their number. */
+enum class Games(val id: Int) { TETRIS(0), SNAKE(1) }
 
 /** A picture saved on the backpack. */
 data class Program(val number: Int, val kind: Kind, val key: String = "") { enum class Kind { OTHER_APP, COVER, NORMAL, SAVED } }
