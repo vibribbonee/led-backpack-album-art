@@ -13,11 +13,11 @@ import kotlin.random.Random
 /** Moving light, drawn here as a short loop, so the display plays it without the phone. Each ends where it starts. */
 enum class Pattern(@StringRes private val res: Int, val takesColour: Boolean) {
     RAINBOW(R.string.pattern_rainbow, false), PLASMA(R.string.pattern_plasma, false), BREATHE(R.string.pattern_breathe, true), RINGS(R.string.pattern_rings, true),
-    STARS(R.string.pattern_stars, true), RAIN(R.string.pattern_rain, true), FIRE(R.string.pattern_fire, false), BARS(R.string.pattern_equaliser, false);
+    STARS(R.string.pattern_stars, true), RAIN(R.string.pattern_rain, true), FIRE(R.string.pattern_fire, false), BARS(R.string.pattern_equaliser, false), LIFE(R.string.pattern_life, true);
 
     val title get() = tr(res)
 
-    fun draw(rgb: Int, width: Int, height: Int): PanelPicture = PanelPicture(width, height, (0 until FRAMES).map { i ->
+    fun draw(rgb: Int, width: Int, height: Int): PanelPicture = if (this == LIFE) life(rgb, width, height) else PanelPicture(width, height, (0 until FRAMES).map { i ->
         GifEncoder.Frame(frame(i / FRAMES.toFloat(), rgb, width, height), STEP_MS)
     })
 
@@ -26,6 +26,7 @@ enum class Pattern(@StringRes private val res: Int, val takesColour: Boolean) {
         val px = IntArray(w * h)
         fun each(colour: (Int, Int) -> Int) { for (y in 0 until h) for (x in 0 until w) px[y * w + x] = colour(x, y) }
         when (this) {
+            LIFE -> {} // drawn by life(), generation by generation
             RAINBOW -> each { x, y -> hue(steps((x + y) / (w + h).toFloat() + t, 20)) }
             PLASMA -> each { x, y ->
                 val a = wave(x / w.toFloat() + t) + wave(y / h.toFloat() - t) + wave((x + y) / (w + h).toFloat() * 1.5f + t)
@@ -70,9 +71,38 @@ enum class Pattern(@StringRes private val res: Int, val takesColour: Boolean) {
         return px
     }
 
+    /**
+     * Conway's Game of Life on a field that wraps at the edges, from a random start, in cells of 2×2 LEDs (which keeps
+     * it small enough to show without saving). Live cells in [rgb], cells that just died fade out. It fades in at the
+     * start and out at the end, so the loop back to the start does not jump.
+     */
+    private fun life(rgb: Int, w: Int, h: Int): PanelPicture {
+        val cw = w / 2; val ch = h / 2
+        val r = Random(System.nanoTime())
+        var cells = BooleanArray(cw * ch) { r.nextInt(100) < 30 }
+        val age = IntArray(cw * ch) { 9 } // generations since a cell was last alive
+        val frames = ArrayList<GifEncoder.Frame>(LIFE_FRAMES)
+        for (f in 0 until LIFE_FRAMES) {
+            for (i in cells.indices) age[i] = if (cells[i]) 0 else age[i] + 1
+            val fade = minOf(1f, (f + 1) / 6f, (LIFE_FRAMES - f) / 6f)
+            val shades = intArrayOf(dim(rgb, fade), dim(rgb, 0.25f * fade))
+            frames += GifEncoder.Frame(IntArray(w * h) { i -> age[(i / w / 2).coerceAtMost(ch - 1) * cw + (i % w / 2).coerceAtMost(cw - 1)].let { if (it < 2) shades[it] else 0 } }, LIFE_STEP_MS)
+            val next = BooleanArray(cw * ch)
+            for (y in 0 until ch) for (x in 0 until cw) {
+                var n = 0
+                for (dy in -1..1) for (dx in -1..1) if ((dx != 0 || dy != 0) && cells[(y + dy + ch) % ch * cw + (x + dx + cw) % cw]) n++
+                next[y * cw + x] = n == 3 || n == 2 && cells[y * cw + x]
+            }
+            cells = next
+        }
+        return PanelPicture(w, h, frames)
+    }
+
     companion object {
         private const val FRAMES = 20
         private const val STEP_MS = 100
+        private const val LIFE_FRAMES = 30 // more does not fit in a preview
+        private const val LIFE_STEP_MS = 150
 
         /** One turn per 1. */
         private fun wave(turns: Float) = sin(turns * 2 * PI).toFloat()

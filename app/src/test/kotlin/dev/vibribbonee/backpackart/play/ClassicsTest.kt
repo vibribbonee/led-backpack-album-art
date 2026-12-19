@@ -78,4 +78,24 @@ class ClassicsTest {
         val q = QuickDraw(Random(3), tricky = false, now = 0)
         assertEquals(News.HOLD, q.feedback(0)!!.news)
     }
+
+    @Test fun dotsAndBoxesClosingABoxGivesAnotherTurn() {
+        val g = DotsAndBoxes(Random(1), false)
+        assertEquals(0, g.nearest(8, 2)); assertEquals(30, g.nearest(2, 8)) // the top line and the left line of the first box
+        g.play(0); g.play(5); g.play(30) // red, blue, red
+        assertEquals(1, g.turn)
+        g.play(31) // blue closes the first box
+        assertEquals(1, g.boxes[0]); assertEquals(1, g.turn)
+    }
+
+    @Test fun dotsAndBoxesPhoneFinishesAGame() {
+        val g = DotsAndBoxes(Random(4), true)
+        var t = 0L
+        while (g.result() == null && t < 1_000_000) {
+            if (g.turn == 0) g.play((0 until DotsAndBoxes.EDGES).first { g.edges[it] < 0 })
+            t += 700; g.tick(t)
+        }
+        assertEquals(25, g.boxes.count { it >= 0 })
+        assertTrue(g.result() != null)
+    }
 }

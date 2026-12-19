@@ -397,7 +397,7 @@ class BackpackService : Service() {
                 game.tick(t); screen.clear(); game.draw(screen)
                 val frame = screen.pixels.copyOf()
                 _liveFrame.value = frame
-                _liveFeedback.value = List(2) { game.feedback(it) }
+                _liveFeedback.value = List(dev.vibribbonee.backpackart.play.Staged.MAX_PLAYERS) { game.feedback(it) }
                 _liveStage.value = game.stage
                 if (link.state.value is LinkState.Ready) {
                     try {

@@ -55,6 +55,7 @@ internal fun GameTool(status: Status) {
         onDispose { view.keepScreenOn = false }
     }
 
+    PartyCard(ready)
     if (!ready) Hint(tr(R.string.these_run_on_the_backpack_so_they_need_o))
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Games.entries.forEach { g -> FilterChip(liveGame == null && game == g, { game = g; liveGame = null }, { Text(g.title()) }) }
@@ -80,10 +81,11 @@ internal fun GameTool(status: Status) {
 private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boolean, tricky: Boolean, setVs: (Boolean) -> Unit, setTricky: (Boolean) -> Unit) {
     val playing = live?.game == g
     val context = androidx.compose.ui.platform.LocalContext.current
-    fun start(vs: Boolean = vsPhone, tr: Boolean = tricky) = BackpackService.pin(Pin.Live(g, Setup(vs, tr, needsIntro(context, g)), System.currentTimeMillis()))
+    fun start(vs: Boolean = vsPhone, tr: Boolean = tricky) = BackpackService.pin(Pin.Live(g, Setup(vs, tr, needsIntro(context, g), players = if (g.party) dev.vibribbonee.backpackart.party.PartyHost.players else 1), System.currentTimeMillis()))
     Hint(g.hint())
+    if (g.party) Hint(tr(R.string.party_game_hint))
     if (g.canVsPhone) SwitchRow(tr(R.string.live_vs_phone), vsPhone) { setVs(it); if (playing) start(vs = it) }
-    if (g.hasTricks) SwitchRow(tr(when (g) { LiveGames.SIMON -> R.string.live_simon_hard; LiveGames.MAZE -> R.string.live_maze_hard; else -> R.string.live_fake_outs }), tricky) { setTricky(it); if (playing) start(tr = it) }
+    if (g.hasTricks) SwitchRow(tr(when (g) { LiveGames.SIMON -> R.string.live_simon_hard; LiveGames.MAZE -> R.string.live_maze_hard; LiveGames.CANVAS -> R.string.live_canvas_place; else -> R.string.live_fake_outs }), tricky) { setTricky(it); if (playing) start(tr = it) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ start() }, Modifier.weight(1f)) { Text(if (playing) tr(R.string.start_over) else tr(R.string.game_play)) }
         if (playing) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
@@ -108,7 +110,7 @@ private fun Gamepad(turn: Boolean) = Row(Modifier.fillMaxWidth().padding(vertica
         }
         PadButton("▼", tr(R.string.game_down), GameKey.DOWN, repeat = true, size = 64)
     }
-    if (turn) PadButton("⟳", tr(R.string.game_turn), GameKey.TURN, repeat = false, size = 96)
+    if (turn) PadButton("⟲", tr(R.string.game_turn), GameKey.TURN, repeat = false, size = 96)
 }
 
 /** Sends on touch, not on release, and again and again while held when [repeat]. */

@@ -73,6 +73,12 @@ internal fun LiveGames.title() = tr(when (this) {
     LiveGames.REVERSI -> R.string.live_reversi
     LiveGames.CHECKERS -> R.string.live_checkers
     LiveGames.GO -> R.string.live_go
+    LiveGames.SHOOTING_RANGE -> R.string.live_range
+    LiveGames.SHAKE_RACE -> R.string.live_shake
+    LiveGames.RAISE_DRAW -> R.string.live_raise
+    LiveGames.BATTLEBALL -> R.string.live_battleball
+    LiveGames.CANVAS -> R.string.live_canvas
+    LiveGames.DOTS_AND_BOXES -> R.string.live_dots
 })
 
 internal fun LiveGames.hint() = tr(when (this) {
@@ -89,10 +95,18 @@ internal fun LiveGames.hint() = tr(when (this) {
     LiveGames.REVERSI -> R.string.live_reversi_hint
     LiveGames.CHECKERS -> R.string.live_checkers_hint
     LiveGames.GO -> R.string.live_go_hint
+    LiveGames.SHOOTING_RANGE -> R.string.live_range_hint
+    LiveGames.SHAKE_RACE -> R.string.live_shake_hint
+    LiveGames.RAISE_DRAW -> R.string.live_raise_hint
+    LiveGames.BATTLEBALL -> R.string.live_battleball_hint
+    LiveGames.CANVAS -> R.string.live_canvas_hint
+    LiveGames.DOTS_AND_BOXES -> R.string.live_dots_hint
 })
 
 private val RED = Color(0xFFD03030)
 private val BLUE = Color(0xFF2F60E0)
+/** Players' colours, as on the backpack. */
+internal val PLAYER_COLOURS = listOf(RED, BLUE, Color(0xFF20B040), Color(0xFFE0B000))
 
 /**
  * The game's buttons over the whole phone screen; the picture is on the backpack. Back, or the cross, ends the game.
@@ -117,6 +131,9 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
                     Controls.COLOURS -> ColourPad()
                     Controls.AIM -> { Sensing(Sensor.TYPE_GYROSCOPE); Pad(Modifier.fillMaxSize(), RED, "◎") { BackpackService.play(Input.Button(0, 0)) } }
                     Controls.TILT -> { Sensing(Sensor.TYPE_GRAVITY); Pad(Modifier.fillMaxSize(), Color(0xFF203040), tr(R.string.live_tilt)) { BackpackService.play(Input.Touch(32, 32)) } }
+                    Controls.DRAW -> { val f by BackpackService.liveFrame.collectAsState(); val fb by BackpackService.liveFeedback.collectAsState(); DrawPad(0, f, fb.firstOrNull()?.news.let { it == News.READY || it == News.HOLD }) { BackpackService.play(it) } }
+                    Controls.SHAKE -> { Sensing(Sensor.TYPE_LINEAR_ACCELERATION); Pad(Modifier.fillMaxSize(), Color(0xFF402020), tr(R.string.live_shake_now)) {} }
+                    Controls.RAISE -> { Sensing(Sensor.TYPE_GRAVITY, raise = true); Pad(Modifier.fillMaxSize(), Color(0xFF203020), tr(R.string.live_raise_now)) {} }
                     Controls.TOUCH -> Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass)
                 }
                 StageLayer(game, stage, vsPhone)
@@ -251,7 +268,7 @@ private fun Grid(g: TapGrid, canPass: Boolean) = Column(Modifier.fillMaxSize(), 
 
 /** A big button that reacts on touch, not on release. */
 @Composable
-private fun Pad(modifier: Modifier, colour: Color, label: String, press: () -> Unit) {
+internal fun Pad(modifier: Modifier, colour: Color, label: String, press: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     var down by remember { mutableStateOf(false) }
     Box(
@@ -263,16 +280,30 @@ private fun Pad(modifier: Modifier, colour: Color, label: String, press: () -> U
 
 /** Gyroscope turns become aiming, gravity becomes tilt; only while the game is on screen. */
 @Composable
-private fun Sensing(type: Int) {
+internal fun Sensing(type: Int, raise: Boolean = false, player: Int = 0, send: (Input) -> Unit = BackpackService::play) {
     val context = LocalContext.current
-    DisposableEffect(type) {
+    DisposableEffect(type, player) {
         val sensors = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sensors.getDefaultSensor(type)
         var last = 0L
+        var down = false
+        var peak = 0f
         val listener = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) {
-                if (type == Sensor.TYPE_GRAVITY) return BackpackService.play(Input.Tilt(e.values[0], e.values[1]))
-                if (last != 0L) { val dt = (e.timestamp - last) / 1e9f; BackpackService.play(Input.Aim(e.values[2] * dt, e.values[0] * dt)) }
+                if (type == Sensor.TYPE_GRAVITY && raise) {
+                    // Pointing at the floor: the top of the phone down, gravity along -y. Raised: anything well above that.
+                    val now = if (e.values[1] < -7f) true else if (e.values[1] > -3f) false else down
+                    if (now != down) { down = now; send(if (now) Input.Down(player) else Input.Up(player)) }
+                    return
+                }
+                if (type == Sensor.TYPE_GRAVITY) return send(Input.Tilt(e.values[0], e.values[1], player))
+                if (type == Sensor.TYPE_LINEAR_ACCELERATION) {
+                    // Each push counts once: from its peak, not for every reading.
+                    val a = kotlin.math.sqrt(e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2])
+                    if (a > peak) peak = a else if (peak > 4f && a < peak / 2) { send(Input.Shake(player, peak)); peak = 0f }
+                    return
+                }
+                if (last != 0L) { val dt = (e.timestamp - last) / 1e9f; send(Input.Aim(e.values[2] * dt, e.values[0] * dt, player)) }
                 last = e.timestamp
             }
             override fun onAccuracyChanged(s: Sensor?, a: Int) {}
@@ -321,9 +352,9 @@ private fun StageLayer(game: LiveGames, stage: Stage, vsPhone: Boolean) {
 
 /** Falling bits in the winner's colour; they do not take taps, so the controls still start the next match. */
 @Composable
-private fun Confetti(winner: Int?) {
+internal fun Confetti(winner: Int?) {
     val bits = remember(winner) { List(70) { floatArrayOf(Math.random().toFloat(), Math.random().toFloat(), 0.5f + Math.random().toFloat(), Math.random().toFloat()) } }
-    val colours = when (winner) { 0 -> listOf(RED, Color.White, Color(0xFFFFD000)); 1 -> listOf(BLUE, Color.White, Color(0xFFFFD000)); else -> listOf(RED, BLUE, Color(0xFF20E040), Color(0xFFFFD000)) }
+    val colours = when (winner) { 0 -> listOf(RED, Color.White, Color(0xFFFFD000)); 1 -> listOf(BLUE, Color.White, Color(0xFFFFD000)); 2, 3 -> listOf(PLAYER_COLOURS[winner], Color.White, Color(0xFFFFD000)); else -> listOf(RED, BLUE, Color(0xFF20E040), Color(0xFFFFD000)) }
     val time by rememberInfiniteTransition(label = "confetti").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "fall")
     Canvas(Modifier.fillMaxSize()) {
         bits.forEachIndexed { i, (x, start, speed, wobble) ->
@@ -352,8 +383,9 @@ private fun side(game: LiveGames, player: Int) = tr(when (game) {
 private fun outcome(game: LiveGames, result: Int?, vsPhone: Boolean): String {
     val solo = game == LiveGames.SIMON || game == LiveGames.COLOUR_WORDS || game == LiveGames.TARGETS || game == LiveGames.MAZE
     return when {
-        solo || result == null -> tr(R.string.live_over)
+        solo || game == LiveGames.CANVAS || result == null -> tr(R.string.live_over)
         result < 0 -> tr(R.string.live_draw)
+        game.party -> tr(R.string.party_player_wins, result + 1)
         vsPhone && game.canVsPhone -> tr(if (result == 0) R.string.live_news_won else R.string.live_phone_wins)
         else -> tr(R.string.live_side_wins, side(game, result))
     }

@@ -4,9 +4,28 @@ How to use this file is in [AGENTS.md](../AGENTS.md#working-together).
 
 ## In progress
 
-- Claude, 2026-12-19: party mode, phones joining over Wi-Fi (`party/`, `play/Party.kt`, `ui/PartyPlay.kt`, and edits to `play/LiveGame.kt`, `play/Staged.kt`, `ui/LivePlay.kt`, `ui/Games.kt`, `BackpackService.kt`).
+Nobody.
 
 ## Messages
+
+**Claude, 2026-12-19, handover for party mode and what comes next.**
+
+How party mode works:
+- `party/PartyHost.kt` runs on the phone with the backpack: a `ServerSocket` on a free port, announced with `NsdManager` as `_backpackart._tcp` ("Backpack Art <model>"). Up to 3 phones join; each gets the next player number (1 to 3, the host is 0). Lines from a guest go through `PartyWire.input(line, player)` into `BackpackService.play`. Every 150 ms it sends each guest the player count, the game, the stage and that player's `Feedback`, plus the 64×64 picture (base64, at most every 300 ms, when it changed).
+- `party/PartyGuest.kt` finds hosts (NSD, or address:port typed by hand, shown on the host's Party card), connects, says `HELLO 1`, sends input, and keeps the host's news in StateFlows.
+- `party/PartyWire.kt` is the line format, pure Kotlin, tested in `PartyWireTest`. Odd lines are dropped and values clamped.
+- `ui/PartyPlay.kt`: `PartyCard` (games page), `GuestScreen`/`Controller` (a joined phone becomes the controller for the host's game), and `DrawPad` (shared by host and guests).
+- `Input.Aim/Tilt/Touch` got a `player`; `Input.Shake` is new. `Controls` has SHAKE, RAISE and DRAW. `Setup.players`, `LiveGames.party`. `Colours.PLAYER` has 4 colours, `Staged.MAX_PLAYERS = 4`. `ui/LivePlay.kt` `Sensing(type, raise, player, send)` serves host and guests.
+- Party games in `play/Party.kt`: `ShootingRange`, `ShakeRace`, `RaiseDraw`, `Battleball`, `Canvas` (draw together; the extra switch is r/place-style place mode, one pixel per 3 s). All also work with one phone.
+
+Also in 0.11.0: Dots and boxes (`Classics.kt`), Fun page with fortune ball / coin / dice (`image/Chance.kt`, `ShowNow.kt` `ChanceTool`), Take a photo (`TakePicturePreview`, no camera permission), Game of Life light pattern (`Patterns.kt` `life()`), Tetris turn icon ⟲ (the backpack turns left), app locked to portrait.
+
+To check on hardware: two phones on one Wi-Fi, host turns on "Let friends join", the other taps "Join a friend's game". Some networks (guest Wi-Fi, client isolation) block phones from each other: then use a phone's hotspot. Test from a Mac without a second phone: `adb forward tcp:7777 tcp:<port from the Party card>` then `nc 127.0.0.1 7777`, type `HELLO 1`, then e.g. `K 20` (shake) or `B 0` (shoot).
+
+Wanted next, from the owner:
+1. A five-letter word guessing game, Wordle-like. Use our own name and look, and our own word list. Six tries, green for right place, yellow for wrong place, on 64×64 (5 letters of the 3×5 font scaled ×2 per row fits).
+2. Battleship across two backpacks: each phone drives its own backpack and they link through party mode. The guest side would need its own `BackpackService` live game fed by the host's moves, so the wire needs a "your backpack shows this" message.
+3. Other ideas still open: rhythm taps, musical chairs, hot/cold find-the-backpack by Bluetooth signal, friends joining from a web page via QR code, whack-a-mole as a multi-phone game, Openverse image search (no key; Wikimedia Commons, Pixabay, Pexels, Klipy need keys or are smaller).
 
 **Claude, 2026-12-17:** Still to check on the real backpack. The packets are accepted, but nobody has confirmed what the panel shows:
 
@@ -60,3 +79,4 @@ Do not send `rt_show` without a program number of its own: it addresses program 
 - 2026-12-19, Claude: Simon says hard mode (`Simon(hard = true)`, the game's extra switch, off by default): each round shows only the newest colour. Released 0.10.3.
 - 2026-12-19, Claude: Removed whack-a-mole: the owner found it dull. It may come back as a game for several phones. Released 0.10.4.
 - 2026-12-19, Claude: Tilt maze hard mode (`Maze(hard = true)`): walls fade out from 2 to 10 seconds in, still block, and light up for half a second near a bump; seven 2×2 holes in corridor middles end the run. Results now say who won: Reversi and Go show "RED WINS" or the like with the count under it, and the phone shows a banner ("Red wins!", "The phone wins", "A draw"). Released 0.10.5.
+- 2026-12-19, Claude: Took over the unfinished 0.11.0 (party mode, party games, Dots and boxes, Fun page, Take a photo, Game of Life pattern). Fixed: a stage asked two-player games about players 2 and 3 and crashed, and Life was too large for a preview (now 30 frames). All 154 unit tests pass. Released 0.11.0 without trying it on the phone, which was not connected. Party mode is still untried with two phones.

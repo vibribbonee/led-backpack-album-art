@@ -34,6 +34,9 @@ import dev.vibribbonee.backpackart.Status
 import dev.vibribbonee.backpackart.ble.LinkState
 import dev.vibribbonee.backpackart.image.Faces
 import dev.vibribbonee.backpackart.image.GifEncoder
+import dev.vibribbonee.backpackart.image.Chance
+import dev.vibribbonee.backpackart.image.ChancePicture
+import dev.vibribbonee.backpackart.image.Outcome
 import dev.vibribbonee.backpackart.image.PanelPicture
 import dev.vibribbonee.backpackart.image.Pattern
 import dev.vibribbonee.backpackart.image.TextEffect
@@ -46,7 +49,7 @@ import java.time.LocalDateTime
 
 private val COLOURS = listOf(tr(R.string.white) to 0xFFFFFF, tr(R.string.red) to 0xFF2020, tr(R.string.orange) to 0xFF8000, tr(R.string.yellow) to 0xFFE000, tr(R.string.green) to 0x20E040, tr(R.string.blue) to 0x2070FF, tr(R.string.pink) to 0xFF40B0)
 
-private enum class Tool(@StringRes private val res: Int) { TEXT(R.string.text), LIBRARY(R.string.library), FILE(R.string.picture), LIGHT(R.string.light), DRAW(R.string.draw), CLOCK(R.string.clock), SCORE(R.string.scoreboard), TIMER(R.string.timer), GAME(R.string.games); val title get() = tr(res) }
+private enum class Tool(@StringRes private val res: Int) { TEXT(R.string.text), LIBRARY(R.string.library), FILE(R.string.picture), LIGHT(R.string.light), DRAW(R.string.draw), CLOCK(R.string.clock), SCORE(R.string.scoreboard), TIMER(R.string.timer), FUN(R.string.chance), GAME(R.string.games); val title get() = tr(res) }
 
 /** Puts something on the backpack right away. It stays until the user goes back to album art. */
 @Composable
@@ -58,7 +61,8 @@ internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: Setting
         // Wrapped, not scrolled: a scrolling row hid Clock, Scoreboard and Timer past the edge without a hint.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Timers run on the backpack itself.
-            for (t in Tool.entries) if (t != Tool.TIMER && t != Tool.GAME || s.backpacks) FilterChip(tool == t, { tool = t }, { Text(t.title) })
+            // Games stay: a phone without a backpack can still join a friend's.
+            for (t in Tool.entries) if (t != Tool.TIMER || s.backpacks) FilterChip(tool == t, { tool = t }, { Text(t.title) })
         }
         if (ready == null) Hint(tr(R.string.connect_your_backpack_or_led_panel_to_sh))
         val size = (ready?.width ?: 64) to (ready?.height ?: 64)
@@ -72,6 +76,7 @@ internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: Setting
             Tool.SCORE -> ScoreTool(s, ready != null, size)
             Tool.TIMER -> TimerTool(status)
             Tool.GAME -> GameTool(status)
+            Tool.FUN -> ChanceTool(s, status, ready != null, size)
         }
     }
 }
@@ -199,6 +204,15 @@ private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     val p = made?.picture
     Buttons(p, status, canShow, p != null && (pinned as? Pin.Picture)?.picture === p, keep = true)
     OutlinedButton({ open.launch(PICTURE_TYPES) }, Modifier.fillMaxWidth()) { Text(if (file == null) tr(R.string.pick_image_gif_or_video) else tr(R.string.pick_another_one)) }
+    // The camera app takes it; a small picture is plenty for 64 LEDs, and needs no camera permission here.
+    val context = LocalContext.current
+    val snap = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { b ->
+        if (b == null) return@rememberLauncherForActivityResult
+        val f = java.io.File(context.cacheDir, "photo.png")
+        f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        uri = android.net.Uri.fromFile(f).buildUpon().appendQueryParameter("t", "${System.currentTimeMillis()}").build(); made = null; unreadable = false
+    }
+    OutlinedButton({ runCatching { snap.launch(null) }.onFailure { unreadable = true } }, Modifier.fillMaxWidth()) { Text(tr(R.string.take_photo)) }
     if (searching) GiphySearch(s, store, { searching = false }) { found -> uri = found; made = null; unreadable = false; searching = false }
     else OutlinedButton({ searching = true }, Modifier.fillMaxWidth()) { Text(tr(R.string.search_giphy)) }
     if (unreadable) Hint(tr(R.string.that_file_could_not_be_read_try_another))
@@ -337,3 +351,27 @@ internal fun Colours(chosen: Int?, choose: (Int) -> Unit) = Row(Modifier.fillMax
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
     )
 }
+
+/** A fortune ball, a coin or a die, straight onto the backpack. */
+@Composable
+private fun ChanceTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>) {
+    var kind by rememberSaveable { mutableStateOf(Chance.BALL) }
+    var last by remember { mutableStateOf<Outcome?>(null) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    PanelPreview(remember(last, s.gamma) { last?.picture?.asSeen(s.gamma) }, status.progress, 240.dp)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        Chance.entries.forEachIndexed { i, c -> SegmentedButton(kind == c, { kind = c; last = null }, SegmentedButtonDefaults.itemShape(i, Chance.entries.size)) { Text(c.title()) } }
+    }
+    if (kind == Chance.BALL) Hint(tr(R.string.chance_ball_hint))
+    Button({
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        val o = ChancePicture.roll(kind, kotlin.random.Random.Default, size.first, size.second)
+        last = o
+        if (canShow) BackpackService.pin(Pin.Picture(o.picture))
+    }, Modifier.fillMaxWidth().height(64.dp)) { Text(tr(when (kind) { Chance.BALL -> R.string.chance_ask; Chance.COIN -> R.string.chance_flip; Chance.DIE -> R.string.chance_roll }), style = MaterialTheme.typography.titleLarge) }
+    last?.let { Text(if (kind == Chance.DIE) tr(R.string.chance_rolled, it.answer) else it.answer.lowercase().replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.headlineSmall) }
+    val pinned by BackpackService.pinned.collectAsState()
+    if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
+}
+
+private fun Chance.title() = tr(when (this) { Chance.BALL -> R.string.chance_ball; Chance.COIN -> R.string.chance_coin; Chance.DIE -> R.string.chance_die })

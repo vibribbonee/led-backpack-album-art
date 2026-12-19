@@ -1,0 +1,82 @@
+package dev.vibribbonee.backpackart.party
+
+import dev.vibribbonee.backpackart.play.Feedback
+import dev.vibribbonee.backpackart.play.Input
+import dev.vibribbonee.backpackart.play.News
+import dev.vibribbonee.backpackart.play.Stage
+import java.util.Locale
+
+/**
+ * What phones in a party say to each other: one line of text per message. A joined phone sends its player's input;
+ * the host answers with the player number, the game on show, where it is, and how that player is doing.
+ */
+object PartyWire {
+    const val SERVICE = "_backpackart._tcp."
+    const val HELLO = "HELLO 1"
+
+    /** A joined phone's input, without the player: the host knows who sent it. */
+    fun input(e: Input): String? = when (e) {
+        is Input.Down -> "D"
+        is Input.Up -> "U"
+        is Input.Button -> "B ${e.button}"
+        is Input.Touch -> "P ${e.x} ${e.y}"
+        is Input.Aim -> "A ${f(e.dx)} ${f(e.dy)}"
+        is Input.Tilt -> "T ${f(e.x)} ${f(e.y)}"
+        is Input.Shake -> "K ${f(e.amount)}"
+        Input.Start -> "S"
+    }
+
+    /** Back into input for [player]; null for anything else, so an odd line cannot break the game. */
+    fun input(line: String, player: Int): Input? {
+        val w = line.trim().split(' ')
+        fun n(i: Int) = w.getOrNull(i)?.toFloatOrNull()?.takeIf { it.isFinite() }
+        return when (w[0]) {
+            "D" -> Input.Down(player)
+            "U" -> Input.Up(player)
+            "B" -> n(1)?.let { Input.Button(player, it.toInt().coerceIn(0, 9)) }
+            "P" -> { val x = n(1); val y = n(2); if (x == null || y == null) null else Input.Touch(x.toInt().coerceIn(0, 63), y.toInt().coerceIn(0, 63), player) }
+            "A" -> { val x = n(1); val y = n(2); if (x == null || y == null) null else Input.Aim(x.coerceIn(-1f, 1f), y.coerceIn(-1f, 1f), player) }
+            "T" -> { val x = n(1); val y = n(2); if (x == null || y == null) null else Input.Tilt(x.coerceIn(-20f, 20f), y.coerceIn(-20f, 20f), player) }
+            "K" -> n(1)?.let { Input.Shake(player, it.coerceIn(0f, 100f)) }
+            "S" -> Input.Start
+            else -> null
+        }
+    }
+
+    /** What the host tells a joined phone. */
+    sealed interface News2 {
+        data class You(val player: Int) : News2
+        data class Game(val name: String?) : News2
+        data class At(val stage: Stage) : News2
+        data class Doing(val feedback: Feedback?) : News2
+        data class Players(val count: Int) : News2
+        /** What the backpack shows, so a joined phone can draw on it. */
+        class Frame(val rgb: IntArray) : News2
+    }
+
+    fun encode(n: News2): String = when (n) {
+        is News2.You -> "Y ${n.player}"
+        is News2.Game -> "G ${n.name ?: "-"}"
+        is News2.At -> "S ${n.stage.step.name} ${n.stage.count} ${n.stage.result ?: "-"}"
+        is News2.Doing -> n.feedback?.let { "F ${it.score} ${it.news.name}" } ?: "F -"
+        is News2.Players -> "N ${n.count}"
+        is News2.Frame -> "C " + java.util.Base64.getEncoder().encodeToString(ByteArray(n.rgb.size * 3) { i -> (n.rgb[i / 3] shr (16 - 8 * (i % 3))).toByte() })
+    }
+
+    fun decode(line: String): News2? {
+        val w = line.trim().split(' ')
+        return runCatching {
+            when (w[0]) {
+                "Y" -> News2.You(w[1].toInt())
+                "G" -> News2.Game(w[1].takeIf { it != "-" })
+                "S" -> News2.At(Stage(Stage.Step.valueOf(w[1]), w[2].toInt(), w[3].takeIf { it != "-" }?.toInt()))
+                "F" -> News2.Doing(if (w[1] == "-") null else Feedback(w[1].toInt(), News.valueOf(w[2])))
+                "N" -> News2.Players(w[1].toInt())
+                "C" -> java.util.Base64.getDecoder().decode(w[1]).let { b -> News2.Frame(IntArray(b.size / 3) { i -> (b[i * 3].toInt() and 255 shl 16) or (b[i * 3 + 1].toInt() and 255 shl 8) or (b[i * 3 + 2].toInt() and 255) }) }
+                else -> null
+            }
+        }.getOrNull()
+    }
+
+    private fun f(v: Float) = String.format(Locale.ROOT, "%.4f", v)
+}

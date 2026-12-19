@@ -19,7 +19,7 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
     private var introUntil = if (setup.intro) now + INTRO_MS else now
     private var countUntil = 0L
     private var overAt = 0L
-    private var lastNews = arrayOf(News.NONE, News.NONE)
+    private var lastNews = Array(MAX_PLAYERS) { News.NONE }
     private var lastResult: Int? = null
     private var now = now
     private val bursts = mutableListOf<Burst>()
@@ -42,7 +42,7 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
         countUntil = if (kind.countdown) now + COUNT_MS else now
         // A game against the clock starts its own clock when "GO!" shows.
         game = kind.make(random, setup, countUntil - GO_MS)
-        lastNews = arrayOf(News.NONE, News.NONE); lastResult = null; bits.clear(); bursts.clear()
+        lastNews = Array(MAX_PLAYERS) { News.NONE }; lastResult = null; bits.clear(); bursts.clear()
     }
 
     override fun input(e: Input, now: Long) {
@@ -61,8 +61,8 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
         if (game == null && now >= introUntil) begin(now)
         val g = game ?: return
         if (now >= countUntil - GO_MS) g.tick(now)
-        for (p in 0..1) {
-            val news = g.feedback(p)?.news ?: News.NONE
+        for (p in 0 until MAX_PLAYERS) {
+            val news = feedback(p)?.news ?: News.NONE // two-player games know only players 0 and 1
             if (news != lastNews[p]) when (news) {
                 News.POINT -> bursts += Burst(32, 36, Colours.PLAYER[p], now)
                 News.EARLY -> { flash = now + 500; flashColour = Colours.PLAYER[p] }
@@ -80,7 +80,7 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
 
     private fun confetti(winner: Int, now: Long) {
         // Winning screens are in the winner's colour, so the bits are light.
-        val colours = if (winner in 0..1) intArrayOf(Colours.WHITE, Colours.YELLOW, 0xFFF0A0) else intArrayOf(Colours.YELLOW, Colours.WHITE, Colours.GREEN, Colours.RED, Colours.BLUE)
+        val colours = if (winner >= 0) intArrayOf(Colours.WHITE, Colours.YELLOW, 0xFFF0A0) else intArrayOf(Colours.YELLOW, Colours.WHITE, Colours.GREEN, Colours.RED, Colours.BLUE)
         repeat(60) {
             val angle = random.nextDouble(-2.4, -0.7) // upwards, fanned out
             val speed = random.nextDouble(35.0, 80.0)
@@ -88,7 +88,8 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
         }
     }
 
-    override fun feedback(player: Int) = game?.feedback(player)
+    // Two-player games know only players 0 and 1.
+    override fun feedback(player: Int) = if (player > 1 && !kind.party) null else game?.feedback(player)
     override fun result() = lastResult
 
     override fun draw(s: Screen) {
@@ -130,6 +131,7 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
     }
 
     companion object {
+        const val MAX_PLAYERS = 4
         const val INTRO_MS = 6000L
         const val COUNT_MS = 3600L
         const val GO_MS = 600L

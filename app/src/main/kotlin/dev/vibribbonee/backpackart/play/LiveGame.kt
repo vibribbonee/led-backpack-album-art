@@ -8,19 +8,21 @@ sealed interface Input {
     data class Down(val player: Int) : Input
     data class Up(val player: Int) : Input
     /** A tap on the phone's copy of the backpack, in LEDs. */
-    data class Touch(val x: Int, val y: Int) : Input
+    data class Touch(val x: Int, val y: Int, val player: Int = 0) : Input
     /** A numbered button: a turn (0 left, 1 right) or a colour. */
     data class Button(val player: Int, val button: Int) : Input
     /** How far the phone turned since last time, in radians: aiming. */
-    data class Aim(val dx: Float, val dy: Float) : Input
+    data class Aim(val dx: Float, val dy: Float, val player: Int = 0) : Input
     /** Which way is down, from the phone's gravity sensor, in m/s². */
-    data class Tilt(val x: Float, val y: Float) : Input
+    data class Tilt(val x: Float, val y: Float, val player: Int = 0) : Input
+    /** A shake of a player's phone, in m/s² above still. */
+    data class Shake(val player: Int, val amount: Float) : Input
     /** The Start button on the phone's intro card. */
     data object Start : Input
 }
 
 /** Which buttons the phone shows. */
-enum class Controls { HALVES, TOUCH, TURNS, COLOURS, AIM, TILT }
+enum class Controls { HALVES, TOUCH, TURNS, COLOURS, AIM, TILT, SHAKE, RAISE, DRAW }
 
 /** A game the phone runs and draws on the backpack. No Android in it, so each can be tested on its own. */
 abstract class LiveGame(protected val random: Random) {
@@ -49,14 +51,14 @@ internal fun duelNews(player: Int, score: IntArray, round: Int, fault: Int, show
 internal const val FIRST_TO_WIN = 5
 
 /** How a game is set up before it starts. */
-data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true)
+data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1)
 
 /** Where taps go for a game played by tapping: [cols] × [rows] cells of [cell] LEDs from the top left. */
 data class TapGrid(val cols: Int, val rows: Int, val cellW: Int, val cellH: Int = cellW) {
     fun centre(col: Int, row: Int) = Input.Touch(col * cellW + cellW / 2, row * cellH + cellH / 2)
 }
 
-enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16: String, val intro: List<String>, val canVsPhone: Boolean = false, val hasTricks: Boolean = false, /** Whether [hasTricks] starts on. */ val tricksOn: Boolean = true, val grid: TapGrid? = null, val canPass: Boolean = false, val make: (Random, Setup, Long) -> LiveGame) {
+enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16: String, val intro: List<String>, val canVsPhone: Boolean = false, val hasTricks: Boolean = false, /** Whether [hasTricks] starts on. */ val tricksOn: Boolean = true, val grid: TapGrid? = null, val canPass: Boolean = false, /** Each player needs a phone of their own: see party mode. */ val party: Boolean = false, val make: (Random, Setup, Long) -> LiveGame) {
     REACTION(Controls.HALVES, "REACTION", listOf("TAP YOUR HALF", "ON GREEN", "TOO EARLY LOSES"), hasTricks = true, make = { r, s, t -> ReactionDuel(r, s.tricky, t) }),
     QUICK_DRAW(Controls.HALVES, "QUICK DRAW", listOf("BOTH THUMBS", "DOWN. LIFT ON", "DRAW!"), hasTricks = true, make = { r, s, t -> QuickDraw(r, s.tricky, t) }),
     TUG_OF_WAR(Controls.HALVES, "TUG OF WAR", listOf("TAP YOUR HALF", "FAST TO PULL", "THE ROPE"), make = { r, _, t -> TugOfWar(r, t) }),
@@ -70,7 +72,13 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     REVERSI(Controls.TOUCH, "REVERSI", listOf("FLIP DISCS", "BETWEEN YOURS", "MOST WINS"), canVsPhone = true, grid = TapGrid(8, 8, 8), make = { r, s, _ -> Reversi(r, s.vsPhone) }),
     CHECKERS(Controls.TOUCH, "CHECKERS", listOf("TAP A PIECE", "THEN A SQUARE", "JUMPS A MUST"), canVsPhone = true, grid = TapGrid(8, 8, 8), make = { r, s, _ -> Checkers(r, s.vsPhone) }),
     GO(Controls.TOUCH, "GO", listOf("SURROUND", "STONES TO TAKE", "TWO PASSES END"), canVsPhone = true, grid = TapGrid(9, 9, 7), canPass = true, make = { r, s, _ -> Go(r, s.vsPhone) }),
+    DOTS_AND_BOXES(Controls.TOUCH, "DOTS AND BOXES", listOf("TAP A LINE", "CLOSE A BOX TO", "GO AGAIN"), canVsPhone = true, grid = TapGrid(16, 16, 4), make = { r, s, _ -> DotsAndBoxes(r, s.vsPhone) }),
+    SHOOTING_RANGE(Controls.AIM, "SHOOTING RANGE", listOf("POINT YOUR PHONE", "TO AIM", "TAP TO SHOOT"), party = true, make = { r, s, t -> ShootingRange(r, s.players, t) }),
+    SHAKE_RACE(Controls.SHAKE, "SHAKE RACE", listOf("SHAKE YOUR PHONE", "TO FILL YOUR BAR", "FIRST TO THE TOP"), party = true, make = { r, s, t -> ShakeRace(r, s.players, t) }),
+    RAISE_DRAW(Controls.RAISE, "RAISE DRAW", listOf("POINT PHONES DOWN", "RAISE IT ON", "DRAW!"), party = true, make = { r, s, t -> RaiseDraw(r, s.players, t) }),
+    CANVAS(Controls.DRAW, "DRAW TOGETHER", listOf("DRAW ON YOUR", "PHONE, EVERYONE", "ON ONE PICTURE"), hasTricks = true, tricksOn = false, party = true, make = { r, s, t -> Canvas(r, s.tricky, t) }),
+    BATTLEBALL(Controls.TILT, "BATTLEBALL", listOf("TILT TO ROLL", "PAINT THE TILES", "MOST TILES WINS"), party = true, make = { r, s, t -> Battleball(r, s.players, t) }),
     ;
     /** Played against the clock, so all start together after a countdown. Board games start at once. */
-    val countdown get() = controls != Controls.TOUCH
+    val countdown get() = controls != Controls.TOUCH && controls != Controls.DRAW
 }

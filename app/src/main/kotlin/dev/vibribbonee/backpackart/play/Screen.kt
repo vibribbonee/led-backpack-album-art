@@ -69,5 +69,5 @@ object Colours {
     const val YELLOW = 0xFFD000
     const val GREY = 0x404040
     const val DIM = 0x181818
-    val PLAYER = intArrayOf(RED, BLUE)
+    val PLAYER = intArrayOf(RED, BLUE, GREEN, YELLOW)
 }

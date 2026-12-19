@@ -285,3 +285,72 @@ class Go(random: Random, private val vsPhone: Boolean) : LiveGame(random) {
 
     companion object { const val N = 9; const val KOMI = 6.5 }
 }
+
+/**
+ * Dots and boxes on 6×6 dots. Tap near a line to draw it; whoever closes a box owns it and goes again. Most boxes
+ * wins. The phone takes any box it can, and otherwise avoids handing one over.
+ */
+class DotsAndBoxes(random: Random, private val vsPhone: Boolean) : LiveGame(random) {
+    val edges = IntArray(EDGES) { -1 } // who drew it
+    val boxes = IntArray(N * N) { -1 }
+    var turn = 0; private set
+    private var last = -1
+    private var phoneAt = 0L
+    private val over get() = edges.all { it >= 0 }
+
+    override fun result() = if (!over) null else boxes.count { it == 0 }.let { red -> val blue = N * N - red; if (red > blue) 0 else if (blue > red) 1 else -1 }
+
+    override fun input(e: Input, now: Long) {
+        if (e !is Input.Touch || over || vsPhone && turn == 1) return
+        if (play(nearest(e.x, e.y))) phoneAt = now + 600
+    }
+
+    override fun tick(now: Long) {
+        if (vsPhone && turn == 1 && !over && now >= phoneAt) { play(choose()); phoneAt = now + 400 }
+    }
+
+    /** The line whose middle is closest to the point. */
+    fun nearest(x: Int, y: Int) = (0 until EDGES).minBy { val (mx, my) = middle(it); (mx - x) * (mx - x) + (my - y) * (my - y) }
+
+    private fun middle(e: Int) = if (e < H) Pair(1 + STEP * (e % N) + STEP / 2 + 1, 1 + STEP * (e / N) + 1) else (e - H).let { Pair(1 + STEP * (it % (N + 1)) + 1, 1 + STEP * (it / (N + 1)) + STEP / 2 + 1) }
+
+    private fun sides(b: Int): IntArray { val r = b / N; val c = b % N; return intArrayOf(r * N + c, (r + 1) * N + c, H + r * (N + 1) + c, H + r * (N + 1) + c + 1) }
+    private fun boxesOf(e: Int) = (0 until N * N).filter { e in sides(it) }
+    private fun drawn(b: Int) = sides(b).count { edges[it] >= 0 }
+
+    fun play(e: Int): Boolean {
+        if (e !in 0 until EDGES || edges[e] >= 0) return false
+        edges[e] = turn; last = e
+        var scored = false
+        for (b in boxesOf(e)) if (drawn(b) == 4) { boxes[b] = turn; scored = true }
+        if (!scored) turn = 1 - turn
+        return true
+    }
+
+    private fun choose(): Int {
+        val free = (0 until EDGES).filter { edges[it] < 0 }
+        free.filter { e -> boxesOf(e).any { drawn(it) == 3 } }.randomOrNull(random)?.let { return it }
+        // A line that leaves no box with three sides; failing that, the one that gives the fewest away.
+        val cost = free.associateWith { e -> boxesOf(e).count { drawn(it) == 2 } }
+        val least = cost.values.min()
+        return cost.filterValues { it == least }.keys.random(random)
+    }
+
+    override fun draw(s: Screen) {
+        s.clear()
+        val colour = intArrayOf(Colours.RED, Colours.BLUE)
+        for (b in 0 until N * N) if (boxes[b] >= 0) s.fill(1 + STEP * (b % N) + 3, 1 + STEP * (b / N) + 3, STEP - 4, STEP - 4, if (boxes[b] == 0) 0x601010 else 0x102060)
+        for (e in 0 until EDGES) {
+            val k = when { e == last -> Colours.WHITE; edges[e] >= 0 -> colour[edges[e]]; else -> 0x202020 }
+            if (e < H) s.fill(1 + STEP * (e % N) + 2, 1 + STEP * (e / N), STEP - 2, 2, k)
+            else (e - H).let { s.fill(1 + STEP * (it % (N + 1)), 1 + STEP * (it / (N + 1)) + 2, 2, STEP - 2, k) }
+        }
+        for (r in 0..N) for (c in 0..N) s.fill(1 + STEP * c, 1 + STEP * r, 2, 2, Colours.WHITE)
+        result()?.let { w ->
+            val red = boxes.count { it == 0 }
+            s.result(if (w == 0) "RED WINS" else if (w == 1) "BLUE WINS" else "DRAW", if (w == 0) Colours.RED else if (w == 1) Colours.BLUE else Colours.WHITE, "$red - ${N * N - red}")
+        }
+    }
+
+    companion object { const val N = 5; const val STEP = 12; private const val H = (N + 1) * N; const val EDGES = 2 * (N + 1) * N }
+}
