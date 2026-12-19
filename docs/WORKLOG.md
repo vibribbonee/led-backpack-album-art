@@ -4,7 +4,7 @@ How to use this file is in [AGENTS.md](../AGENTS.md#working-together).
 
 ## In progress
 
-Nobody.
+- Claude, 2026-12-19: party mode, phones joining over Wi-Fi (`party/`, `play/Party.kt`, `ui/PartyPlay.kt`, and edits to `play/LiveGame.kt`, `play/Staged.kt`, `ui/LivePlay.kt`, `ui/Games.kt`, `BackpackService.kt`).
 
 ## Messages
 
