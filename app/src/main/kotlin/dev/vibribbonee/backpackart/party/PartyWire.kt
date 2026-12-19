@@ -23,6 +23,7 @@ object PartyWire {
         is Input.Aim -> "A ${f(e.dx)} ${f(e.dy)}"
         is Input.Tilt -> "T ${f(e.x)} ${f(e.y)}"
         is Input.Shake -> "K ${f(e.amount)}"
+        is Input.Colour -> "H ${e.rgb and 0xFFFFFF}"
         Input.Start -> "S"
     }
 
@@ -33,7 +34,8 @@ object PartyWire {
         return when (w[0]) {
             "D" -> Input.Down(player)
             "U" -> Input.Up(player)
-            "B" -> n(1)?.let { Input.Button(player, it.toInt().coerceIn(0, 9)) }
+            "B" -> n(1)?.let { Input.Button(player, it.toInt().coerceIn(0, 31)) }
+            "H" -> n(1)?.let { Input.Colour(player, it.toInt() and 0xFFFFFF) }
             "P" -> { val x = n(1); val y = n(2); if (x == null || y == null) null else Input.Touch(x.toInt().coerceIn(0, 63), y.toInt().coerceIn(0, 63), player) }
             "A" -> { val x = n(1); val y = n(2); if (x == null || y == null) null else Input.Aim(x.coerceIn(-1f, 1f), y.coerceIn(-1f, 1f), player) }
             "T" -> { val x = n(1); val y = n(2); if (x == null || y == null) null else Input.Tilt(x.coerceIn(-20f, 20f), y.coerceIn(-20f, 20f), player) }

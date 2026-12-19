@@ -180,6 +180,7 @@ object PartyHost {
         if (game != null) {
             val grid = game.grid
             lines += "W ${game.controls.name} ${grid?.cols ?: 0} ${grid?.rows ?: 0} ${grid?.cellW ?: 0} ${grid?.cellH ?: 0} ${if (game.canPass) 1 else 0}"
+            BackpackService.liveKeys.value?.let { k -> lines += "L " + k.joinToString(",") { Integer.toHexString(it) } }
             val frame = BackpackService.liveFrame.value
             if (frame != null && game.controls.name in setOf("TOUCH", "DRAW")) {
                 val h = frame.contentHashCode()

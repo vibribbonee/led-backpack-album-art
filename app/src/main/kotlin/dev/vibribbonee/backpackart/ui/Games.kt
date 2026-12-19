@@ -82,9 +82,14 @@ private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boo
     val playing = live?.game == g
     val context = androidx.compose.ui.platform.LocalContext.current
     var seats by rememberSaveable { mutableStateOf(live?.setup?.seats ?: 2) }
-    fun start(vs: Boolean = vsPhone, tr: Boolean = tricky, n: Int = seats) = BackpackService.pin(Pin.Live(g, Setup(vs, tr, needsIntro(context, g), players = if (g.party) dev.vibribbonee.backpackart.party.PartyHost.players else 1, seats = n.coerceAtMost(g.seats)), System.currentTimeMillis()))
+    var word by remember { mutableStateOf("") }
+    var faces by remember { mutableStateOf(live?.setup?.faces ?: emptyList()) }
+    fun start(vs: Boolean = vsPhone, tr: Boolean = tricky, n: Int = seats) = BackpackService.pin(Pin.Live(g, Setup(vs, tr, needsIntro(context, g), players = if (g.party) dev.vibribbonee.backpackart.party.PartyHost.players else 1, seats = n.coerceAtMost(g.seats),
+        word = word.takeIf { g == LiveGames.HANGMAN && it.length >= 2 }, faces = if (g == LiveGames.LOOKOUT) faces else emptyList()), System.currentTimeMillis()))
     Hint(g.hint())
     if (g.party) Hint(tr(R.string.party_game_hint))
+    if (g == LiveGames.HANGMAN) SecretWord(word) { word = it }
+    if (g == LiveGames.LOOKOUT) FacePicker(faces) { faces = it }
     if (g.seats > 2) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(tr(R.string.live_players_here), Modifier.weight(1f))
         SingleChoiceSegmentedButtonRow { (2..g.seats).forEachIndexed { i, n -> SegmentedButton(seats == n, { seats = n; if (playing) start(n = n) }, SegmentedButtonDefaults.itemShape(i, g.seats - 1)) { Text("$n") } } }

@@ -399,6 +399,8 @@ class BackpackService : Service() {
                 _liveFrame.value = frame
                 _liveFeedback.value = List(dev.vibribbonee.backpackart.play.Staged.MAX_PLAYERS) { game.feedback(it) }
                 _liveStage.value = game.stage
+                _livePhone.value = game.phone()?.let { PhoneFrame(it.width, it.height, it.pixels.copyOf()) }
+                _liveKeys.value = game.keys()
                 if (link.state.value is LinkState.Ready) {
                     try {
                         if (!entered) { link.request(Packets.liveDrawing()); entered = true; before = null }
@@ -483,6 +485,13 @@ class BackpackService : Service() {
         private val _liveStage = MutableStateFlow(dev.vibribbonee.backpackart.play.Stage(dev.vibribbonee.backpackart.play.Stage.Step.INTRO))
         /** Intro, countdown, playing or over, for the phone's controls. */
         val liveStage: StateFlow<dev.vibribbonee.backpackart.play.Stage> = _liveStage
+        /** A game's own picture for the phone. */
+        class PhoneFrame(val width: Int, val height: Int, val rgb: IntArray)
+        private val _livePhone = MutableStateFlow<PhoneFrame?>(null)
+        val livePhone: StateFlow<PhoneFrame?> = _livePhone
+        private val _liveKeys = MutableStateFlow<IntArray?>(null)
+        /** For keyboard games, each letter's colour. */
+        val liveKeys: StateFlow<IntArray?> = _liveKeys
         private const val FRAME_MS = 70L
         fun clearMessage() = _status.update { it.copy(message = null) }
 

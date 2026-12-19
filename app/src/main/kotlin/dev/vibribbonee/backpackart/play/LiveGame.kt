@@ -17,13 +17,22 @@ sealed interface Input {
     data class Tilt(val x: Float, val y: Float, val player: Int = 0) : Input
     /** A shake of a player's phone, in m/s² above still. */
     data class Shake(val player: Int, val amount: Float) : Input
+    /** A colour a player photographed, as 0xRRGGBB. */
+    data class Colour(val player: Int, val rgb: Int) : Input
     /** The Start button on the phone's intro card. */
     data object Start : Input
 }
 
 /** Which buttons the phone shows. */
-/** [STICK] is a thumb joystick on the screen; it sends [Input.Tilt] as if the phone leaned that way. */
-enum class Controls { HALVES, TOUCH, TURNS, COLOURS, AIM, TILT, STICK, SHAKE, RAISE, DRAW }
+/**
+ * [STICK] is a thumb joystick on the screen; it sends [Input.Tilt] as if the phone leaned that way. [LETTERS] is a
+ * keyboard: [Input.Button] 0 to 25 for A to Z, [KEY_BACK] and [KEY_ENTER]. [CROWD] shows the game's own phone picture
+ * and sends taps on it as [Input.Touch]. [PHOTO] takes a picture and sends its colour.
+ */
+enum class Controls { HALVES, TOUCH, TURNS, COLOURS, AIM, TILT, STICK, SHAKE, RAISE, DRAW, LETTERS, CROWD, PHOTO }
+
+const val KEY_BACK = 26
+const val KEY_ENTER = 27
 
 /** A game the phone runs and draws on the backpack. No Android in it, so each can be tested on its own. */
 abstract class LiveGame(protected val random: Random) {
@@ -34,6 +43,10 @@ abstract class LiveGame(protected val random: Random) {
     open fun feedback(player: Int): Feedback? = null
     /** Who won: 0 or 1, -1 for a draw or the end of a game for one; null while it is on. */
     open fun result(): Int? = null
+    /** A picture of the game's own for the phone, for games where the phone shows something the backpack does not. */
+    open fun phone(): Screen? = null
+    /** For keyboard games: a colour for each letter A to Z, 0 for not tried yet. */
+    open fun keys(): IntArray? = null
 }
 
 /** A player's half of the phone: their score, and what just happened to them. */
@@ -52,7 +65,12 @@ internal fun duelNews(player: Int, score: IntArray, round: Int, fault: Int, show
 internal const val FIRST_TO_WIN = 5
 
 /** How a game is set up before it starts. */
-data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1, /** Players sharing this phone, for games played on its halves or corners. */ val seats: Int = 2)
+data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1, /** Players sharing this phone, for games played on its halves or corners. */ val seats: Int = 2, /** A word someone typed for the others to guess. */ val word: String? = null, /** Pictures of the player's own for the crowd. */ val faces: List<Face> = emptyList())
+
+/** A picture for the crowd: [small] is [Face.SMALL] square for the phone, [big] [Face.BIG] square for the backpack. */
+class Face(val small: IntArray, val big: IntArray) {
+    companion object { const val SMALL = 12; const val BIG = 30 }
+}
 
 /** Where taps go for a game played by tapping: [cols] × [rows] cells of [cell] LEDs from the top left. */
 data class TapGrid(val cols: Int, val rows: Int, val cellW: Int, val cellH: Int = cellW) {
@@ -79,7 +97,13 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     RAISE_DRAW(Controls.RAISE, "RAISE DRAW", listOf("POINT PHONES DOWN", "RAISE IT ON", "DRAW!"), party = true, make = { r, s, t -> RaiseDraw(r, s.players, t) }),
     CANVAS(Controls.DRAW, "DRAW TOGETHER", listOf("DRAW ON YOUR", "PHONE, EVERYONE", "ON ONE PICTURE"), hasTricks = true, tricksOn = false, party = true, make = { r, s, t -> Canvas(r, s.tricky, t) }),
     BATTLEBALL(Controls.STICK, "BATTLEBALL", listOf("STEER TO ROLL", "PAINT THE TILES", "MOST TILES WINS"), party = true, make = { r, s, t -> Battleball(r, s.players, t) }),
+    CODE_BREAKER(Controls.COLOURS, "CODE BREAKER", listOf("FIND THE HIDDEN", "FOUR COLOURS", "IN EIGHT TRIES"), make = { r, _, _ -> CodeBreaker(r) }),
+    WORD_GUESS(Controls.LETTERS, "WORD GUESS", listOf("GUESS THE FIVE", "LETTER WORD", "IN SIX TRIES"), make = { r, _, t -> WordGuess(r, t) }),
+    HANGMAN(Controls.LETTERS, "HANGMAN", listOf("GUESS LETTERS", "BEFORE THE", "DRAWING IS DONE"), make = { r, s, _ -> Hangman(r, s.word) }),
+    LOOKOUT(Controls.CROWD, "LOOKOUT", listOf("FIND THIS ONE", "IN THE CROWD", "ON YOUR PHONE"), make = { r, s, t -> Lookout(r, s.faces, t) }),
+    COLOUR_HUNT(Controls.PHOTO, "COLOUR HUNT", listOf("FIND THIS COLOUR", "AND TAKE A", "PHOTO OF IT"), party = true, make = { r, s, t -> ColourHunt(r, s.players, t) }),
+    EVENING(Controls.HALVES, "GAME NIGHT", listOf("A FEW GAMES", "IN A ROW", "3 STARS WINS"), hasTricks = true, seats = 4, make = { r, s, t -> Evening(r, s, t) }),
     ;
     /** Played against the clock, so all start together after a countdown. Board games start at once. */
-    val countdown get() = controls != Controls.TOUCH && controls != Controls.DRAW
+    val countdown get() = controls != Controls.TOUCH && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING
 }

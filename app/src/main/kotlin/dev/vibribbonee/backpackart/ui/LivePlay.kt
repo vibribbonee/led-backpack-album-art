@@ -79,6 +79,12 @@ internal fun LiveGames.title() = tr(when (this) {
     LiveGames.BATTLEBALL -> R.string.live_battleball
     LiveGames.CANVAS -> R.string.live_canvas
     LiveGames.DOTS_AND_BOXES -> R.string.live_dots
+    LiveGames.CODE_BREAKER -> R.string.live_code
+    LiveGames.WORD_GUESS -> R.string.live_word
+    LiveGames.HANGMAN -> R.string.live_hangman
+    LiveGames.LOOKOUT -> R.string.live_lookout
+    LiveGames.COLOUR_HUNT -> R.string.live_hunt
+    LiveGames.EVENING -> R.string.live_evening
 })
 
 internal fun LiveGames.hint() = tr(when (this) {
@@ -101,6 +107,12 @@ internal fun LiveGames.hint() = tr(when (this) {
     LiveGames.BATTLEBALL -> R.string.live_battleball_hint
     LiveGames.CANVAS -> R.string.live_canvas_hint
     LiveGames.DOTS_AND_BOXES -> R.string.live_dots_hint
+    LiveGames.CODE_BREAKER -> R.string.live_code_hint
+    LiveGames.WORD_GUESS -> R.string.live_word_hint
+    LiveGames.HANGMAN -> R.string.live_hangman_hint
+    LiveGames.LOOKOUT -> R.string.live_lookout_hint
+    LiveGames.COLOUR_HUNT -> R.string.live_hunt_hint
+    LiveGames.EVENING -> R.string.live_evening_hint
 })
 
 private val RED = Color(0xFFD03030)
@@ -136,6 +148,9 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
                     Controls.SHAKE -> { Sensing(Sensor.TYPE_LINEAR_ACCELERATION); Pad(Modifier.fillMaxSize(), Color(0xFF402020), tr(R.string.live_shake_now)) {} }
                     Controls.RAISE -> { Sensing(Sensor.TYPE_GRAVITY, raise = true); Pad(Modifier.fillMaxSize(), Color(0xFF203020), tr(R.string.live_raise_now)) {} }
                     Controls.TOUCH -> Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass)
+                    Controls.LETTERS -> Keyboard(0, enter = game == LiveGames.WORD_GUESS) { BackpackService.play(it) }
+                    Controls.CROWD -> Crowd { BackpackService.play(it) }
+                    Controls.PHOTO -> PhotoPad(0, RED) { BackpackService.play(it) }
                 }
                 StageLayer(game, stage, vsPhone)
             }

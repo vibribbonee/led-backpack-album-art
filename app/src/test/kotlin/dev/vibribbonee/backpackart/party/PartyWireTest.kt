@@ -19,7 +19,7 @@ class PartyWireTest {
     @Test fun oddLinesAreIgnoredAndValuesKeptInRange() {
         for (l in listOf("", "X", "A 1", "A NaN 0", "T x y", "B", "K Infinity")) assertNull(l, PartyWire.input(l, 1))
         assertEquals(Input.Aim(1f, -1f, 1), PartyWire.input("A 50 -50", 1))
-        assertEquals(Input.Button(1, 9), PartyWire.input("B 400", 1))
+        assertEquals(Input.Button(1, 31), PartyWire.input("B 400", 1)) // up to the keyboard's keys
     }
 
     @Test fun hostNewsRoundTrips() {

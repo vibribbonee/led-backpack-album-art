@@ -522,4 +522,22 @@
     <string name="live_players_here">Players on this phone</string>
     <string name="party_scan">Friends without the app: on the same Wi-Fi or your hotspot, scan this or open %1$s in a browser.</string>
     <string name="party_qr_on_backpack">Show the QR code on the backpack</string>
+    <string name="live_code">Code breaker</string>
+    <string name="live_code_hint">The backpack hides four colours. Tap four on the phone to guess: a white dot is a right colour in the right place, a grey dot a right colour in the wrong place. Eight tries.</string>
+    <string name="live_word">Word guess</string>
+    <string name="live_word_hint">Guess the five-letter word in six tries. Green: right letter, right place. Yellow: in the word, somewhere else.</string>
+    <string name="live_hangman">Hangman</string>
+    <string name="live_hangman_hint">Guess the word a letter at a time, before the drawing is finished. Type a secret word below and hand the phone over, or leave it empty and the phone picks one.</string>
+    <string name="live_lookout">Lookout</string>
+    <string name="live_lookout_hint">The backpack shows who to find; your phone shows the crowd. Every find adds five seconds, a wrong tap takes three. Take turns for the best score.</string>
+    <string name="live_hunt">Colour hunt</string>
+    <string name="live_hunt_hint">The backpack shows a colour: find something that colour and photograph it. The closer, the more points. Five rounds; friends join with party mode.</string>
+    <string name="live_evening">Game night</string>
+    <string name="live_evening_hint">A few duels in a row on one phone, two to four players. Each game\'s winner gets a star; three stars wins the night.</string>
+    <string name="live_photo_sent">Sent. Take another to change it.</string>
+    <string name="live_secret_word">Secret word</string>
+    <string name="live_secret_word_hint">Letters only, up to 12. Empty: the phone picks.</string>
+    <string name="live_own_faces">Use my own pictures</string>
+    <string name="live_own_faces_count">%1$d own pictures</string>
+    <string name="live_own_faces_clear">Clear</string>
 </resources>
