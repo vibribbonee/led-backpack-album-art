@@ -73,7 +73,7 @@ internal fun duelNews(player: Int, score: IntArray, round: Int, fault: Int, show
 internal const val FIRST_TO_WIN = 5
 
 /** How a game is set up before it starts. */
-data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1, /** Players sharing this phone, for games played on its halves or corners. */ val seats: Int = 2, /** A word someone typed for the others to guess. */ val word: String? = null, /** Pictures of the player's own for the crowd. */ val faces: List<Face> = emptyList())
+data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1, /** Players sharing this phone, for games played on its halves or corners. */ val seats: Int = 2, /** A word someone typed for the others to guess. */ val word: String? = null, /** Pictures of the player's own for the crowd. */ val faces: List<Face> = emptyList(), /** For light patterns run live: their colour. */ val colour: Int = 0x2070FF)
 
 /** A picture for the crowd: [small] is [Face.SMALL] square for the phone, [big] [Face.BIG] square for the backpack. */
 class Face(val small: IntArray, val big: IntArray) {
@@ -104,7 +104,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     SHAKE_RACE(Controls.SHAKE, "SHAKE RACE", listOf("SHAKE YOUR PHONE", "TO FILL YOUR BAR", "FIRST TO THE TOP"), party = true, make = { r, s, t -> ShakeRace(r, s.players, t) }),
     RAISE_DRAW(Controls.RAISE, "RAISE DRAW", listOf("POINT PHONES DOWN", "RAISE IT ON", "DRAW!"), party = true, make = { r, s, t -> RaiseDraw(r, s.players, t) }),
     CANVAS(Controls.DRAW, "DRAW TOGETHER", listOf("DRAW ON YOUR", "PHONE, EVERYONE", "ON ONE PICTURE"), hasTricks = true, tricksOn = false, party = true, make = { r, s, t -> Canvas(r, s.tricky, t) }),
-    BATTLEBALL(Controls.STICK, "BATTLEBALL", listOf("STEER TO ROLL", "PAINT THE TILES", "MOST TILES WINS"), party = true, make = { r, s, t -> Battleball(r, s.players, t) }),
+    TILE_HOP(Controls.STICK, "TILE HOP", listOf("HOP TILE TO TILE", "3 HOPS LOCKS IT", "MOST TILES WINS"), party = true, make = { r, s, t -> TileHop(r, s.players, t) }),
     CODE_BREAKER(Controls.COLOURS, "CODE BREAKER", listOf("FIND THE HIDDEN", "FOUR COLOURS", "IN EIGHT TRIES"), make = { r, _, _ -> CodeBreaker(r) }),
     WORD_GUESS(Controls.LETTERS, "WORD GUESS", listOf("GUESS THE FIVE", "LETTER WORD", "IN SIX TRIES"), make = { r, _, t -> WordGuess(r, t) }),
     HANGMAN(Controls.LETTERS, "HANGMAN", listOf("GUESS LETTERS", "BEFORE THE", "DRAWING IS DONE"), make = { r, s, _ -> Hangman(r, s.word) }),
@@ -114,6 +114,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     SPOT_THE_DIFFERENCE(Controls.CROWD, "SPOT THE DIFF", listOf("THE PHONE HAS", "FIVE CHANGES", "TAP THEM"), make = { r, _, t -> SpotTheDifference(r, t) }),
     MEMORY(Controls.CROWD, "MEMORY PAIRS", listOf("TURN CARDS ON", "THE PHONE, LOOK", "UP TO SEE THEM"), make = { r, _, _ -> MemoryPairs(r) }),
     SLIDING_PUZZLE(Controls.CROWD, "SLIDING PUZZLE", listOf("SLIDE THE TILES", "TO MAKE THE", "PICTURE"), make = { r, _, _ -> SlidingPuzzle(r) }),
+    LIFE(Controls.CROWD, "GAME OF LIFE", listOf("CELLS LIVE ON", "WITH 2 OR 3", "TAP TO SOW"), make = { r, s, t -> Life(r, s.colour, t) }),
     EIGHTS(Controls.CARDS, "EIGHTS", listOf("MATCH COLOUR", "OR NUMBER", "8 IS WILD"), canVsPhone = true, seats = 4, make = { r, s, _ ->
         // Friends with phones of their own each hold their hand; otherwise one phone goes round, or plays against the phone.
         val own = s.players > 1
@@ -122,5 +123,5 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     }),
     ;
     /** Played against the clock, so all start together after a countdown. Board games start at once. */
-    val countdown get() = controls != Controls.TOUCH && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS && this != MEMORY && this != SLIDING_PUZZLE
+    val countdown get() = controls != Controls.TOUCH && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS && this != MEMORY && this != SLIDING_PUZZLE && this != LIFE
 }

@@ -166,12 +166,26 @@ private fun LightTool(s: Settings, status: Status, canShow: Boolean, size: Pair<
     var pattern by rememberSaveable { mutableStateOf(Pattern.RAINBOW) }
     var colour by rememberSaveable { mutableIntStateOf(0x2070FF) }
     val used = if (pattern.takesColour) colour else 0
+    // Life runs live from the phone, so it never repeats; the others are a loop the backpack plays by itself.
+    val live = pattern == Pattern.LIFE && s.backpacks
     val p by produceState<PanelPicture?>(null, pattern, used, size) { value = withContext(Dispatchers.Default) { pattern.draw(used, size.first, size.second) } }
-    Stage(p, s, status, canShow)
+    if (live) {
+        val pinned by BackpackService.pinned.collectAsState()
+        val running = (pinned as? Pin.Live)?.game == dev.vibribbonee.backpackart.play.LiveGames.LIFE
+        val frame by BackpackService.liveFrame.collectAsState()
+        PanelPreview(if (running) frame?.let { f -> PanelPicture(64, 64, listOf(dev.vibribbonee.backpackart.image.GifEncoder.Frame(f.copyOf(), 1000))) } else p?.asSeen(s.gamma), null, 240.dp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button({ BackpackService.pin(Pin.Live(dev.vibribbonee.backpackart.play.LiveGames.LIFE, dev.vibribbonee.backpackart.play.Setup(intro = false, colour = colour), System.currentTimeMillis())) }, Modifier.weight(1f), enabled = canShow) {
+                Text(if (running) tr(R.string.start_over) else tr(R.string.show_now))
+            }
+            if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
+        }
+        Hint(tr(R.string.life_live_hint))
+    } else Stage(p, s, status, canShow)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (o in Pattern.entries) FilterChip(pattern == o, { pattern = o }, { Text(o.title) }) }
     if (pattern.takesColour) Colours(colour) { colour = it }
     if (pattern == Pattern.BARS) Hint(tr(R.string.it_moves_by_itself_and_does_not_follow_t))
-    SlowHint()
+    if (!live) SlowHint()
 }
 
 @Composable

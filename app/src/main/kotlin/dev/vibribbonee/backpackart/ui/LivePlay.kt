@@ -76,7 +76,7 @@ internal fun LiveGames.title() = tr(when (this) {
     LiveGames.SHOOTING_RANGE -> R.string.live_range
     LiveGames.SHAKE_RACE -> R.string.live_shake
     LiveGames.RAISE_DRAW -> R.string.live_raise
-    LiveGames.BATTLEBALL -> R.string.live_battleball
+    LiveGames.TILE_HOP -> R.string.live_tile_hop
     LiveGames.CANVAS -> R.string.live_canvas
     LiveGames.DOTS_AND_BOXES -> R.string.live_dots
     LiveGames.CODE_BREAKER -> R.string.live_code
@@ -86,6 +86,7 @@ internal fun LiveGames.title() = tr(when (this) {
     LiveGames.COLOUR_HUNT -> R.string.live_hunt
     LiveGames.EVENING -> R.string.live_evening
     LiveGames.EIGHTS -> R.string.live_eights
+    LiveGames.LIFE -> R.string.pattern_life
     LiveGames.SPOT_THE_DIFFERENCE -> R.string.live_spot
     LiveGames.MEMORY -> R.string.live_memory
     LiveGames.SLIDING_PUZZLE -> R.string.live_sliding
@@ -108,7 +109,7 @@ internal fun LiveGames.hint() = tr(when (this) {
     LiveGames.SHOOTING_RANGE -> R.string.live_range_hint
     LiveGames.SHAKE_RACE -> R.string.live_shake_hint
     LiveGames.RAISE_DRAW -> R.string.live_raise_hint
-    LiveGames.BATTLEBALL -> R.string.live_battleball_hint
+    LiveGames.TILE_HOP -> R.string.live_tile_hop_hint
     LiveGames.CANVAS -> R.string.live_canvas_hint
     LiveGames.DOTS_AND_BOXES -> R.string.live_dots_hint
     LiveGames.CODE_BREAKER -> R.string.live_code_hint
@@ -118,6 +119,7 @@ internal fun LiveGames.hint() = tr(when (this) {
     LiveGames.COLOUR_HUNT -> R.string.live_hunt_hint
     LiveGames.EVENING -> R.string.live_evening_hint
     LiveGames.EIGHTS -> R.string.live_eights_hint
+    LiveGames.LIFE -> R.string.live_life_hint
     LiveGames.SPOT_THE_DIFFERENCE -> R.string.live_spot_hint
     LiveGames.MEMORY -> R.string.live_memory_hint
     LiveGames.SLIDING_PUZZLE -> R.string.live_sliding_hint

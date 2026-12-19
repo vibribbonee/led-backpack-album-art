@@ -4,6 +4,7 @@ import dev.vibribbonee.backpackart.image.Chance
 import dev.vibribbonee.backpackart.image.ChancePicture
 import dev.vibribbonee.backpackart.image.Pattern
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -57,27 +58,40 @@ class PartyTest {
         assertEquals(1, g.result())
     }
 
-    @Test fun battleballTilesLockAtTheThirdVisit() {
-        val g = Battleball(Random(1), 2, 0)
-        g.roll(0, 5); g.roll(0, 6); g.roll(0, 5); g.roll(0, 6); g.roll(0, 5)
-        assertEquals(3, g.level[5])
-        g.roll(1, 5)
-        assertEquals(0, g.owner[5]) // locked
-        g.roll(1, 6)
-        assertEquals(1, g.owner[6]); assertEquals(1, g.level[6])
-        g.roll(1, 6) // still on it: no change
-        assertEquals(1, g.level[6])
+    @Test fun tileHopLocksAtTheThirdLanding() {
+        val g = TileHop(Random(1), 2, 0)
+        // Player 0 starts top left: hop right and back twice, so the corner is landed on three times.
+        assertTrue(g.hop(0, TileHop.RIGHT)); g.hop(0, TileHop.LEFT); g.hop(0, TileHop.RIGHT); g.hop(0, TileHop.LEFT)
+        assertEquals(3, g.level[0]); assertEquals(2, g.level[1])
+        assertFalse(g.hop(0, TileHop.UP)) // the edge
+        assertEquals(0, g.at[0])
     }
 
-    @Test fun battleballBallsRollWithTilt() {
-        val g = Battleball(Random(1), 2, 0)
-        g.input(Input.Tilt(-9f, 0f, 0), 0) // tilted right
+    @Test fun tileHopBlocksLockedTilesAndPlayers() {
+        val g = TileHop(Random(1), 2, 0)
+        g.hop(0, TileHop.RIGHT); g.hop(0, TileHop.LEFT); g.hop(0, TileHop.RIGHT); g.hop(0, TileHop.LEFT) // tile 0 locked, 0 stands on it
+        // Bring player 1 along the top row towards it.
+        repeat(TileHop.N - 3) { assertTrue(g.hop(1, TileHop.LEFT)) }
+        assertEquals(2, g.at[1])
+        g.hop(0, TileHop.DOWN) // 0 steps off its locked tile
+        assertTrue(g.hop(1, TileHop.LEFT)); assertEquals(1, g.owner[1]) // tile 1 was 0's, now 1's
+        assertFalse(g.hop(1, TileHop.LEFT)) // tile 0 is 0's and locked
+        assertEquals(1, g.at[1])
+        g.hop(0, TileHop.RIGHT) // 0 now stands just below player 1
+        assertFalse("0 is standing there", g.hop(1, TileHop.DOWN))
+    }
+
+    @Test fun tileHopKeepsHoppingWhileHeld() {
+        val g = TileHop(Random(1), 2, 0)
+        g.input(Input.Tilt(-9f, 0f, 0), 0) // the stick held right
         var t = 0L
-        repeat(40) { t += 70; g.tick(t) }
-        assertTrue(g.balls[0][0] > 10f)
-        assertTrue(g.tiles(0) > 2)
+        repeat(20) { t += 70; g.tick(t) }
+        assertTrue(g.at[0] % TileHop.N >= 5)
+        g.input(Input.Tilt(0f, 0f, 0), t); val stop = g.at[0]
+        repeat(10) { t += 70; g.tick(t) }
+        assertEquals(stop, g.at[0])
         assertNull(g.result())
-        g.tick(90_001); assertEquals(0, g.result())
+        g.tick(TileHop.GAME_MS + 1); assertEquals(0, g.result())
     }
 
     @Test fun partyGamesPlayAloneToo() {

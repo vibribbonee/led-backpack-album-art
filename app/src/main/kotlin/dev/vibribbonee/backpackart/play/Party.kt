@@ -200,56 +200,66 @@ class RaiseDraw(random: Random, private val players: Int, now: Long) : LiveGame(
 }
 
 /**
- * Each player rolls a ball over a 16×16 field by tilting. A tile you roll onto turns your colour; roll onto your own
- * tile again and it gets stronger, and at the third time it is locked for good. Most tiles after 90 seconds wins.
+ * Tile hop: everyone hops round a grid of tiles, one tile at a time. A tile you land on takes your colour; land on
+ * your own again and it gets stronger, and the third time it is locked. Nobody else can hop onto a locked tile, nor
+ * onto a tile someone stands on. Most tiles when the time is up, or when every tile is locked, wins.
  */
-class Battleball(random: Random, private val players: Int, now: Long) : LiveGame(random) {
+class TileHop(random: Random, private val players: Int, now: Long) : LiveGame(random) {
     /** Owner of each tile, -1 for none, and how strong it is: 1, 2, or 3 for locked. */
     val owner = IntArray(N * N) { -1 }
     val level = IntArray(N * N)
-    val balls = Array(players) { p -> floatArrayOf(if (p % 2 == 0) 4f else 58f, if (p / 2 == 0) 4f else 58f, 0f, 0f) }
-    private val tilt = Array(players) { floatArrayOf(0f, 0f) }
-    private val on = IntArray(players) { -1 }
-    private val end = now + 90_000
-    private var now = now; private var last = now
+    /** Which tile each player is on: they start in the corners. */
+    val at = IntArray(players) { p -> (if (p / 2 == 0) 0 else N - 1) * N + if (p % 2 == 0) 0 else N - 1 }
+    private val heading = IntArray(players) { -1 }
+    private val nextHop = LongArray(players)
+    private val end = now + GAME_MS
+    private var now = now
+    private var allLocked = false
+
+    init { for (p in 0 until players) land(p, at[p]) }
 
     fun tiles(p: Int) = owner.count { it == p }
-    override fun result() = if (now >= end) leader(IntArray(players, ::tiles)) else null
+    override fun result() = if (now >= end || allLocked) leader(IntArray(players, ::tiles)) else null
     override fun feedback(player: Int) = if (player >= players) null else Feedback(tiles(player), end(result(), player))
 
     override fun input(e: Input, now: Long) {
-        if (e is Input.Tilt && e.player < players) { tilt[e.player][0] = -e.x; tilt[e.player][1] = e.y }
+        if (result() != null) return
+        when (e) {
+            // The thumb stick: hold a way to keep hopping that way.
+            is Input.Tilt -> if (e.player < players) {
+                val x = -e.x; val y = e.y
+                val dir = if (maxOf(abs(x), abs(y)) < 3f) -1 else if (abs(x) > abs(y)) (if (x > 0) RIGHT else LEFT) else (if (y > 0) DOWN else UP)
+                if (dir != heading[e.player]) { heading[e.player] = dir; if (dir >= 0 && now >= nextHop[e.player] - HOP_MS / 2) hop(e.player, dir, now) }
+            }
+            // A single hop, for arrow keys.
+            is Input.Button -> if (e.player < players && e.button in 0..3) hop(e.player, e.button, now)
+            else -> {}
+        }
     }
 
     override fun tick(now: Long) {
-        val dt = (now - last).coerceIn(0, 100) / 1000f; last = now; this.now = now
-        if (now >= end) return
-        for (p in 0 until players) {
-            val b = balls[p]
-            b[2] = (b[2] + tilt[p][0] * dt * 6f) * 0.96f; b[3] = (b[3] + tilt[p][1] * dt * 6f) * 0.96f
-            b[0] += b[2] * dt; b[1] += b[3] * dt
-            // Bounce off the edges.
-            if (b[0] < 0f) { b[0] = 0f; b[2] = -b[2] * 0.5f }; if (b[0] > 61f) { b[0] = 61f; b[2] = -b[2] * 0.5f }
-            if (b[1] < 0f) { b[1] = 0f; b[3] = -b[3] * 0.5f }; if (b[1] > 61f) { b[1] = 61f; b[3] = -b[3] * 0.5f }
-            roll(p, ((b[1] + 1.5f) / CELL).toInt().coerceIn(0, N - 1) * N + ((b[0] + 1.5f) / CELL).toInt().coerceIn(0, N - 1))
-        }
-        // Balls that meet bounce apart.
-        for (a in 0 until players) for (c in a + 1 until players) {
-            val dx = balls[c][0] - balls[a][0]; val dy = balls[c][1] - balls[a][1]; val d = sqrt(dx * dx + dy * dy)
-            if (d in 0.01f..3f) {
-                val nx = dx / d; val ny = dy / d; val push = (3f - d) / 2
-                balls[a][0] -= nx * push; balls[a][1] -= ny * push; balls[c][0] += nx * push; balls[c][1] += ny * push
-                for (k in 2..3) { val t = balls[a][k]; balls[a][k] = balls[c][k]; balls[c][k] = t }
-            }
-        }
+        this.now = now
+        if (result() != null) return
+        for (p in 0 until players) if (heading[p] >= 0 && now >= nextHop[p]) hop(p, heading[p], now)
     }
 
-    /** Player [p]'s ball is on [tile]; only arriving on a tile changes it. */
-    fun roll(p: Int, tile: Int) {
-        if (on[p] == tile) return
-        on[p] = tile
-        if (level[tile] >= 3) return // locked
+    /** Player [p] hops one tile [dir]: 0 up, 1 right, 2 down, 3 left. Returns whether they moved. */
+    fun hop(p: Int, dir: Int, now: Long = this.now): Boolean {
+        val x = at[p] % N; val y = at[p] / N
+        val nx = x + when (dir) { RIGHT -> 1; LEFT -> -1; else -> 0 }; val ny = y + when (dir) { DOWN -> 1; UP -> -1; else -> 0 }
+        nextHop[p] = now + HOP_MS
+        if (nx !in 0 until N || ny !in 0 until N) return false
+        val to = ny * N + nx
+        if (level[to] >= 3 && owner[to] != p) return false // someone else's locked tile
+        if ((0 until players).any { it != p && at[it] == to }) return false // taken
+        at[p] = to; land(p, to)
+        return true
+    }
+
+    private fun land(p: Int, tile: Int) {
+        if (level[tile] >= 3) return
         if (owner[tile] == p) level[tile]++ else { owner[tile] = p; level[tile] = 1 }
+        allLocked = level.all { it >= 3 }
     }
 
     override fun draw(s: Screen) {
@@ -257,15 +267,15 @@ class Battleball(random: Random, private val players: Int, now: Long) : LiveGame
         s.clear()
         for (t in 0 until N * N) {
             val x = t % N * CELL; val y = t / N * CELL
-            val c = if (owner[t] < 0) 0x101010 else shade(Colours.PLAYER[owner[t]], level[t])
+            val c = if (owner[t] < 0) 0x161616 else shade(Colours.PLAYER[owner[t]], level[t])
             s.fill(x, y, CELL - 1, CELL - 1, c)
-            if (level[t] >= 3) s.set(x + 1, y + 1, Colours.WHITE)
         }
         for (p in 0 until players) {
-            val x = balls[p][0].toInt(); val y = balls[p][1].toInt()
-            s.fill(x, y, 3, 3, Colours.WHITE); s.set(x + 1, y + 1, Colours.PLAYER[p])
+            val x = at[p] % N * CELL; val y = at[p] / N * CELL
+            s.frame(x - 1, y - 1, CELL + 1, CELL + 1, Colours.WHITE)
+            s.set(x + 1, y + 1, Colours.WHITE)
         }
-        s.fill(0, 63, ((end - now) * 64 / 90_000).toInt().coerceIn(0, 64), 1, Colours.GREY)
+        s.fill(0, 63, ((end - now) * 64 / GAME_MS).toInt().coerceIn(0, 64), 1, Colours.GREY)
     }
 
     private fun shade(c: Int, level: Int): Int {
@@ -273,7 +283,11 @@ class Battleball(random: Random, private val players: Int, now: Long) : LiveGame
         return (c shr 16 and 255) / k shl 16 or ((c shr 8 and 255) / k shl 8) or ((c and 255) / k)
     }
 
-    companion object { const val N = 16; const val CELL = 4 }
+    companion object {
+        const val N = 16; const val CELL = 4
+        const val UP = 0; const val RIGHT = 1; const val DOWN = 2; const val LEFT = 3
+        const val HOP_MS = 220L; const val GAME_MS = 90_000L
+    }
 }
 
 /** Colours for drawing together: the players' four first, then the rest. Black rubs out. */

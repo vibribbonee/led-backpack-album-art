@@ -24,7 +24,7 @@ Android app that shows the cover of the song you are playing on an LED backpack,
   - Eights, our own card game in the Crazy Eights family: everyone holds their cards on their own phone in party mode, or the phone goes round, or you play against the phone.
   - Two-screen games, with the backpack as the top screen and the phone as the bottom one: spot the difference, memory pairs (a turned card shows only on the backpack), and a sliding puzzle.
   - Lookout: the backpack shows who to find, and your phone shows a moving crowd to find them in. It uses our own pixel creatures, or pictures you choose, which stay on your phone.
-  - Party games for several phones: shooting range, shake race, raise draw, Battleball (steered with a thumb), draw together, and colour hunt (photograph something the colour on the backpack).
+  - Party games for several phones: shooting range, shake race, raise draw, tile hop (hop tile to tile with a thumb stick; three hops lock a tile), draw together, and colour hunt (photograph something the colour on the backpack).
   - The phone's whole screen becomes the controls; for board games it shows the board under your finger.
 - Shows a QR code: a link, any text, or a Wi-Fi login guests can scan.
 - Party mode: friends join with the app, or from any browser by scanning a QR code, on the same Wi-Fi or your phone's hotspot.
