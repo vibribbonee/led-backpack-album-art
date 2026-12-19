@@ -201,8 +201,8 @@ class RaiseDraw(random: Random, private val players: Int, now: Long) : LiveGame(
 
 /**
  * Tile hop: everyone hops round a grid of tiles, one tile at a time. A tile you land on takes your colour; land on
- * your own again and it gets stronger, and the third time it is locked. Nobody else can hop onto a locked tile, nor
- * onto a tile someone stands on. Most tiles when the time is up, or when every tile is locked, wins.
+ * your own again and it gets stronger, and the third time it is locked: others can still hop across it, but it stays
+ * yours. Nobody can hop onto a tile someone stands on. Most tiles when the time is up, or when every tile is locked, wins.
  */
 class TileHop(random: Random, private val players: Int, now: Long) : LiveGame(random) {
     /** Owner of each tile, -1 for none, and how strong it is: 1, 2, or 3 for locked. */
@@ -250,14 +250,13 @@ class TileHop(random: Random, private val players: Int, now: Long) : LiveGame(ra
         nextHop[p] = now + HOP_MS
         if (nx !in 0 until N || ny !in 0 until N) return false
         val to = ny * N + nx
-        if (level[to] >= 3 && owner[to] != p) return false // someone else's locked tile
         if ((0 until players).any { it != p && at[it] == to }) return false // taken
         at[p] = to; land(p, to)
         return true
     }
 
     private fun land(p: Int, tile: Int) {
-        if (level[tile] >= 3) return
+        if (level[tile] >= 3) return // locked: crossed, never taken over
         if (owner[tile] == p) level[tile]++ else { owner[tile] = p; level[tile] = 1 }
         allLocked = level.all { it >= 3 }
     }

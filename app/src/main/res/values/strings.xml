@@ -486,7 +486,7 @@
     <string name="live_raise">Raise draw</string>
     <string name="live_raise_hint">Everyone points their phone at the floor. When the backpack says DRAW!, raise yours first. Too early and you are out of that round. First to three.</string>
     <string name="live_tile_hop">Tile hop</string>
-    <string name="live_tile_hop_hint">Hold the thumb stick a way to hop tile to tile. A tile you land on takes your colour; land on your own three times and it is locked, and nobody else can hop onto it. Most tiles after 90 seconds wins.</string>
+    <string name="live_tile_hop_hint">Hold the thumb stick a way to hop tile to tile. A tile you land on takes your colour; land on your own three times and it is locked: others can hop across it, but it stays yours. Most tiles after 90 seconds wins.</string>
     <string name="live_shake_now">Shake!</string>
     <string name="live_raise_now">Point the phone down, raise it on DRAW!</string>
     <string name="party_title">Party: more phones</string>

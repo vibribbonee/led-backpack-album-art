@@ -75,8 +75,9 @@ class PartyTest {
         assertEquals(2, g.at[1])
         g.hop(0, TileHop.DOWN) // 0 steps off its locked tile
         assertTrue(g.hop(1, TileHop.LEFT)); assertEquals(1, g.owner[1]) // tile 1 was 0's, now 1's
-        assertFalse(g.hop(1, TileHop.LEFT)) // tile 0 is 0's and locked
-        assertEquals(1, g.at[1])
+        assertTrue(g.hop(1, TileHop.LEFT)) // onto 0's locked tile: crossing is fine...
+        assertEquals(0, g.owner[0]); assertEquals(3, g.level[0]) // ...but it stays 0's
+        g.hop(1, TileHop.RIGHT)
         g.hop(0, TileHop.RIGHT) // 0 now stands just below player 1
         assertFalse("0 is standing there", g.hop(1, TileHop.DOWN))
     }
