@@ -457,4 +457,15 @@
     <string name="live_go_now">GO!</string>
     <string name="live_tap_again">Tap to play again</string>
     <string name="live_simon_hard">Hard mode: only the new colour shows, the rest is up to your memory</string>
+    <string name="live_maze_hard">Hard mode: the walls fade away, and red holes end the run</string>
+    <string name="live_side_red">Red</string>
+    <string name="live_side_blue">Blue</string>
+    <string name="live_side_white">White</string>
+    <string name="live_side_yellow">Yellow</string>
+    <string name="live_side_x">X</string>
+    <string name="live_side_o">O</string>
+    <string name="live_side_wins">%1$s wins!</string>
+    <string name="live_phone_wins">The phone wins</string>
+    <string name="live_draw">A draw</string>
+    <string name="live_over">Game over</string>
 </resources>

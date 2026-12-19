@@ -119,7 +119,7 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
                     Controls.TILT -> { Sensing(Sensor.TYPE_GRAVITY); Pad(Modifier.fillMaxSize(), Color(0xFF203040), tr(R.string.live_tilt)) { BackpackService.play(Input.Touch(32, 32)) } }
                     Controls.TOUCH -> Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass)
                 }
-                StageLayer(game, stage)
+                StageLayer(game, stage, vsPhone)
             }
         }
     }
@@ -284,7 +284,7 @@ private fun Sensing(type: Int) {
 
 /** Over the controls: the intro card, the countdown, and confetti at the end. */
 @Composable
-private fun StageLayer(game: LiveGames, stage: Stage) {
+private fun StageLayer(game: LiveGames, stage: Stage, vsPhone: Boolean) {
     val context = LocalContext.current
     when (stage.step) {
         Stage.Step.INTRO -> Box(Modifier.fillMaxSize().background(Color(0xE6101014)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
@@ -307,7 +307,14 @@ private fun StageLayer(game: LiveGames, stage: Stage) {
             Text(if (stage.count > 0) "${stage.count}" else tr(R.string.live_go_now), color = Color.White, textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.displayLarge, modifier = Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value })
         }
-        Stage.Step.OVER -> Confetti(stage.result)
+        Stage.Step.OVER -> {
+            Confetti(stage.result)
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
+                Surface(shape = RoundedCornerShape(16.dp), color = Color(0xEE000000)) {
+                    Text(outcome(game, stage.result, vsPhone), color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
+                }
+            }
+        }
         Stage.Step.PLAYING -> {}
     }
 }
@@ -331,3 +338,23 @@ private fun knownGames(context: Context) = context.getSharedPreferences("games",
 /** Whether the intro is worth showing for [game]. */
 internal fun needsIntro(context: Context, game: LiveGames) = game.name !in knownGames(context)
 private fun knowGame(context: Context, game: LiveGames) = context.getSharedPreferences("games", Context.MODE_PRIVATE).edit().putStringSet("known", knownGames(context) + game.name).apply()
+
+/** Who the two sides are in [game]: their colours, as on the backpack. */
+private fun side(game: LiveGames, player: Int) = tr(when (game) {
+    LiveGames.CHECKERS -> if (player == 0) R.string.live_side_red else R.string.live_side_white
+    LiveGames.GO -> if (player == 0) R.string.live_side_blue else R.string.live_side_white
+    LiveGames.FOUR_IN_A_ROW -> if (player == 0) R.string.live_side_red else R.string.live_side_yellow
+    LiveGames.TIC_TAC_TOE -> if (player == 0) R.string.live_side_x else R.string.live_side_o
+    else -> if (player == 0) R.string.live_side_red else R.string.live_side_blue
+})
+
+/** The banner at the end: who won, or that it is over. */
+private fun outcome(game: LiveGames, result: Int?, vsPhone: Boolean): String {
+    val solo = game == LiveGames.SIMON || game == LiveGames.COLOUR_WORDS || game == LiveGames.TARGETS || game == LiveGames.MAZE
+    return when {
+        solo || result == null -> tr(R.string.live_over)
+        result < 0 -> tr(R.string.live_draw)
+        vsPhone && game.canVsPhone -> tr(if (result == 0) R.string.live_news_won else R.string.live_phone_wins)
+        else -> tr(R.string.live_side_wins, side(game, result))
+    }
+}

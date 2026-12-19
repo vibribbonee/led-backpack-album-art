@@ -136,8 +136,14 @@ class Targets(random: Random, now: Long) : LiveGame(random) {
 }
 
 /** Tilt the phone to roll the marble out of the maze. */
-class Maze(random: Random, now: Long) : LiveGame(random) {
+/** @param hard the walls fade away (they still stop you, and show where you bump them), and red holes end the run */
+class Maze(random: Random, now: Long, private val hard: Boolean = false) : LiveGame(random) {
     val wall = BooleanArray(64 * 64)
+    /** Top left corners of the 2×2 holes. */
+    val holes = mutableListOf<Pair<Int, Int>>()
+    private var fell = false
+    private var bumpX = 0f; private var bumpY = 0f; private var bumpUntil = 0L
+    override fun result() = if (done != 0L && !fell) -1 else null
     private var x = 2.5f; private var y = 2.5f; private var vx = 0f; private var vy = 0f
     private var ax = 0f; private var ay = 0f
     private var start = now; private var done = 0L; private var last = now; private var now = now
@@ -159,7 +165,10 @@ class Maze(random: Random, now: Long) : LiveGame(random) {
             else { val wy = maxOf(cy, ny) * C; for (p in 1 until C) wall[wy * 64 + cx * C + p] = false }
             seen[ny * N + nx] = true; stack += ny * N + nx
         }
-        x = 2.5f; y = 2.5f; vx = 0f; vy = 0f; done = 0L
+        x = 2.5f; y = 2.5f; vx = 0f; vy = 0f; done = 0L; fell = false
+        holes.clear()
+        // In the middle of a corridor, with just room to pass beside; never at the start or the end.
+        if (hard) for (c in (1 until N * N - 1).shuffled(random).take(HOLES)) holes += (c % N * C + 3) to (c / N * C + 3)
     }
 
     private fun blocked(px: Float, py: Float): Boolean {
@@ -185,20 +194,31 @@ class Maze(random: Random, now: Long) : LiveGame(random) {
         val steps = (maxOf(abs(vx), abs(vy)) * dt / 0.5f).toInt() + 1
         repeat(steps) {
             val nx = x + vx * dt / steps
-            if (blocked(nx, y)) vx *= -0.3f else x = nx
+            if (blocked(nx, y)) { bump(nx, y); vx *= -0.3f } else x = nx
             val ny = y + vy * dt / steps
-            if (blocked(x, ny)) vy *= -0.3f else y = ny
+            if (blocked(x, ny)) { bump(x, ny); vy *= -0.3f } else y = ny
         }
+        if (holes.any { (hx, hy) -> x + 1.5f > hx && x < hx + 1.5f && y + 1.5f > hy && y < hy + 1.5f }) { fell = true; done = now; return }
         if (x > (N - 1) * C && y > (N - 1) * C) done = now
     }
 
     override fun draw(s: Screen) {
         s.clear()
-        for (i in wall.indices) if (wall[i]) s.pixels[i] = 0x203080
+        // In hard mode the walls fade out after two seconds; a bump lights the wall nearby for a moment.
+        val fade = if (!hard) 1f else (1f - (now - start - 2000) / 8000f).coerceIn(0f, 1f)
+        val near = now < bumpUntil
+        for (i in wall.indices) if (wall[i]) {
+            val lit = if (near && abs(i % 64 - bumpX) < 6 && abs(i / 64 - bumpY) < 6) 1f else fade
+            if (lit > 0f) s.pixels[i] = ((0x20 * lit).toInt() shl 16) or ((0x30 * lit).toInt() shl 8) or (0x80 * lit).toInt()
+        }
+        for ((hx, hy) in holes) s.fill(hx, hy, 2, 2, Colours.RED)
         s.fill((N - 1) * C + 2, (N - 1) * C + 2, C - 3, C - 3, Colours.GREEN)
         s.fill(x.toInt(), y.toInt(), 2, 2, Colours.YELLOW)
+        if (fell) { s.fill(4, 22, 56, 20, Colours.BLACK); s.frame(4, 22, 56, 20, Colours.RED); s.centred("OOPS!", 26, Colours.RED, 2); return }
         if (done != 0L) { s.fill(4, 22, 56, 20, Colours.BLACK); s.centred("%.1f".format((done - start) / 1000f).replace(',', '.'), 26, Colours.WHITE, 2) }
     }
 
-    companion object { const val N = 9; const val C = 7 }
+    private fun bump(px: Float, py: Float) { if (hard) { bumpX = px; bumpY = py; bumpUntil = now + 500 } }
+
+    companion object { const val N = 9; const val C = 7; const val HOLES = 7 }
 }

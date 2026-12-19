@@ -66,7 +66,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     SIMON(Controls.COLOURS, "SIMON SAYS", listOf("WATCH THE", "COLOURS THEN", "REPEAT THEM"), hasTricks = true, tricksOn = false, make = { r, s, t -> Simon(r, false, t, hard = s.tricky) }),
     COLOUR_WORDS(Controls.COLOURS, "COLOUR WORDS", listOf("PRESS THE INK", "COLOUR", "NOT THE WORD"), make = { r, _, t -> Simon(r, true, t) }),
     TARGETS(Controls.AIM, "TARGETS", listOf("POINT THE PHONE", "TO AIM", "TAP TO SHOOT"), make = { r, _, t -> Targets(r, t) }),
-    MAZE(Controls.TILT, "MAZE", listOf("TILT THE PHONE", "TO ROLL", "FIND THE EXIT"), make = { r, _, t -> Maze(r, t) }),
+    MAZE(Controls.TILT, "MAZE", listOf("TILT THE PHONE", "TO ROLL", "FIND THE EXIT"), hasTricks = true, tricksOn = false, make = { r, s, t -> Maze(r, t, hard = s.tricky) }),
     REVERSI(Controls.TOUCH, "REVERSI", listOf("FLIP DISCS", "BETWEEN YOURS", "MOST WINS"), canVsPhone = true, grid = TapGrid(8, 8, 8), make = { r, s, _ -> Reversi(r, s.vsPhone) }),
     CHECKERS(Controls.TOUCH, "CHECKERS", listOf("TAP A PIECE", "THEN A SQUARE", "JUMPS A MUST"), canVsPhone = true, grid = TapGrid(8, 8, 8), make = { r, s, _ -> Checkers(r, s.vsPhone) }),
     GO(Controls.TOUCH, "GO", listOf("SURROUND", "STONES TO TAKE", "TWO PASSES END"), canVsPhone = true, grid = TapGrid(9, 9, 7), canPass = true, make = { r, s, _ -> Go(r, s.vsPhone) }),

@@ -83,7 +83,7 @@ private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boo
     fun start(vs: Boolean = vsPhone, tr: Boolean = tricky) = BackpackService.pin(Pin.Live(g, Setup(vs, tr, needsIntro(context, g)), System.currentTimeMillis()))
     Hint(g.hint())
     if (g.canVsPhone) SwitchRow(tr(R.string.live_vs_phone), vsPhone) { setVs(it); if (playing) start(vs = it) }
-    if (g.hasTricks) SwitchRow(tr(if (g == LiveGames.SIMON) R.string.live_simon_hard else R.string.live_fake_outs), tricky) { setTricky(it); if (playing) start(tr = it) }
+    if (g.hasTricks) SwitchRow(tr(when (g) { LiveGames.SIMON -> R.string.live_simon_hard; LiveGames.MAZE -> R.string.live_maze_hard; else -> R.string.live_fake_outs }), tricky) { setTricky(it); if (playing) start(tr = it) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ start() }, Modifier.weight(1f)) { Text(if (playing) tr(R.string.start_over) else tr(R.string.game_play)) }
         if (playing) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }

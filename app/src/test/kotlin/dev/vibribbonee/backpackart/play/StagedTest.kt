@@ -75,4 +75,13 @@ class StagedTest {
         showEasy(); easy.input(Input.Button(0, easy.sequence[0]), t)
         assertEquals("both in the normal game", 2, showEasy())
     }
+
+    @Test fun `the hard maze has holes that leave room to pass, and the walls fade`() {
+        val m = Maze(Random(6), 0, hard = true)
+        assertEquals(Maze.HOLES, m.holes.size)
+        for ((hx, hy) in m.holes) { assertEquals("not in a wall", false, (0..1).any { j -> (0..1).any { i -> m.wall[(hy + j) * 64 + hx + i] } }); assertEquals(true, hx % Maze.C == 3 && hy % Maze.C == 3) }
+        val s = Screen(); m.tick(1000); m.draw(s); val early = s.pixels.count { it == 0x203080 }
+        m.tick(11_000); s.clear(); m.draw(s)
+        assertEquals(true, early > 300); assertEquals("gone after ten seconds", 0, s.pixels.count { it != 0 && it != Colours.RED && it != Colours.GREEN && it != Colours.YELLOW })
+    }
 }

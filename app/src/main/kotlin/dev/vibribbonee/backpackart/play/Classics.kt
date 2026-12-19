@@ -4,7 +4,12 @@ import kotlin.random.Random
 
 private const val WHITE_STONE = 0xE8E8E8
 
-private fun Screen.result(text: String, colour: Int) { fill(6, 24, 52, 16, Colours.BLACK); frame(6, 24, 52, 16, colour); centred(text, 29, colour) }
+/** Who won on top, and the count under it. */
+private fun Screen.result(text: String, colour: Int, count: String? = null) {
+    val h = if (count == null) 16 else 23
+    fill(4, 22, 56, h, Colours.BLACK); frame(4, 22, 56, h, colour); centred(text, 27, colour)
+    if (count != null) centred(count, 35, Colours.WHITE)
+}
 
 /** Reversi on 8×8: place to flip the other's discs between yours. Red starts. Your possible moves show as dots. */
 class Reversi(random: Random, private val vsPhone: Boolean) : LiveGame(random) {
@@ -69,7 +74,7 @@ class Reversi(random: Random, private val vsPhone: Boolean) : LiveGame(random) {
         if (!over) for (m in moves(turn)) s.fill(m % 8 * 8 + 3, m / 8 * 8 + 3, 2, 2, if (turn == 0) 0x601010 else 0x102060)
         if (over) {
             val red = board.sumOf { row -> row.count { it == 0 } }; val blue = board.sumOf { row -> row.count { it == 1 } }
-            s.result("$red - $blue", if (red > blue) Colours.RED else if (blue > red) Colours.BLUE else Colours.WHITE)
+            s.result(if (red > blue) "RED WINS" else if (blue > red) "BLUE WINS" else "DRAW", if (red > blue) Colours.RED else if (blue > red) Colours.BLUE else Colours.WHITE, "$red - $blue")
         }
     }
 
@@ -275,7 +280,7 @@ class Go(random: Random, private val vsPhone: Boolean) : LiveGame(random) {
         for ((x, y) in listOf(2 to 2, 6 to 2, 4 to 4, 2 to 6, 6 to 6)) s.fill(x * 7 + 2, y * 7 + 2, 3, 3, 0x1E1204)
         for (i in board.indices) if (board[i] >= 0) s.disc(i % N * 7 + 3, i / N * 7 + 3, 3, if (board[i] == 0) Colours.BLUE else WHITE_STONE)
         if (passes == 1) s.fill(0, 0, 64, 1, if (turn == 0) Colours.BLUE else WHITE_STONE)
-        if (over) { val (b, w) = score(); s.result("${b} - ${"%.1f".format(w).replace(',', '.')}", if (b > w) Colours.BLUE else WHITE_STONE) }
+        if (over) { val (b, w) = score(); s.result(if (b > w) "BLUE WINS" else "WHITE WINS", if (b > w) Colours.BLUE else WHITE_STONE, "$b - ${"%.1f".format(w).replace(',', '.')}") }
     }
 
     companion object { const val N = 9; const val KOMI = 6.5 }
