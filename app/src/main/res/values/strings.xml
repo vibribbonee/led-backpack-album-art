@@ -625,4 +625,6 @@
     <string name="credit_commons">Freely licensed pictures from Wikimedia Commons.</string>
     <string name="credit_klipy">Powered by KLIPY</string>
     <string name="credit_loy">From LOY\'s own library</string>
+    <string name="sea_battle">Sea battle</string>
+    <string name="live_sea_battle_hint">Hide your fleet on the phone, then take turns firing at each other\'s sea: the backpack shows every hit, miss and sunk ship for everyone to see. Play the phone, or pass the phone between two players: it asks who is holding it before showing a fleet.</string>
 </resources>
