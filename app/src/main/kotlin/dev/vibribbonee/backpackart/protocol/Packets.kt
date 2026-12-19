@@ -72,6 +72,20 @@ object Packets {
     fun stopwatch() = set(0x33, 2, 2, 0)
     /** Switches to one of the games the backpack runs itself. Read from LOY PLAY: 0 is Tetris, 1 Snake. */
     fun game(id: Int) = set(0x30, 1, 0x80 or id)
+    /** Live drawing, where the phone draws and the backpack only shows. Seen on hardware. */
+    fun liveDrawing() = game(0x10)
+    /** Paints one colour over a box, x1 and y1 included. */
+    fun liveFill(rgb: Int, x0: Int, y0: Int, x1: Int, y1: Int) =
+        Command(TYPE_SET, bytes(0x32, 13, 1) + colour(rgb) + le16(x0) + le16(y0) + le16(x1) + le16(y1))
+    /**
+     * Paints one colour where [mask] has a 1, and leaves the rest of the box alone. The mask goes row by row, highest
+     * bit first; boxes are kept a whole number of bytes wide, so it does not matter whether a row starts a new byte.
+     */
+    fun liveMask(rgb: Int, x0: Int, y0: Int, x1: Int, y1: Int, mask: ByteArray): Command {
+        val body = bytes(0) + colour(rgb) + le16(x0) + le16(y0) + le16(x1) + le16(y1) + mask
+        return Command(TYPE_SET, bytes(0x32) + length(body.size) + body)
+    }
+    private fun colour(rgb: Int) = bytes(rgb shr 16 and 0xFF, rgb shr 8 and 0xFF, rgb and 0xFF, 0)
     /** A button of the game on show. */
     fun gameKey(key: GameKey) = set(0x30, 1, key.code)
     fun setPassword(password: String): Command {

@@ -13,6 +13,8 @@ sealed interface Pin {
     data class Stopwatch(val start: Long) : Pin
     /** A game the backpack runs itself; the phone is the gamepad. A new [round] starts it again. */
     data class Game(val game: Games, val round: Long) : Pin
+    /** A game the phone runs and draws on the backpack, LED by LED. */
+    data class Live(val game: dev.vibribbonee.backpackart.play.LiveGames, val setup: dev.vibribbonee.backpackart.play.Setup, val round: Long) : Pin
 }
 
 /** The games the backpack has built in, by their number. */

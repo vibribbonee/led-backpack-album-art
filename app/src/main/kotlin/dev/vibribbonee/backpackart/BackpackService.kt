@@ -115,6 +115,7 @@ class BackpackService : Service() {
             scope.launch { for (a in actions) perform(a) }
             // Game buttons go straight to the backpack. Presses it cannot keep up with are dropped, not queued.
             scope.launch { for (k in keys) quietly { if (link.state.value is LinkState.Ready) link.request(Packets.gameKey(k)) } }
+            scope.launch(oneAtATime) { playLive() }
         }
         return START_STICKY
     }
@@ -375,6 +376,38 @@ class BackpackService : Service() {
 
     private suspend fun listPrograms() = director.programs().let { all -> Log.i(TAG, "Programs: ${all.groupingBy { it.kind }.eachCount()}"); store.now.address?.let { programs.tidy(it, all.map(Program::key).toSet()) }; _status.update { it.copy(programs = all) } }
 
+    /** Live games change their state from taps and from the frame loop, so both run on one thread at a time. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val oneAtATime = Dispatchers.Default.limitedParallelism(1)
+
+    /** Runs the pinned live game: input as it comes, a frame every [FRAME_MS], and only the changed LEDs sent. */
+    private suspend fun playLive() = pinned.map { it as? Pin.Live }.distinctUntilChanged().collectLatest { pin ->
+        _liveFrame.value = null
+        if (pin == null) return@collectLatest
+        val clock = { android.os.SystemClock.elapsedRealtime() }
+        val game = pin.game.make(kotlin.random.Random.Default, pin.setup, clock())
+        val screen = dev.vibribbonee.backpackart.play.Screen()
+        while (liveInput.tryReceive().isSuccess) Unit // taps meant for the last game
+        kotlinx.coroutines.coroutineScope {
+            launch { for (e in liveInput) game.input(e, clock()) }
+            var before: IntArray? = null
+            var entered = false
+            while (true) {
+                val t = clock()
+                game.tick(t); screen.clear(); game.draw(screen)
+                val frame = screen.pixels.copyOf()
+                _liveFrame.value = frame
+                if (link.state.value is LinkState.Ready) {
+                    try {
+                        if (!entered) { link.request(Packets.liveDrawing()); entered = true; before = null }
+                        before = if (link.burst(dev.vibribbonee.backpackart.play.LiveDiff.commands(before, frame))) frame else null
+                    } catch (e: CancellationException) { throw e } catch (_: Exception) { entered = false; before = null }
+                } else { entered = false; before = null }
+                delay((FRAME_MS - (clock() - t)).coerceAtLeast(5))
+            }
+        }
+    }
+
     private suspend fun quietly(block: suspend () -> Unit) = try { block() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
 
     /** The app to ask about in the notification, if the user wants that. */
@@ -425,7 +458,8 @@ class BackpackService : Service() {
             val before = _pinned.value
             _pinned.value = p
             if (p !is Pin.Picture && before is Pin.Picture) perform(Action.DropCover(Director.PINNED)) // its program, if it was too long for a preview
-            if (before is Pin.Game && p !is Pin.Game) press(GameKey.EXIT)
+            val playing = { q: Pin? -> q is Pin.Game || q is Pin.Live }
+            if (playing(before) && !playing(p)) press(GameKey.EXIT)
         }
         private val actions = Channel<Action>(Channel.BUFFERED)
 
@@ -433,6 +467,13 @@ class BackpackService : Service() {
         private val keys = Channel<GameKey>(4, BufferOverflow.DROP_OLDEST)
         /** A button of the game on show. */
         fun press(key: GameKey) { keys.trySend(key) }
+        private val liveInput = Channel<dev.vibribbonee.backpackart.play.Input>(64, BufferOverflow.DROP_OLDEST)
+        /** A tap, button or movement for the live game on show. */
+        fun play(e: dev.vibribbonee.backpackart.play.Input) { if (_pinned.value is Pin.Live) liveInput.trySend(e) }
+        private val _liveFrame = MutableStateFlow<IntArray?>(null)
+        /** What the live game on show looks like, for the phone's copy. */
+        val liveFrame: StateFlow<IntArray?> = _liveFrame
+        private const val FRAME_MS = 70L
         fun clearMessage() = _status.update { it.copy(message = null) }
 
         fun canRun(context: Context) =

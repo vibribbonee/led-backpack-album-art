@@ -28,31 +28,39 @@ import dev.vibribbonee.backpackart.Status
 import dev.vibribbonee.backpackart.ble.LinkState
 import dev.vibribbonee.backpackart.protocol.GameKey
 import dev.vibribbonee.backpackart.tr
+import dev.vibribbonee.backpackart.play.LiveGames
+import dev.vibribbonee.backpackart.play.Setup
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal fun Games.title() = tr(if (this == Games.TETRIS) R.string.game_tetris else R.string.game_snake)
 
-/** The backpack runs the game; this is its gamepad. While a game is on, covers wait. */
+/**
+ * Two kinds: the backpack's own games, with the phone as gamepad, and the phone's games, drawn LED by LED. While
+ * either is on, covers wait.
+ */
 @Composable
 internal fun GameTool(status: Status) {
     val pinned by BackpackService.pinned.collectAsState()
     val ready = status.link is LinkState.Ready
     val on = pinned as? Pin.Game
+    val live = pinned as? Pin.Live
     var game by rememberSaveable { mutableStateOf(on?.game ?: Games.TETRIS) }
+    var liveGame by rememberSaveable { mutableStateOf(live?.game) }
+    var vsPhone by rememberSaveable { mutableStateOf(live?.setup?.vsPhone ?: true) }
+    var tricky by rememberSaveable { mutableStateOf(live?.setup?.tricky ?: true) }
     val view = LocalView.current
-    DisposableEffect(on != null) {
-        view.keepScreenOn = on != null // a game is no time for the phone to lock
+    DisposableEffect(on != null || live != null) {
+        view.keepScreenOn = on != null || live != null // a game is no time for the phone to lock
         onDispose { view.keepScreenOn = false }
     }
 
     if (!ready) Hint(tr(R.string.these_run_on_the_backpack_so_they_need_o))
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        Games.entries.forEachIndexed { i, g ->
-            SegmentedButton(game == g, { game = g; if (on != null) BackpackService.pin(Pin.Game(g, System.currentTimeMillis())) },
-                SegmentedButtonDefaults.itemShape(i, Games.entries.size)) { Text(g.title()) }
-        }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Games.entries.forEach { g -> FilterChip(liveGame == null && game == g, { game = g; liveGame = null }, { Text(g.title()) }) }
+        LiveGames.entries.forEach { g -> FilterChip(liveGame == g, { liveGame = g }, { Text(g.title()) }) }
     }
+    liveGame?.let { g -> return LiveTool(g, live, ready, vsPhone, tricky, { vsPhone = it }, { tricky = it }) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ BackpackService.pin(Pin.Game(game, System.currentTimeMillis())) }, Modifier.weight(1f), enabled = ready) {
             Text(if (on?.game == game) tr(R.string.start_over) else tr(R.string.game_play))
@@ -64,6 +72,26 @@ internal fun GameTool(status: Status) {
         OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
     }
     Hint(tr(R.string.game_hint))
+}
+
+@Composable
+private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boolean, tricky: Boolean, setVs: (Boolean) -> Unit, setTricky: (Boolean) -> Unit) {
+    val playing = live?.game == g
+    fun start(vs: Boolean = vsPhone, tr: Boolean = tricky) = BackpackService.pin(Pin.Live(g, Setup(vs, tr), System.currentTimeMillis()))
+    Hint(g.hint())
+    if (g.canVsPhone) SwitchRow(tr(R.string.live_vs_phone), vsPhone) { setVs(it); if (playing) start(vs = it) }
+    if (g.hasTricks) SwitchRow(tr(if (g == LiveGames.SIMON) R.string.live_words else R.string.live_fake_outs), tricky) { setTricky(it); if (playing) start(tr = it) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button({ start() }, Modifier.weight(1f)) { Text(if (playing) tr(R.string.start_over) else tr(R.string.game_play)) }
+        if (playing) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
+    }
+    if (playing) LiveControls(g, live!!.setup.vsPhone)
+    if (!ready) Hint(tr(R.string.live_without_backpack))
+}
+
+@Composable
+private fun SwitchRow(label: String, on: Boolean, change: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Text(label, Modifier.weight(1f)); Switch(on, change)
 }
 
 /** A D-pad on the left and, for Tetris, the round turn button on the right, as on LOY PLAY's gamepad. */

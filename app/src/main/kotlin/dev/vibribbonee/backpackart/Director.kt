@@ -108,6 +108,7 @@ class Director(
             w.pinned is Pin.Countdown -> run(w.pinned, Packets.countdown(((w.pinned.end - clock() + 500) / 1000).toInt().coerceAtLeast(0)))
             w.pinned is Pin.Stopwatch -> run(w.pinned, Packets.stopwatch())
             w.pinned is Pin.Game -> run(w.pinned, Packets.game(w.pinned.game.id), Packets.gameKey(GameKey.START))
+            w.pinned is Pin.Live -> run(w.pinned) // the service draws it; this only keeps covers away
             w.dark -> show(PanelPicture.black(w.size.first, w.size.second), w.gamma, Showing.BLANK)
             w.song == null -> showIdle(w)
             else -> showCover(w)

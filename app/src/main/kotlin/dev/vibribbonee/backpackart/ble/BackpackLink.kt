@@ -181,6 +181,28 @@ class BackpackLink(private val context: Context) {
         commands.drop(1 + rest.size).forEach { exchange(it) }
     }
 
+    /**
+     * Live drawing: the packets go out back to back and the answers are counted after, as waiting for each would
+     * halve the frame rate. False when an answer is missing, so the caller can draw everything again.
+     */
+    suspend fun burst(commands: List<Packets.Command>): Boolean = lock.withLock {
+        if (commands.isEmpty()) return@withLock true
+        val s = session ?: throw BackpackException("Not connected")
+        s.highSpeed(true)
+        try {
+            val first = sno
+            repeat(commands.size) { nextSno() }
+            commands.forEachIndexed { i, c -> s.write(c.frame((first + i) and 0xFFFF)) }
+            var left = commands.size
+            withTimeoutOrNull(1500) {
+                while (left > 0) { val r = s.receive(); if (!r.unsolicited && ((r.sno - first) and 0xFFFF) < commands.size) left-- }
+            }
+            left == 0
+        } finally {
+            s.highSpeed(false)
+        }
+    }
+
     private fun check(r: Reply) {
         if (r.error != null && r.error != Reply.HARMLESS) throw BackpackException("The backpack refused a command (${r.error})", r.error)
     }

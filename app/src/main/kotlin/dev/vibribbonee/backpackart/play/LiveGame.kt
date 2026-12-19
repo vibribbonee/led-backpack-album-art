@@ -1,0 +1,44 @@
+package dev.vibribbonee.backpackart.play
+
+import kotlin.random.Random
+
+/** What the phone gives a game. Players are 0 and 1. */
+sealed interface Input {
+    /** A thumb on a player's half of the screen, and off again. */
+    data class Down(val player: Int) : Input
+    data class Up(val player: Int) : Input
+    /** A tap on the phone's copy of the backpack, in LEDs. */
+    data class Touch(val x: Int, val y: Int) : Input
+    /** A numbered button: a turn (0 left, 1 right) or a colour. */
+    data class Button(val player: Int, val button: Int) : Input
+    /** How far the phone turned since last time, in radians: aiming. */
+    data class Aim(val dx: Float, val dy: Float) : Input
+    /** Which way is down, from the phone's gravity sensor, in m/s². */
+    data class Tilt(val x: Float, val y: Float) : Input
+}
+
+/** Which buttons the phone shows. */
+enum class Controls { HALVES, TOUCH, TURNS, COLOURS, AIM, TILT }
+
+/** A game the phone runs and draws on the backpack. No Android in it, so each can be tested on its own. */
+abstract class LiveGame(protected val random: Random) {
+    abstract fun input(e: Input, now: Long)
+    open fun tick(now: Long) {}
+    abstract fun draw(s: Screen)
+}
+
+/** How a game is set up before it starts. */
+data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true)
+
+enum class LiveGames(val controls: Controls, val canVsPhone: Boolean = false, val hasTricks: Boolean = false, val make: (Random, Setup, Long) -> LiveGame) {
+    REACTION(Controls.HALVES, hasTricks = true, make = { r, s, t -> ReactionDuel(r, s.tricky, t) }),
+    QUICK_DRAW(Controls.HALVES, hasTricks = true, make = { r, s, t -> QuickDraw(r, s.tricky, t) }),
+    TUG_OF_WAR(Controls.HALVES, make = { r, _, t -> TugOfWar(r, t) }),
+    CYCLES(Controls.TURNS, canVsPhone = true, make = { r, s, t -> LightCycles(r, s.vsPhone, t) }),
+    TIC_TAC_TOE(Controls.TOUCH, canVsPhone = true, make = { r, s, _ -> TicTacToe(r, s.vsPhone) }),
+    FOUR_IN_A_ROW(Controls.TOUCH, canVsPhone = true, make = { r, s, _ -> FourInARow(r, s.vsPhone) }),
+    SIMON(Controls.COLOURS, hasTricks = true, make = { r, s, t -> Simon(r, s.tricky, t) }),
+    MOLES(Controls.TOUCH, make = { r, _, t -> Moles(r, t) }),
+    TARGETS(Controls.AIM, make = { r, _, t -> Targets(r, t) }),
+    MAZE(Controls.TILT, make = { r, _, t -> Maze(r, t) }),
+}
