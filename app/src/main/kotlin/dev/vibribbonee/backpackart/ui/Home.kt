@@ -46,7 +46,8 @@ internal fun ColumnScope.Home(
     val updater = remember { Updater.get(context) }
     val update by updater.status.collectAsState()
     val main = if (s.activeBackpack == null && s.hasDisplay) matrix else status
-    PanelPreview(remember(main.picture, s.gamma) { main.picture?.asSeen(s.gamma) }, main.progress)
+    // Nothing to preview until a display is chosen: the setup below comes first.
+    if (s.hasDisplay) PanelPreview(remember(main.picture, s.gamma) { main.picture?.asSeen(s.gamma) }, main.progress)
     if (s.activeBackpack != null) ConnectionStatus(s, status, track)
     if (s.activeMatrix != null) MatrixConnection(s, matrix, track)
     if (!s.hasDisplay) {

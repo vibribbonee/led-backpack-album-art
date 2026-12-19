@@ -540,4 +540,6 @@
     <string name="live_own_faces">Use my own pictures</string>
     <string name="live_own_faces_count">%1$d own pictures</string>
     <string name="live_own_faces_clear">Clear</string>
+    <string name="change_password">Change password</string>
+    <string name="brightness_off">Off</string>
 </resources>

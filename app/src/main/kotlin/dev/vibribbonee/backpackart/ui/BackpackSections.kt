@@ -31,7 +31,10 @@ internal fun Brightness(ready: LinkState.Ready, s: Settings, status: Status) {
     val now = if (ready.on) ready.brightness else 0
     var level by remember(now) { mutableFloatStateOf(now.toFloat()) }
     Column {
-        Text(tr(R.string.brightness))
+        Row(Modifier.fillMaxWidth()) {
+            Text(tr(R.string.brightness), Modifier.weight(1f))
+            Text(if (level.roundToInt() == 0) tr(R.string.brightness_off) else "${level.roundToInt() * 100 / 15}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (s.dayOn) {
             val until = status.handUntil
             if (until == null) Hint(if (s.day.levelAt(nowMinute()) == 0) tr(R.string.dark_at_this_time_of_day_move_the_slider) else tr(R.string.follows_the_time_of_day))
@@ -72,20 +75,23 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
     var typed by remember(locked) { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
+    var changing by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Heading(tr(R.string.password))
         if (!locked) Text(if (s.password.isEmpty()) tr(R.string.stops_other_people_from_changing_your_ba) else tr(R.string.your_backpack_asks_every_app_for_a_passw))
-        if (locked || s.password.isEmpty()) {
+        if (locked || s.password.isEmpty() || changing) {
             OutlinedTextField(typed, { v -> typed = v.filter { it in '0'..'9' }.take(6) }, label = { Text(tr(R.string.n_6_digits)) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = { TextButton({ visible = !visible }) { Text(if (visible) tr(R.string.hide) else tr(R.string.show)) } })
             Button({ if (locked) store.update { it.copy(password = typed) } else confirm = true }, enabled = typed.length == 6) {
-                Text(if (locked) tr(R.string.unlock) else tr(R.string.set_password))
+                Text(if (locked) tr(R.string.unlock) else if (changing) tr(R.string.change_password) else tr(R.string.set_password))
             }
+            if (changing) TextButton({ changing = false; typed = "" }) { Text(tr(R.string.cancel)) }
         } else {
             if (visible) Text(s.password, style = MaterialTheme.typography.headlineSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ changing = true }) { Text(tr(R.string.change_password)) }
                 OutlinedButton({ BackpackService.perform(Action.RemovePassword) }) { Text(tr(R.string.remove_password)) }
                 TextButton({ visible = !visible }) { Text(if (visible) tr(R.string.hide_password) else tr(R.string.show_password)) }
             }
@@ -95,7 +101,7 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
         onDismissRequest = { confirm = false },
         title = { Text(tr(R.string.set_password_2, typed)) },
         text = { Text(tr(R.string.write_it_down_there_is_no_known_way_to_r)) },
-        confirmButton = { TextButton({ confirm = false; BackpackService.perform(Action.SetPassword(typed)); typed = "" }) { Text(tr(R.string.set_password)) } },
+        confirmButton = { TextButton({ confirm = false; BackpackService.perform(Action.SetPassword(typed)); typed = ""; changing = false }) { Text(tr(R.string.set_password)) } },
         dismissButton = { TextButton({ confirm = false }) { Text(tr(R.string.cancel)) } },
     )
 }

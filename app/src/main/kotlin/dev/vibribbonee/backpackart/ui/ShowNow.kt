@@ -182,11 +182,14 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
         delay(150) // not for every letter
         value = if (text.isBlank()) null else withContext(Dispatchers.Default) { TextPicture.draw(text.trim(), colour, effect, size.first, size.second) }
     }
-    Stage(words, s, status, canShow)
+    // The text field right under the preview, so you see what you type; the buttons come after the choices.
+    PanelPreview(remember(words, s.gamma) { words?.asSeen(s.gamma) }, status.progress, 240.dp)
     OutlinedTextField(text, { text = it.take(100) }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.text)) })
     if (effect != TextEffect.RAINBOW) Colours(colour) { colour = it }
     Effects(TextEffect.entries, effect) { effect = it }
     if (effect != TextEffect.STILL) SlowHint()
+    val pinned by BackpackService.pinned.collectAsState()
+    Buttons(words, status, canShow, (pinned as? Pin.Picture)?.picture === words && words != null, keep = true)
 }
 
 @Composable
