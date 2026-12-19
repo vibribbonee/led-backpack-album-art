@@ -73,7 +73,7 @@ internal fun duelNews(player: Int, score: IntArray, round: Int, fault: Int, show
 internal const val FIRST_TO_WIN = 5
 
 /** How a game is set up before it starts. */
-data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1, /** Players sharing this phone, for games played on its halves or corners. */ val seats: Int = 2, /** A word someone typed for the others to guess. */ val word: String? = null, /** Pictures of the player's own for the crowd. */ val faces: List<Face> = emptyList(), /** For light patterns run live: their colour. */ val colour: Int = 0x2070FF)
+data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1, /** Players sharing this phone, for games played on its halves or corners. */ val seats: Int = 2, /** A word someone typed for the others to guess. */ val word: String? = null, /** Pictures of the player's own for the crowd. */ val faces: List<Face> = emptyList(), /** For light patterns run live: their colour. */ val colour: Int = 0x2070FF, /** For the Game of Life: LEDs per cell side. */ val scale: Int = 1)
 
 /** A picture for the crowd: [small] is [Face.SMALL] square for the phone, [big] [Face.BIG] square for the backpack. */
 class Face(val small: IntArray, val big: IntArray) {
@@ -114,7 +114,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     SPOT_THE_DIFFERENCE(Controls.CROWD, "SPOT THE DIFF", listOf("THE PHONE HAS", "FIVE CHANGES", "TAP THEM"), make = { r, _, t -> SpotTheDifference(r, t) }),
     MEMORY(Controls.CROWD, "MEMORY PAIRS", listOf("TURN CARDS ON", "THE PHONE, LOOK", "UP TO SEE THEM"), make = { r, _, _ -> MemoryPairs(r) }),
     SLIDING_PUZZLE(Controls.CROWD, "SLIDING PUZZLE", listOf("SLIDE THE TILES", "TO MAKE THE", "PICTURE"), make = { r, _, _ -> SlidingPuzzle(r) }),
-    LIFE(Controls.CROWD, "GAME OF LIFE", listOf("CELLS LIVE ON", "WITH 2 OR 3", "TAP TO SOW"), make = { r, s, t -> Life(r, s.colour, t) }),
+    LIFE(Controls.CROWD, "GAME OF LIFE", listOf("CELLS LIVE ON", "WITH 2 OR 3", "TAP TO SOW"), make = { r, s, t -> Life(r, s.colour, t, s.scale) }),
     EIGHTS(Controls.CARDS, "EIGHTS", listOf("MATCH COLOUR", "OR NUMBER", "8 IS WILD"), canVsPhone = true, seats = 4, make = { r, s, _ ->
         // Friends with phones of their own each hold their hand; otherwise one phone goes round, or plays against the phone.
         val own = s.players > 1

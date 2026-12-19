@@ -165,6 +165,7 @@ private fun Effects(all: List<TextEffect>, chosen: TextEffect, choose: (TextEffe
 private fun LightTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>) {
     var pattern by rememberSaveable { mutableStateOf(Pattern.RAINBOW) }
     var colour by rememberSaveable { mutableIntStateOf(0x2070FF) }
+    var scale by rememberSaveable { mutableIntStateOf(2) }
     val used = if (pattern.takesColour) colour else 0
     // Life runs live from the phone, so it never repeats; the others are a loop the backpack plays by itself.
     val live = pattern == Pattern.LIFE && s.backpacks
@@ -175,10 +176,19 @@ private fun LightTool(s: Settings, status: Status, canShow: Boolean, size: Pair<
         val frame by BackpackService.liveFrame.collectAsState()
         PanelPreview(if (running) frame?.let { f -> PanelPicture(64, 64, listOf(dev.vibribbonee.backpackart.image.GifEncoder.Frame(f.copyOf(), 1000))) } else p?.asSeen(s.gamma), null, 240.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ BackpackService.pin(Pin.Live(dev.vibribbonee.backpackart.play.LiveGames.LIFE, dev.vibribbonee.backpackart.play.Setup(intro = false, colour = colour), System.currentTimeMillis())) }, Modifier.weight(1f), enabled = canShow) {
+            Button({ BackpackService.pin(Pin.Live(dev.vibribbonee.backpackart.play.LiveGames.LIFE, dev.vibribbonee.backpackart.play.Setup(intro = false, colour = colour, scale = scale), System.currentTimeMillis())) }, Modifier.weight(1f), enabled = canShow) {
                 Text(if (running) tr(R.string.start_over) else tr(R.string.show_now))
             }
             if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr(R.string.life_cell_size), Modifier.weight(1f))
+            SingleChoiceSegmentedButtonRow {
+                listOf(1, 2, 4).forEachIndexed { i, n -> SegmentedButton(scale == n, {
+                    scale = n
+                    if (running) BackpackService.pin(Pin.Live(dev.vibribbonee.backpackart.play.LiveGames.LIFE, dev.vibribbonee.backpackart.play.Setup(intro = false, colour = colour, scale = n), System.currentTimeMillis()))
+                }, SegmentedButtonDefaults.itemShape(i, 3)) { Text("$n") } }
+            }
         }
         Hint(tr(R.string.life_live_hint))
     } else Stage(p, s, status, canShow)

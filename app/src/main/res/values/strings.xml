@@ -566,4 +566,5 @@
     <string name="live_sliding_hint">The finished picture is on the backpack; the mixed-up tiles are on your phone. Tap a tile next to the gap to slide it.</string>
     <string name="live_life_hint">Conway\'s Game of Life, worked out live on your phone: a cell lives on with two or three neighbours, and an empty one comes alive with three. It never repeats; when it settles down, new life is sown. Tap the picture on your phone to sow some yourself.</string>
     <string name="life_live_hint">Runs live from your phone and never repeats, so keep the app connected. In the Games list you can also tap to sow new life.</string>
+    <string name="life_cell_size">LEDs per cell</string>
 </resources>

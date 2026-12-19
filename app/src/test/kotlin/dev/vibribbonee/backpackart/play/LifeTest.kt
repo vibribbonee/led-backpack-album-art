@@ -25,6 +25,17 @@ class LifeTest {
         assertTrue(g.cells.count { it } > 30)
     }
 
+    @Test fun biggerCells() {
+        val g = Life(Random(4), 0xFFFFFF, 0, scale = 4)
+        assertEquals(16, g.w); assertEquals(256, g.cells.size)
+        g.cells.fill(false); g.cells[0] = true
+        val s = Screen(); g.draw(s)
+        assertEquals(16, s.pixels.count { it == 0xFFFFFF }) // one cell is 4 × 4 LEDs
+        g.input(Input.Touch(63, 63), 0); assertTrue(g.cells[255] || g.cells.count { it } > 1)
+        var t = 0L; repeat(300) { t += Life.STEP_MS; g.tick(t) }
+        assertTrue(g.cells.count { it } > 0)
+    }
+
     @Test fun aTapSows() {
         val g = Life(Random(3), 0xFFFFFF, 0)
         g.cells.fill(false)
