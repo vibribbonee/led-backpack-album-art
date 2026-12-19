@@ -49,35 +49,43 @@ import java.time.LocalDateTime
 
 private val COLOURS = listOf(tr(R.string.white) to 0xFFFFFF, tr(R.string.red) to 0xFF2020, tr(R.string.orange) to 0xFF8000, tr(R.string.yellow) to 0xFFE000, tr(R.string.green) to 0x20E040, tr(R.string.blue) to 0x2070FF, tr(R.string.pink) to 0xFF40B0)
 
-private enum class Tool(@StringRes private val res: Int) { TEXT(R.string.text), LIBRARY(R.string.library), FILE(R.string.picture), LIGHT(R.string.light), DRAW(R.string.draw), CLOCK(R.string.clock), SCORE(R.string.scoreboard), TIMER(R.string.timer), FUN(R.string.chance), QR(R.string.qr_code), GAME(R.string.games); val title get() = tr(res) }
+/** The things in the Make tab, each with a symbol and a line about it. */
+internal enum class MakeTool(@StringRes private val res: Int, val symbol: String, @StringRes private val about: Int) {
+    TEXT(R.string.text, "🔤", R.string.make_text), LIBRARY(R.string.library, "😀", R.string.make_library), FILE(R.string.picture, "🖼️", R.string.make_picture),
+    LIGHT(R.string.light, "✨", R.string.make_light), DRAW(R.string.draw, "✏️", R.string.make_draw), CLOCK(R.string.clock, "🕒", R.string.make_clock),
+    SCORE(R.string.scoreboard, "🔢", R.string.make_score), TIMER(R.string.timer, "⏱️", R.string.make_timer), FUN(R.string.chance, "🎲", R.string.make_chance),
+    QR(R.string.qr_code, "🔳", R.string.make_qr);
+    val title get() = tr(res)
+    val detail get() = tr(about)
+}
+
+/** Everything that can be made and shown, as tiles. Timers run on the backpack itself, so only with one. */
+@Composable
+internal fun MakeHub(s: Settings, open: (MakeTool) -> Unit) {
+    val pinned by BackpackService.pinned.collectAsState()
+    if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
+    TileGrid(MakeTool.entries.filter { it != MakeTool.TIMER || s.backpacks }) { t, m -> HubTile(t.symbol, t.title, t.detail, m) { open(t) } }
+}
 
 /** Puts something on the backpack right away. It stays until the user goes back to album art. */
 @Composable
-internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: SettingsStore) {
+internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: SettingsStore, tool: MakeTool) {
     val backpack = status.link as? LinkState.Ready
     val ready = backpack ?: matrix.link as? LinkState.Ready // made for the larger one; the panel makes it fit
-    var tool by rememberSaveable { mutableStateOf(Tool.TEXT) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        // Wrapped, not scrolled: a scrolling row hid Clock, Scoreboard and Timer past the edge without a hint.
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Timers run on the backpack itself.
-            // Games stay: a phone without a backpack can still join a friend's.
-            for (t in Tool.entries) if (t != Tool.TIMER || s.backpacks) FilterChip(tool == t, { tool = t }, { Text(t.title) })
-        }
         if (ready == null) Hint(tr(R.string.connect_your_backpack_or_led_panel_to_sh))
         val size = (ready?.width ?: 64) to (ready?.height ?: 64)
         when (tool) {
-            Tool.TEXT -> TextTool(s, status, ready != null, size)
-            Tool.LIBRARY -> LibraryTool(s, status, ready != null, size)
-            Tool.LIGHT -> LightTool(s, status, ready != null, size)
-            Tool.FILE -> FileTool(s, status, ready != null, size, store)
-            Tool.DRAW -> DrawTool(s, status, ready != null, size)
-            Tool.CLOCK -> ClockTool(s, status, ready != null, size, store)
-            Tool.SCORE -> ScoreTool(s, ready != null, size)
-            Tool.TIMER -> TimerTool(status)
-            Tool.GAME -> GameTool(status)
-            Tool.FUN -> ChanceTool(s, status, ready != null, size)
-            Tool.QR -> QrTool(s, status, ready != null, size)
+            MakeTool.TEXT -> TextTool(s, status, ready != null, size)
+            MakeTool.LIBRARY -> LibraryTool(s, status, ready != null, size)
+            MakeTool.LIGHT -> LightTool(s, status, ready != null, size)
+            MakeTool.FILE -> FileTool(s, status, ready != null, size, store)
+            MakeTool.DRAW -> DrawTool(s, status, ready != null, size)
+            MakeTool.CLOCK -> ClockTool(s, status, ready != null, size, store)
+            MakeTool.SCORE -> ScoreTool(s, ready != null, size)
+            MakeTool.TIMER -> TimerTool(status)
+            MakeTool.FUN -> ChanceTool(s, status, ready != null, size)
+            MakeTool.QR -> QrTool(s, status, ready != null, size)
         }
     }
 }

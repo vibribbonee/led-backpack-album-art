@@ -84,3 +84,11 @@ Data is either a GIF file as it is, or this format:
 | 15 | Pixels, R G B, from the top left |
 
 Without `HS`, wait for each reply before the next packet. With `HS`, wait for the first reply, then keep several packets in flight and resend those that get none.
+
+## LOY's picture library (optional, their server)
+
+Read from LOY SPACE 1.2.19, not yet tried. Requests are form posts to `https://wxbtapp-cdn.popled.cn/<name>`. Skipping sign-in, LOY SPACE logs in as a tourist: `login` with `user` (it uses the phone's device ID; this app uses a made-up one) and `pwd` = MD5 of the same; status 202 means unknown, then `register` with the same fields. The reply's `data` has `userid` and `key`. Every later request adds `userid`, `ts` (milliseconds) and `token`: MD5 of the fields sorted by name as `name=value&`, empty ones left out, then `key=<key>`. Status 101 to 103: log in again.
+
+- `query_material_count_groupby_tags`: `w`, `h`, `lang` (1 Chinese, 2 other), `shape` (1 round panels). Categories.
+- `query_material_list`: `page_count`, `page_index`, `w`, `h`, `type`, `tags`, `sort`, `lang`. Items have `id`, `url` (the file), `name_en`, `m_name`. LOY SPACE swaps `https://lmq6store.popled.cn` for `https://store-cdn.popled.cn` in every answer.
+

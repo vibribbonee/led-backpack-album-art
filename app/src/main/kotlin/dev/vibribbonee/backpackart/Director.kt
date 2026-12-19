@@ -218,6 +218,10 @@ class Director(
         try {
             if (file.size <= Packets.MAX_PREVIEW) { send(p, gamma, Showing.COVER); return true }
             val keys = storedKeys()
+            // Sparing the storage: play what is already saved, else only as much as fits in a preview.
+            if (memory.now.spareStorage && keys.values.none { it.startsWith(keyStart(COVER, name)) && it.copyOfRange(it.size - 8, it.size).contentEquals(digest) }) {
+                send(shortened(p, gamma), gamma, Showing.COVER); return true
+            }
             val about = keyStart(COVER, name)
             // The same animation may already be saved for another song: Apple's moving covers belong to the album.
             // Playing that one spares the backpack's storage a write and the user ten seconds of sending.
@@ -329,8 +333,19 @@ class Director(
         memory.update { it.copy(defaultSlot = null) }
     }
 
+    /** The longest start of [p] that fits in a preview, which the backpack does not keep in storage. */
+    internal fun shortened(p: PanelPicture, gamma: Float): PanelPicture {
+        var lo = 1; var hi = p.frames.size
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (PanelPicture(p.width, p.height, p.frames.take(mid)).encode(gamma).size <= Packets.MAX_PREVIEW) lo = mid else hi = mid - 1
+        }
+        return PanelPicture(p.width, p.height, p.frames.take(lo))
+    }
+
     private suspend fun store(slot: Int, p: PanelPicture, file: ByteArray, key: ByteArray, stay: Boolean) {
         panel.send(Packets.store(slot, p.width, p.height, file, key, stay)) { f -> status.update { it.copy(progress = f) } }
+        memory.update { it.copy(storageWrites = it.storageWrites + 1) }
         keys?.put(slot, key)
         keep(key.hex(), p)
     }

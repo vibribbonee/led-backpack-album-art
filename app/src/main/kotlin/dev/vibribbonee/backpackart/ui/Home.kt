@@ -79,15 +79,23 @@ internal fun ColumnScope.Home(
     val pinned by BackpackService.pinned.collectAsState()
     if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
 
-    Group(null) {
-        PageRow(Page.SHOW.title, if (pinned != null) tr(R.string.on_show_now) else tr(R.string.text_emoji_pictures_light_a_clock_and_mo)) { open(Page.SHOW) }
-        val own by remember { OwnCoverStore.get(context) }.flow.collectAsState()
+    // Today's song may want a cover of the user's own.
+    val own by remember { OwnCoverStore.get(context) }.flow.collectAsState()
+    if (s.hasDisplay) Group(null) {
         PageRow(Page.OWN.title, when {
             track == null || OwnCover.songKey(track) == null -> if (own.isEmpty()) tr(R.string.play_a_song_to_choose_one) else tr(R.string.n_saved, own.size)
             OwnCover.find(own, track) != null -> tr(R.string.in_use_for, track.title)
             else -> tr(R.string.choose_one_for, track.title)
         }) { open(Page.OWN) }
     }
+}
+
+/** Everything that is set once, by subject. */
+@Composable
+internal fun ColumnScope.SettingsHub(s: Settings, status: Status, open: (Page) -> Unit) {
+    val context = LocalContext.current
+    val updater = remember { Updater.get(context) }
+    val update by updater.status.collectAsState()
     Group(tr(R.string.album_art)) {
         PageRow(Page.APPS.title, remember(s) { s.appsSummary(context) }) { open(Page.APPS) }
         PageRow(Page.ONLINE.title, when {
@@ -98,6 +106,7 @@ internal fun ColumnScope.Home(
         }) { open(Page.ONLINE) }
         PageRow(Page.LOOK.title, s.lookSummary()) { open(Page.LOOK) }
         PageRow(Page.IDLE.title, s.idleSummary()) { open(Page.IDLE) }
+        PageRow(Page.OWN.title, tr(R.string.settings_own_covers)) { open(Page.OWN) }
     }
     Group(tr(R.string.display)) {
         PageRow(Page.DISPLAYS.title, listOfNotNull(tr(R.string.backpack).takeIf { s.activeBackpack != null }, tr(R.string.led_panel).takeIf { s.activeMatrix != null }).joinToString(tr(R.string.list_and)).ifEmpty { tr(R.string.none_chosen_yet) }) { open(Page.DISPLAYS) }

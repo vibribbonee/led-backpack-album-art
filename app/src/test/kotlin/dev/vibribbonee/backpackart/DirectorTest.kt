@@ -186,6 +186,19 @@ class DirectorTest {
         assertEquals(0, backpack.flashes)
     }
 
+    @Test fun `sparing the storage cuts a long animation short instead of saving it`() = runTest {
+        memory.now = memory.now.copy(spareStorage = true)
+        covers.animated = large(1)
+        director.update(playing("One"))
+        assertEquals("nothing saved", 0, backpack.keys.size)
+        assertEquals(0, memory.now.storageWrites)
+        memory.now = memory.now.copy(spareStorage = false)
+        covers.animated = large(2)
+        director.update(playing("Two"))
+        assertEquals(1, backpack.keys.size)
+        assertEquals("counted", 1, memory.now.storageWrites)
+    }
+
     @Test fun `songs of one album share their saved moving cover`() = runTest {
         covers.animated = large(1)
         director.update(playing("One"))

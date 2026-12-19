@@ -35,46 +35,48 @@ import kotlinx.coroutines.launch
 
 internal fun Games.title() = tr(if (this == Games.TETRIS) R.string.game_tetris else R.string.game_snake)
 
-/**
- * Two kinds: the backpack's own games, with the phone as gamepad, and the phone's games, drawn LED by LED. While
- * either is on, covers wait.
- */
+/** The screen stays on while a game is on: a game is no time for the phone to lock. */
 @Composable
-internal fun GameTool(status: Status) {
-    val pinned by BackpackService.pinned.collectAsState()
-    val ready = status.link is LinkState.Ready
-    val on = pinned as? Pin.Game
-    val live = pinned as? Pin.Live
-    var game by rememberSaveable { mutableStateOf(on?.game ?: Games.TETRIS) }
-    var liveGame by rememberSaveable { mutableStateOf(live?.game) }
-    var vsPhone by rememberSaveable { mutableStateOf(live?.setup?.vsPhone ?: true) }
-    var tricky by rememberSaveable { mutableStateOf(live?.setup?.tricky ?: true) }
+internal fun KeepScreenOn(on: Boolean) {
     val view = LocalView.current
-    DisposableEffect(on != null || live != null) {
-        view.keepScreenOn = on != null || live != null // a game is no time for the phone to lock
+    DisposableEffect(on) {
+        view.keepScreenOn = on
         onDispose { view.keepScreenOn = false }
     }
+}
 
-    PartyCard(ready)
+/** One of the backpack's own games, with the phone as its gamepad. */
+@Composable
+internal fun BackpackGamePage(game: Games, status: Status) {
+    val pinned by BackpackService.pinned.collectAsState()
+    val ready = status.link is LinkState.Ready
+    val on = (pinned as? Pin.Game)?.takeIf { it.game == game }
+    KeepScreenOn(on != null)
     if (!ready) Hint(tr(R.string.these_run_on_the_backpack_so_they_need_o))
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Games.entries.forEach { g -> FilterChip(liveGame == null && game == g, { game = g; liveGame = null }, { Text(g.title()) }) }
-        LiveGames.entries.filter { !it.hidden }.forEach { g -> FilterChip(liveGame == g, { liveGame = g }, { Text(g.title()) }) }
-    }
-    // Each game starts with its own default for the extra switch.
-    LaunchedEffect(liveGame) { liveGame?.let { if (live?.game != it) tricky = it.tricksOn } }
-    liveGame?.let { g -> return LiveTool(g, live, ready, vsPhone, tricky, { vsPhone = it }, { tricky = it }) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ BackpackService.pin(Pin.Game(game, System.currentTimeMillis())) }, Modifier.weight(1f), enabled = ready) {
-            Text(if (on?.game == game) tr(R.string.start_over) else tr(R.string.game_play))
+            Text(if (on != null) tr(R.string.start_over) else tr(R.string.game_play))
         }
         if (on != null) OutlinedButton({ BackpackService.press(GameKey.PAUSE) }) { Text(tr(R.string.game_pause)) }
     }
     if (on != null) {
-        Gamepad(turn = on.game == Games.TETRIS)
+        Gamepad(turn = game == Games.TETRIS)
         OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
     }
     Hint(tr(R.string.game_hint))
+}
+
+/** A game the phone draws on the backpack: how it is played, its options, and Play. */
+@Composable
+internal fun LiveGamePage(g: LiveGames, status: Status) {
+    val pinned by BackpackService.pinned.collectAsState()
+    val live = (pinned as? Pin.Live)
+    val ready = status.link is LinkState.Ready
+    var vsPhone by rememberSaveable { mutableStateOf(live?.setup?.vsPhone ?: true) }
+    var tricky by rememberSaveable(g) { mutableStateOf(if (live?.game == g) live.setup.tricky else g.tricksOn) }
+    KeepScreenOn(live != null)
+    if (g.party || g == LiveGames.EIGHTS) PartyCard(ready)
+    LiveTool(g, live, ready, vsPhone, tricky, { vsPhone = it }, { tricky = it })
 }
 
 @Composable

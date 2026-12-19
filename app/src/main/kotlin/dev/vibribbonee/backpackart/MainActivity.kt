@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -40,6 +41,13 @@ import dev.vibribbonee.backpackart.ui.PictureLook
 import dev.vibribbonee.backpackart.ui.Programs
 import dev.vibribbonee.backpackart.ui.Heading
 import dev.vibribbonee.backpackart.ui.ShowNow
+import dev.vibribbonee.backpackart.ui.MakeHub
+import dev.vibribbonee.backpackart.ui.MakeTool
+import dev.vibribbonee.backpackart.ui.PlayHub
+import dev.vibribbonee.backpackart.ui.GamePage
+import dev.vibribbonee.backpackart.ui.GameChoice
+import dev.vibribbonee.backpackart.ui.SettingsHub
+import dev.vibribbonee.backpackart.ui.title
 import dev.vibribbonee.backpackart.ui.SupportedPanels
 import dev.vibribbonee.backpackart.ui.Toggle
 
@@ -62,6 +70,11 @@ class MainActivity : ComponentActivity() {
         Updater.get(this).opened()
         NowPlayingListener.lookAgain()
     }
+}
+
+private enum class Tab(val res: Int, val icon: Int) {
+    NOW(R.string.tab_now, R.drawable.ic_tab_now), PLAY(R.string.tab_play, R.drawable.ic_tab_play),
+    MAKE(R.string.tab_make, R.drawable.ic_tab_make), SETTINGS(R.string.tab_settings, R.drawable.ic_tab_settings),
 }
 
 private val PERMISSIONS = buildList {
@@ -97,36 +110,64 @@ private fun App(resumed: Int) {
 
     LaunchedEffect(status.message) { status.message?.let { snackbar.showSnackbar(it); BackpackService.clearMessage() } }
 
+    // Four tabs; each can open one page over itself, and back closes that page first.
+    var tab by rememberSaveable { mutableStateOf(Tab.NOW) }
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
-    BackHandler(page != null) { page = null }
-    val homeScroll = rememberScrollState()
+    var tool by rememberSaveable { mutableStateOf<MakeTool?>(null) }
+    var gameKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val game = GameChoice.of(gameKey)
+    val inner = when (tab) { Tab.NOW, Tab.SETTINGS -> page != null; Tab.MAKE -> tool != null; Tab.PLAY -> game != null }
+    fun back() { when (tab) { Tab.NOW, Tab.SETTINGS -> page = null; Tab.MAKE -> tool = null; Tab.PLAY -> gameKey = null } }
+    BackHandler(inner || tab != Tab.NOW) { if (inner) back() else tab = Tab.NOW }
+    val title = when (tab) {
+        Tab.NOW, Tab.SETTINGS -> page?.title
+        Tab.MAKE -> tool?.title
+        Tab.PLAY -> game?.title()
+    } ?: if (tab == Tab.NOW) tr(R.string.app_name) else tr(tab.res)
+    val scrolls = remember { Tab.entries.associateWith { ScrollState(0) } }
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text(page?.title ?: tr(R.string.app_name)) }, navigationIcon = {
-                if (page != null) IconButton({ page = null }) { Icon(painterResource(R.drawable.ic_back), tr(R.string.back)) }
+            TopAppBar(title = { Text(title) }, navigationIcon = {
+                if (inner) IconButton(::back) { Icon(painterResource(R.drawable.ic_back), tr(R.string.back)) }
             })
+        },
+        bottomBar = {
+            NavigationBar {
+                for (t in Tab.entries) NavigationBarItem(tab == t, {
+                    // Tapping the tab you are on goes back to its start.
+                    if (tab == t) back() else tab = t
+                }, { Icon(painterResource(t.icon), null) }, label = { Text(tr(t.res)) })
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { pad ->
-        // A page opens at its top; the home screen stays where it was.
-        val scroll = if (page == null) homeScroll else key(page) { rememberScrollState() }
+        // A tab keeps its place; a page opens at its top.
+        val scroll = if (!inner) scrolls.getValue(tab) else key(tab, page, tool, gameKey) { rememberScrollState() }
         Column(
-            Modifier.padding(pad).fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 32.dp),
+            Modifier.padding(pad).fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            when (page) {
-                null -> Home(settings, status, matrix, track, store, nearby, canSeeMusic, { choose(matrix = settings.activeBackpack == null && settings.hasDisplay) }) { page = it }
-                Page.SHOW -> ShowNow(settings, status, matrix, store)
-                Page.OWN -> OwnCoverPage(track, settings, status)
-                Page.DAY -> DayPage(settings, store)
-                Page.PROGRAMS -> Programs(settings, status)
-                Page.LOOK -> PictureLook(settings, status, track, store)
-                Page.APPS -> MusicApps(settings, store)
-                Page.IDLE -> DefaultPicture(settings, status, store)
-                Page.ONLINE -> OnlineCovers(settings, status, store)
-                Page.ABOUT -> About()
-                Page.BATTERY -> BatteryPage()
-                Page.DISPLAYS -> Displays(settings, status, matrix, track, store, ::choose) { BackpackService.start(context) }
+            val open: (Page) -> Unit = { page = it }
+            when {
+                tab == Tab.MAKE && tool != null -> ShowNow(settings, status, matrix, store, tool!!)
+                tab == Tab.MAKE -> MakeHub(settings) { tool = it }
+                tab == Tab.PLAY && game != null -> GamePage(game, status)
+                tab == Tab.PLAY -> PlayHub(status) { gameKey = it.key }
+                page != null -> when (page!!) {
+                    Page.SHOW -> LaunchedEffect(Unit) { tab = Tab.MAKE; page = null } // from an older version's saved state
+                    Page.OWN -> OwnCoverPage(track, settings, status)
+                    Page.DAY -> DayPage(settings, store)
+                    Page.PROGRAMS -> Programs(settings, status)
+                    Page.LOOK -> PictureLook(settings, status, track, store)
+                    Page.APPS -> MusicApps(settings, store)
+                    Page.IDLE -> DefaultPicture(settings, status, store)
+                    Page.ONLINE -> OnlineCovers(settings, status, store)
+                    Page.ABOUT -> About()
+                    Page.BATTERY -> BatteryPage()
+                    Page.DISPLAYS -> Displays(settings, status, matrix, track, store, ::choose) { BackpackService.start(context) }
+                }
+                tab == Tab.SETTINGS -> SettingsHub(settings, status, open)
+                else -> Home(settings, status, matrix, track, store, nearby, canSeeMusic, { choose(matrix = settings.activeBackpack == null && settings.hasDisplay) }, open)
             }
         }
     }

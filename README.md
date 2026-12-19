@@ -26,6 +26,11 @@ Android app that shows the cover of the song you are playing on an LED backpack,
   - Lookout: the backpack shows who to find, and your phone shows a moving crowd to find them in. It uses our own pixel creatures, or pictures you choose, which stay on your phone.
   - Party games for several phones: shooting range, shake race, raise draw, tile hop (hop tile to tile with a thumb stick; three hops lock a tile), draw together, and colour hunt (photograph something the colour on the backpack).
   - The phone's whole screen becomes the controls; for board games it shows the board under your finger.
+- Four tabs: Now (what is on the backpack), Play (every game, on shelves), Make (text, pictures, drawing, light and the other tools) and Settings.
+- A sand box: pour sand, water, plants, fire, oil, salt, lava, ice, gunpowder, spouts and torches with your finger, and watch them flow, grow, burn and blow up on the backpack.
+- Sea battle on one backpack: fleets hidden on the phone, every shot on the backpack. Pass the phone between two, or play the phone.
+- Picture and GIF search on Openverse and Wikimedia Commons (no key), KLIPY or GIPHY (your own free key), or LOY's own library as a guest. Off until you turn it on.
+- Spares the backpack's storage on request: moving covers too long to send at once are cut short instead of saved, and the app counts what it has saved.
 - Live light effects worked out on the phone, so they never repeat: fire, plasma, rain, a starfield, water ripples, falling sand, a lava lamp, liquid that follows how you hold the phone, and the Game of Life. Tap the preview to stir them up. Loops the backpack plays on its own are still there.
 - Shows a QR code: a link, any text, or a Wi-Fi login guests can scan.
 - Party mode: friends join with the app, or from any browser by scanning a QR code, on the same Wi-Fi or your phone's hotspot.

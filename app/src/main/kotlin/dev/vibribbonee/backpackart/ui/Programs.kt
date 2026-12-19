@@ -38,6 +38,9 @@ internal fun Programs(s: Settings, status: Status) {
     val backpack = s.address
     val pinned by BackpackService.pinned.collectAsState()
     var deleting by remember { mutableStateOf<Program?>(null) }
+    // Storage wears out with writes; only saving does that, never showing, drawing live or games.
+    val store = remember { dev.vibribbonee.backpackart.SettingsStore.get(context) }
+    Toggle(tr(R.string.spare_storage), tr(R.string.spare_storage_detail, s.storageWrites), s.spareStorage) { on -> store.update { it.copy(spareStorage = on) } }
     var looping by remember { mutableStateOf<List<Int>?>(null) } // in the order they were chosen
     var about by remember { mutableStateOf<Program?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
