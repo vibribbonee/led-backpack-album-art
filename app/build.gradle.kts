@@ -18,8 +18,8 @@ android {
         applicationId = "dev.vibribbonee.backpackart"
         minSdk = 31
         targetSdk = 36
-        versionCode = 23
-        versionName = "0.12.1"
+        versionCode = 24
+        versionName = "0.13.0"
     }
 
     signingConfigs {

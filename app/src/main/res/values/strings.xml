@@ -558,4 +558,10 @@
     <string name="cards_pick_colour">Pick the colour to play next</string>
     <string name="cards_draw">Draw a card</string>
     <string name="cards_draw_or_pass">Draw / pass</string>
+    <string name="live_spot">Spot the difference</string>
+    <string name="live_spot_hint">The backpack shows the picture, your phone a copy with five things changed. Tap them on the phone. A finished picture adds time; a wrong tap costs five seconds.</string>
+    <string name="live_memory">Memory pairs</string>
+    <string name="live_memory_hint">The cards lie face down on your phone, but a turned card shows only on the backpack. Find all eight pairs in as few moves as you can.</string>
+    <string name="live_sliding">Sliding puzzle</string>
+    <string name="live_sliding_hint">The finished picture is on the backpack; the mixed-up tiles are on your phone. Tap a tile next to the gap to slide it.</string>
 </resources>

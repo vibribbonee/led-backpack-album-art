@@ -21,6 +21,8 @@ Android app that shows the cover of the song you are playing on an LED backpack,
   - For two to four people on one phone: reaction duel, quick draw, tug of war, and Game night, which plays them in a row for stars.
   - Board games against a friend or the phone: tic-tac-toe, four in a row, Reversi, checkers, 9×9 Go, and dots and boxes.
   - Solo: light cycles, Simon says, colour words, target shooting by pointing the phone, a tilt maze, code breaker, a five-letter word guess, and hangman (the phone picks a word, or a friend types one in).
+  - Eights, our own card game in the Crazy Eights family: everyone holds their cards on their own phone in party mode, or the phone goes round, or you play against the phone.
+  - Two-screen games, with the backpack as the top screen and the phone as the bottom one: spot the difference, memory pairs (a turned card shows only on the backpack), and a sliding puzzle.
   - Lookout: the backpack shows who to find, and your phone shows a moving crowd to find them in. It uses our own pixel creatures, or pictures you choose, which stay on your phone.
   - Party games for several phones: shooting range, shake race, raise draw, Battleball (steered with a thumb), draw together, and colour hunt (photograph something the colour on the backpack).
   - The phone's whole screen becomes the controls; for board games it shows the board under your finger.
