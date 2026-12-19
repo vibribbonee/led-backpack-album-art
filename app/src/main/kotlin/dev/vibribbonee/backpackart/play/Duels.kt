@@ -22,6 +22,7 @@ private fun Screen.winner(score: IntArray): Boolean {
  * gives the point away. Tapping too early does too.
  */
 class ReactionDuel(random: Random, private val tricky: Boolean, now: Long) : LiveGame(random) {
+    override fun result() = score.indexOfFirst { it >= FIRST_TO }.takeIf { it >= 0 }
     val score = IntArray(2)
     private var phase = Phase.WAIT
     private var until = now + 1500
@@ -68,6 +69,7 @@ class ReactionDuel(random: Random, private val tricky: Boolean, now: Long) : Liv
  * fake-out with tricks on, loses it. A round starts when both thumbs are down.
  */
 class QuickDraw(random: Random, private val tricky: Boolean, now: Long) : LiveGame(random) {
+    override fun result() = score.indexOfFirst { it >= FIRST_TO }.takeIf { it >= 0 }
     val score = IntArray(2)
     private val down = BooleanArray(2)
     private var phase = Phase.HOLD
@@ -124,6 +126,7 @@ class QuickDraw(random: Random, private val tricky: Boolean, now: Long) : LiveGa
 
 /** Tap your half as fast as you can: every tap pulls the line your way. */
 class TugOfWar(random: Random, now: Long) : LiveGame(random) {
+    override fun result() = winner.takeIf { it >= 0 }
     var rope = 0; private set
     private var winner = -1
     private val start = now + 3000

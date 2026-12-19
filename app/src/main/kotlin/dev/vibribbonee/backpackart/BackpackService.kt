@@ -385,7 +385,7 @@ class BackpackService : Service() {
         _liveFrame.value = null
         if (pin == null) return@collectLatest
         val clock = { android.os.SystemClock.elapsedRealtime() }
-        val game = pin.game.make(kotlin.random.Random.Default, pin.setup, clock())
+        val game = dev.vibribbonee.backpackart.play.Staged(pin.game, pin.setup, kotlin.random.Random.Default, clock())
         val screen = dev.vibribbonee.backpackart.play.Screen()
         while (liveInput.tryReceive().isSuccess) Unit // taps meant for the last game
         kotlinx.coroutines.coroutineScope {
@@ -398,6 +398,7 @@ class BackpackService : Service() {
                 val frame = screen.pixels.copyOf()
                 _liveFrame.value = frame
                 _liveFeedback.value = List(2) { game.feedback(it) }
+                _liveStage.value = game.stage
                 if (link.state.value is LinkState.Ready) {
                     try {
                         if (!entered) { link.request(Packets.liveDrawing()); entered = true; before = null }
@@ -479,6 +480,9 @@ class BackpackService : Service() {
         private val _liveFeedback = MutableStateFlow<List<dev.vibribbonee.backpackart.play.Feedback?>>(listOf(null, null))
         /** What each player's half of the phone says. */
         val liveFeedback: StateFlow<List<dev.vibribbonee.backpackart.play.Feedback?>> = _liveFeedback
+        private val _liveStage = MutableStateFlow(dev.vibribbonee.backpackart.play.Stage(dev.vibribbonee.backpackart.play.Stage.Step.INTRO))
+        /** Intro, countdown, playing or over, for the phone's controls. */
+        val liveStage: StateFlow<dev.vibribbonee.backpackart.play.Stage> = _liveStage
         private const val FRAME_MS = 70L
         fun clearMessage() = _status.update { it.copy(message = null) }
 

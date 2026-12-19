@@ -4,6 +4,7 @@ import kotlin.random.Random
 
 /** Noughts and crosses. Tap a square on the phone. Against the phone, it plays O and does not lose. */
 class TicTacToe(random: Random, private val vsPhone: Boolean) : LiveGame(random) {
+    override fun result() = if (!over) null else line?.let { board[it[0]] } ?: -1
     val board = IntArray(9) { -1 }
     var turn = 0; private set
     private var line: IntArray? = null
@@ -71,6 +72,7 @@ class TicTacToe(random: Random, private val vsPhone: Boolean) : LiveGame(random)
 
 /** Drop discs into seven columns; four in a row wins. Tap a column on the phone. */
 class FourInARow(random: Random, private val vsPhone: Boolean) : LiveGame(random) {
+    override fun result() = if (!over) null else winning?.first()?.let { (r, c) -> grid[r][c] } ?: -1
     val grid = Array(ROWS) { IntArray(COLS) { -1 } }
     var turn = 0; private set
     private var winning: List<Pair<Int, Int>>? = null
@@ -147,6 +149,7 @@ class FourInARow(random: Random, private val vsPhone: Boolean) : LiveGame(random
 
 /** Two trails; turn left or right, and do not hit a wall or a trail. First to three rounds. */
 class LightCycles(random: Random, private val vsPhone: Boolean, now: Long) : LiveGame(random) {
+    override fun result() = score.indexOfFirst { it >= 3 }.takeIf { it >= 0 }
     private val trail = Array(N) { IntArray(N) { -1 } }
     private val x = IntArray(2); private val y = IntArray(2); private val dir = IntArray(2)
     private val turnWanted = IntArray(2)

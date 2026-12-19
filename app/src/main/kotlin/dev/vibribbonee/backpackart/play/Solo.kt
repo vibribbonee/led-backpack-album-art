@@ -17,6 +17,7 @@ private fun Screen.over(title: String, score: Int) {
  * backpack writes a colour name in another colour, and you press the colour of the ink, quicker each time.
  */
 class Simon(random: Random, private val tricky: Boolean, now: Long) : LiveGame(random) {
+    override fun result() = if (phase == Phase.OVER) -1 else null
     val sequence = mutableListOf<Int>()
     private var shown = -1; private var lit = -1
     private var at = 0
@@ -82,6 +83,7 @@ class Simon(random: Random, private val tricky: Boolean, now: Long) : LiveGame(r
 
 /** Moles pop up on a 3×3 field; tap their square on the phone before they hide. Half a minute. */
 class Moles(random: Random, now: Long) : LiveGame(random) {
+    override fun result() = if (now >= end) -1 else null
     var score = 0; private set
     private var end = now + 30_000
     private var mole = -1; private var hides = now + 800; private var hit = -1; private var hitUntil = 0L
@@ -119,6 +121,7 @@ class Moles(random: Random, now: Long) : LiveGame(random) {
 
 /** Point the phone to move the sight, tap to shoot. One minute. */
 class Targets(random: Random, now: Long) : LiveGame(random) {
+    override fun result() = if (now >= end) -1 else null
     var score = 0; private set
     private var sx = 32f; private var sy = 32f
     private val end = now + 60_000

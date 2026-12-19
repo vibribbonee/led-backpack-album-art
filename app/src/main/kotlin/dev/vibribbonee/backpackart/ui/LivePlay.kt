@@ -1,6 +1,22 @@
 package dev.vibribbonee.backpackart.ui
 
 import android.content.Context
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import dev.vibribbonee.backpackart.play.Stage
+import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.rotate
 import dev.vibribbonee.backpackart.play.Feedback
 import dev.vibribbonee.backpackart.play.News
@@ -96,6 +112,7 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
                 TextButton(stop) { Text("✕", style = MaterialTheme.typography.titleLarge) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
+                val stage by BackpackService.liveStage.collectAsState()
                 when (game.controls) {
                     Controls.HALVES -> Halves()
                     Controls.TURNS -> Turns(vsPhone)
@@ -104,6 +121,7 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
                     Controls.TILT -> { Sensing(Sensor.TYPE_GRAVITY); Pad(Modifier.fillMaxSize(), Color(0xFF203040), tr(R.string.live_tilt)) { BackpackService.play(Input.Touch(32, 32)) } }
                     Controls.TOUCH -> Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass)
                 }
+                StageLayer(game, stage)
             }
         }
     }
@@ -127,13 +145,24 @@ private fun Hold(player: Int, feedback: Feedback?, modifier: Modifier) {
     val news = feedback?.news ?: News.NONE
     // A buzz for news that is about you.
     LaunchedEffect(news) { if (news == News.POINT || news == News.EARLY || news == News.WON) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+    // A hop for a point, a shake for being early.
+    val hop = remember { Animatable(1f) }
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(news) {
+        when (news) {
+            News.POINT, News.WON -> { hop.snapTo(1.12f); hop.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 400f)) }
+            News.EARLY -> { shake.snapTo(0f); shake.animateTo(0f, keyframes { durationMillis = 420; 24f at 60; -20f at 140; 14f at 220; -8f at 300; 0f at 420 }) }
+            else -> {}
+        }
+    }
     val ground = when (news) {
         News.POINT, News.WON -> Color(0xFF2E9E4A)
         News.EARLY -> Color(0xFF4A4A50)
         else -> if (down) colour else colour.copy(alpha = 0.35f)
     }
     Box(
-        modifier.clip(RoundedCornerShape(20.dp)).background(ground)
+        modifier.graphicsLayer { scaleX = hop.value; scaleY = hop.value; translationX = shake.value * density }
+            .clip(RoundedCornerShape(20.dp)).background(ground)
             .then(if (down) Modifier.border(4.dp, Color.White, RoundedCornerShape(20.dp)) else Modifier)
             .pointerInput(player) {
                 awaitEachGesture {
@@ -160,6 +189,7 @@ private fun Hold(player: Int, feedback: Feedback?, modifier: Modifier) {
                 News.LOST -> R.string.live_news_lost
             }
             line?.let { Text(tr(it), color = Color.White, style = MaterialTheme.typography.headlineSmall) }
+            if (news == News.WON || news == News.LOST) Text(tr(R.string.live_tap_again), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -200,10 +230,20 @@ private fun Grid(g: TapGrid, canPass: Boolean) = Column(Modifier.fillMaxSize(), 
           board?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None) }
           Column(Modifier.matchParentSize()) {
             for (r in 0 until g.rows) Row(Modifier.weight(1f).fillMaxWidth()) {
-                for (c in 0 until g.cols) Box(
-                    Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color(0x33FFFFFF))
-                        .pointerInput(r, c) { awaitEachGesture { awaitFirstDown(); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); BackpackService.play(g.centre(c, r)) } },
-                )
+                for (c in 0 until g.cols) {
+                    // A short glow where the finger went.
+                    val glow = remember { Animatable(0f) }
+                    val scope = rememberCoroutineScope()
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color(0x33FFFFFF)).background(Color.White.copy(alpha = glow.value * 0.5f))
+                            .pointerInput(r, c) {
+                                awaitEachGesture {
+                                    awaitFirstDown(); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); BackpackService.play(g.centre(c, r))
+                                    scope.launch { glow.snapTo(1f); glow.animateTo(0f, tween(350)) }
+                                }
+                            },
+                    )
+                }
             }
           }
         }
@@ -243,3 +283,53 @@ private fun Sensing(type: Int) {
         onDispose { sensors.unregisterListener(listener) }
     }
 }
+
+/** Over the controls: the intro card, the countdown, and confetti at the end. */
+@Composable
+private fun StageLayer(game: LiveGames, stage: Stage) {
+    val context = LocalContext.current
+    when (stage.step) {
+        Stage.Step.INTRO -> Box(Modifier.fillMaxSize().background(Color(0xE6101014)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
+            Card(Modifier.padding(16.dp).fillMaxWidth()) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(game.title(), style = MaterialTheme.typography.headlineSmall)
+                    Text(game.hint(), style = MaterialTheme.typography.bodyLarge)
+                    Hint(tr(R.string.live_intro_backpack))
+                    var known by remember { mutableStateOf(false) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(known, { known = it }); Text(tr(R.string.live_intro_skip))
+                    }
+                    Button({ if (known) knowGame(context, game); BackpackService.play(Input.Start) }, Modifier.fillMaxWidth()) { Text(tr(R.string.live_start)) }
+                }
+            }
+        }
+        Stage.Step.COUNTDOWN -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val pop = remember { Animatable(0f) }
+            LaunchedEffect(stage.count) { pop.snapTo(1.8f); pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 300f)) }
+            Text(if (stage.count > 0) "${stage.count}" else tr(R.string.live_go_now), color = Color.White, textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.displayLarge, modifier = Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value })
+        }
+        Stage.Step.OVER -> Confetti(stage.result)
+        Stage.Step.PLAYING -> {}
+    }
+}
+
+/** Falling bits in the winner's colour; they do not take taps, so the controls still start the next match. */
+@Composable
+private fun Confetti(winner: Int?) {
+    val bits = remember(winner) { List(70) { floatArrayOf(Math.random().toFloat(), Math.random().toFloat(), 0.5f + Math.random().toFloat(), Math.random().toFloat()) } }
+    val colours = when (winner) { 0 -> listOf(RED, Color.White, Color(0xFFFFD000)); 1 -> listOf(BLUE, Color.White, Color(0xFFFFD000)); else -> listOf(RED, BLUE, Color(0xFF20E040), Color(0xFFFFD000)) }
+    val time by rememberInfiniteTransition(label = "confetti").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "fall")
+    Canvas(Modifier.fillMaxSize()) {
+        bits.forEachIndexed { i, (x, start, speed, wobble) ->
+            val y = ((start + time * speed) % 1f) * size.height
+            val dx = kotlin.math.sin((time * 6.28f * 2 + wobble * 6.28f).toDouble()).toFloat() * 14.dp.toPx()
+            drawRect(colours[i % colours.size], Offset(x * size.width + dx, y), androidx.compose.ui.geometry.Size(7.dp.toPx(), 11.dp.toPx()))
+        }
+    }
+}
+
+private fun knownGames(context: Context) = context.getSharedPreferences("games", Context.MODE_PRIVATE).getStringSet("known", emptySet())!!
+/** Whether the intro is worth showing for [game]. */
+internal fun needsIntro(context: Context, game: LiveGames) = game.name !in knownGames(context)
+private fun knowGame(context: Context, game: LiveGames) = context.getSharedPreferences("games", Context.MODE_PRIVATE).edit().putStringSet("known", knownGames(context) + game.name).apply()

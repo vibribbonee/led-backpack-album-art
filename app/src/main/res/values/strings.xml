@@ -453,4 +453,9 @@
     <string name="live_news_missed">Too slow</string>
     <string name="live_news_won">You win!</string>
     <string name="live_news_lost">You lose</string>
+    <string name="live_intro_backpack">The backpack shows the short version.</string>
+    <string name="live_intro_skip">I know this one: skip the explanation next time</string>
+    <string name="live_start">Start</string>
+    <string name="live_go_now">GO!</string>
+    <string name="live_tap_again">Tap to play again</string>
 </resources>

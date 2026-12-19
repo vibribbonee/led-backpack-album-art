@@ -77,7 +77,8 @@ internal fun GameTool(status: Status) {
 @Composable
 private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boolean, tricky: Boolean, setVs: (Boolean) -> Unit, setTricky: (Boolean) -> Unit) {
     val playing = live?.game == g
-    fun start(vs: Boolean = vsPhone, tr: Boolean = tricky) = BackpackService.pin(Pin.Live(g, Setup(vs, tr), System.currentTimeMillis()))
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun start(vs: Boolean = vsPhone, tr: Boolean = tricky) = BackpackService.pin(Pin.Live(g, Setup(vs, tr, needsIntro(context, g)), System.currentTimeMillis()))
     Hint(g.hint())
     if (g.canVsPhone) SwitchRow(tr(R.string.live_vs_phone), vsPhone) { setVs(it); if (playing) start(vs = it) }
     if (g.hasTricks) SwitchRow(tr(R.string.live_fake_outs), tricky) { setTricky(it); if (playing) start(tr = it) }

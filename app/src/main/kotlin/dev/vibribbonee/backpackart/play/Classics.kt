@@ -8,6 +8,11 @@ private fun Screen.result(text: String, colour: Int) { fill(6, 24, 52, 16, Colou
 
 /** Reversi on 8×8: place to flip the other's discs between yours. Red starts. Your possible moves show as dots. */
 class Reversi(random: Random, private val vsPhone: Boolean) : LiveGame(random) {
+    override fun result(): Int? {
+        if (!over) return null
+        val red = board.sumOf { row -> row.count { it == 0 } }; val blue = board.sumOf { row -> row.count { it == 1 } }
+        return if (red > blue) 0 else if (blue > red) 1 else -1
+    }
     val board = Array(8) { IntArray(8) { -1 } }
     var turn = 0; private set
     private var over = false
@@ -81,6 +86,7 @@ class Reversi(random: Random, private val vsPhone: Boolean) : LiveGame(random) {
  * Reaching the far side makes a king. Red moves up and starts.
  */
 class Checkers(random: Random, private val vsPhone: Boolean) : LiveGame(random) {
+    override fun result() = winner.takeIf { it >= 0 }
     /** -1 empty, 0 red, 1 white; kings are 2 and 3. */
     val board = Array(8) { IntArray(8) { -1 } }
     var turn = 0; private set
@@ -180,6 +186,7 @@ class Checkers(random: Random, private val vsPhone: Boolean) : LiveGame(random) 
  * at once (ko). Two passes in a row end it, and it is counted by area with 6.5 for white. Blue plays first.
  */
 class Go(random: Random, private val vsPhone: Boolean) : LiveGame(random) {
+    override fun result(): Int? = if (!over) null else score().let { (b, w) -> if (b > w) 0 else 1 }
     val board = IntArray(N * N) { -1 }
     var turn = 0; private set
     private var previous: IntArray? = null
