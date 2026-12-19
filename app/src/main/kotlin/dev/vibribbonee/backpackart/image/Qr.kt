@@ -146,3 +146,11 @@ object QrPicture {
         return PanelPicture(w, h, listOf(GifEncoder.Frame(rgb, 1000)))
     }
 }
+
+object QrText {
+    /** The Wi-Fi login phones understand when they scan it. */
+    fun wifi(network: String, password: String): String {
+        fun esc(v: String) = v.replace(Regex("""([\\;,:"])"""), "\\\\$1")
+        return if (password.isEmpty()) "WIFI:T:nopass;S:${esc(network)};;" else "WIFI:T:WPA;S:${esc(network)};P:${esc(password)};;"
+    }
+}

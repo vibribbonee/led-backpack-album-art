@@ -24,6 +24,7 @@ Android app that shows the cover of the song you are playing on an LED backpack,
   - Lookout: the backpack shows who to find, and your phone shows a moving crowd to find them in. It uses our own pixel creatures, or pictures you choose, which stay on your phone.
   - Party games for several phones: shooting range, shake race, raise draw, Battleball (steered with a thumb), draw together, and colour hunt (photograph something the colour on the backpack).
   - The phone's whole screen becomes the controls; for board games it shows the board under your finger.
+- Shows a QR code: a link, any text, or a Wi-Fi login guests can scan.
 - Party mode: friends join with the app, or from any browser by scanning a QR code, on the same Wi-Fi or your phone's hotspot.
 - Optionally looks for missing covers online (Deezer, TheAudioDB, MusicBrainz) and animated ones (Apple Music, no account needed; many albums have none). Last.fm is an extra source for animated covers if you have an API key from a paid Last.fm Pro account. All off by default.
 - Sets the brightness, or lets it follow a curve through the day that you draw yourself. Moving the slider holds until the next time point.

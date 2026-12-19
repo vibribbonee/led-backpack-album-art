@@ -49,7 +49,7 @@ import java.time.LocalDateTime
 
 private val COLOURS = listOf(tr(R.string.white) to 0xFFFFFF, tr(R.string.red) to 0xFF2020, tr(R.string.orange) to 0xFF8000, tr(R.string.yellow) to 0xFFE000, tr(R.string.green) to 0x20E040, tr(R.string.blue) to 0x2070FF, tr(R.string.pink) to 0xFF40B0)
 
-private enum class Tool(@StringRes private val res: Int) { TEXT(R.string.text), LIBRARY(R.string.library), FILE(R.string.picture), LIGHT(R.string.light), DRAW(R.string.draw), CLOCK(R.string.clock), SCORE(R.string.scoreboard), TIMER(R.string.timer), FUN(R.string.chance), GAME(R.string.games); val title get() = tr(res) }
+private enum class Tool(@StringRes private val res: Int) { TEXT(R.string.text), LIBRARY(R.string.library), FILE(R.string.picture), LIGHT(R.string.light), DRAW(R.string.draw), CLOCK(R.string.clock), SCORE(R.string.scoreboard), TIMER(R.string.timer), FUN(R.string.chance), QR(R.string.qr_code), GAME(R.string.games); val title get() = tr(res) }
 
 /** Puts something on the backpack right away. It stays until the user goes back to album art. */
 @Composable
@@ -77,6 +77,7 @@ internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: Setting
             Tool.TIMER -> TimerTool(status)
             Tool.GAME -> GameTool(status)
             Tool.FUN -> ChanceTool(s, status, ready != null, size)
+            Tool.QR -> QrTool(s, status, ready != null, size)
         }
     }
 }
@@ -356,6 +357,29 @@ internal fun Colours(chosen: Int?, choose: (Int) -> Unit) = Row(Modifier.fillMax
 }
 
 /** A fortune ball, a coin or a die, straight onto the backpack. */
+/** A QR code on the backpack: a link or any text, or a Wi-Fi login people can scan to join. */
+@Composable
+private fun QrTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>) {
+    var wifi by rememberSaveable { mutableStateOf(false) }
+    var text by rememberSaveable { mutableStateOf("") }
+    var network by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    val content = if (wifi) network.takeIf { it.isNotBlank() }?.let { dev.vibribbonee.backpackart.image.QrText.wifi(it, password) } else text.trim().takeIf { it.isNotEmpty() }
+    val picture = remember(content, size) { content?.let { dev.vibribbonee.backpackart.image.QrPicture.draw(it, size.first, size.second) } }
+    Stage(picture, s, status, canShow)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!wifi, { wifi = false }, { Text(tr(R.string.qr_link_or_text)) })
+        FilterChip(wifi, { wifi = true }, { Text(tr(R.string.qr_wifi)) })
+    }
+    if (wifi) {
+        OutlinedTextField(network, { network = it.take(32) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr(R.string.qr_network)) })
+        OutlinedTextField(password, { password = it.take(63) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr(R.string.qr_wifi_password)) },
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+    } else OutlinedTextField(text, { text = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.qr_text)) })
+    if (content != null && picture == null) Hint(tr(R.string.qr_too_long))
+    else Hint(tr(R.string.qr_hint))
+}
+
 @Composable
 private fun ChanceTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>) {
     var kind by rememberSaveable { mutableStateOf(Chance.BALL) }

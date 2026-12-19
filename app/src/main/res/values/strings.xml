@@ -542,4 +542,12 @@
     <string name="live_own_faces_clear">Clear</string>
     <string name="change_password">Change password</string>
     <string name="brightness_off">Off</string>
+    <string name="qr_code">QR code</string>
+    <string name="qr_link_or_text">Link or text</string>
+    <string name="qr_wifi">Wi-Fi</string>
+    <string name="qr_network">Network name</string>
+    <string name="qr_wifi_password">Wi-Fi password (empty for an open network)</string>
+    <string name="qr_text">Link or text</string>
+    <string name="qr_too_long">Too long for a code the backpack can show: try a shorter link.</string>
+    <string name="qr_hint">Phones scan it best from about a metre away, with the brightness turned down a bit.</string>
 </resources>
