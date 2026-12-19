@@ -433,8 +433,17 @@
     <string name="live_maze_hint">Tilt your phone to roll the marble to the green square. Tap the picture for a new maze.</string>
     <string name="live_vs_phone">Play against the phone</string>
     <string name="live_fake_outs">Fake-outs</string>
-    <string name="live_words">Word mode: press the colour of the ink, not the word</string>
+    <string name="live_words_title">Colour words</string>
+    <string name="live_words_hint">A colour\'s name shows in another colour. Press the colour of the ink, not the word, before time runs out.</string>
     <string name="live_red">Red</string>
     <string name="live_blue">Blue</string>
     <string name="live_without_backpack">The backpack is not connected, so the game only shows here on the phone.</string>
+    <string name="live_reversi">Reversi</string>
+    <string name="live_reversi_hint">Place a disc so the other colour\'s discs between it and yours flip to yours. Dots show where you can go.</string>
+    <string name="live_checkers">Checkers</string>
+    <string name="live_checkers_hint">Tap a piece, then the square to move it to. Jumping is a must, and a jump that can go on, goes on.</string>
+    <string name="live_go">Go</string>
+    <string name="live_go_hint">9×9. Surround stones to take them. Two passes in a row end the game; white gets 6.5 points for going second.</string>
+    <string name="live_pass">Pass</string>
+    <string name="live_tilt">Tilt to roll. Tap for a new maze.</string>
 </resources>

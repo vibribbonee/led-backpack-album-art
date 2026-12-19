@@ -29,7 +29,7 @@ import kotlin.concurrent.thread
  * --ez screen false turns the LEDs off, --ei countdown 10 counts down.
  * --ez update true looks for a new version and downloads it, without installing.
  * --es effects "HELLO" draws all text effects to a file. --ez battery true [--ez on true] [--ei level 80] logs the estimate.
- * --ez clock true shows the clock, --ez programs true lists what is saved.
+ * --es live TIC_TAC_TOE starts one of the phone's own games, --ez clock true shows the clock, --ez programs true lists what is saved.
  * --ez save true saves a test picture, --ei delete 60 removes a program, if this app saved it.
  * --es apple "Title|Artist|Album" shows the moving cover Apple Music has.
  * A long one is saved in a free program; --ez drop true removes it again.
@@ -74,6 +74,7 @@ class DebugReceiver : BroadcastReceiver() {
         if (intent.hasExtra("screen")) return BackpackService.perform(Action.Power(intent.getBooleanExtra("screen", true)))
         intent.getIntExtra("countdown", 0).takeIf { it > 0 }?.let { return BackpackService.pin(Pin.Countdown(System.currentTimeMillis() + it * 1000L)) }
         if (intent.hasExtra("clock")) return BackpackService.pin(Pin.Clock)
+        intent.getStringExtra("live")?.let { return BackpackService.pin(Pin.Live(dev.vibribbonee.backpackart.play.LiveGames.valueOf(it), dev.vibribbonee.backpackart.play.Setup(), System.currentTimeMillis())) }
         if (intent.hasExtra("save")) return BackpackService.perform(Action.SaveProgram(TextPicture.draw("TEST", 0x20E040, false, 64, 64)))
         intent.getIntExtra("delete", 0).takeIf { n -> BackpackService.status.value.programs?.any { it.number == n && it.kind == Program.Kind.SAVED } == true }
             ?.let { return BackpackService.perform(Action.DeleteProgram(it)) }

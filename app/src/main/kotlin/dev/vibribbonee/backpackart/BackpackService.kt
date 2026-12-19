@@ -400,7 +400,9 @@ class BackpackService : Service() {
                 if (link.state.value is LinkState.Ready) {
                     try {
                         if (!entered) { link.request(Packets.liveDrawing()); entered = true; before = null }
-                        before = if (link.burst(dev.vibribbonee.backpackart.play.LiveDiff.commands(before, frame))) frame else null
+                        val ok = link.burst(dev.vibribbonee.backpackart.play.LiveDiff.commands(before, frame))
+                        before = if (ok) frame else null
+                        if (!ok) delay(500) // let it catch up rather than pile more on
                     } catch (e: CancellationException) { throw e } catch (_: Exception) { entered = false; before = null }
                 } else { entered = false; before = null }
                 delay((FRAME_MS - (clock() - t)).coerceAtLeast(5))

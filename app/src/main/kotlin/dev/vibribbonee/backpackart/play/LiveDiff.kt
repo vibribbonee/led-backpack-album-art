@@ -7,6 +7,7 @@ import dev.vibribbonee.backpackart.protocol.Packets
  * whole bytes of the mask.
  */
 object LiveDiff {
+    private const val BAND = 8
     fun commands(before: IntArray?, now: IntArray, width: Int = 64, height: Int = 64): List<Packets.Command> {
         val out = mutableListOf<Packets.Command>()
         var ground: Int? = null
@@ -19,15 +20,16 @@ object LiveDiff {
             val c = now[i]
             if (if (before == null) c != ground else c != before[i]) changed.getOrPut(c) { mutableListOf() } += i
         }
-        for ((colour, at) in changed) {
+        // In strips of 8 rows, so no mask is over 64 bytes: the backpack does not answer one of 512.
+        for ((colour, at) in changed) for (strip in at.groupBy { it / width / BAND }.values) {
             var x0 = width; var y0 = height; var x1 = -1; var y1 = -1
-            for (i in at) { val x = i % width; val y = i / width; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+            for (i in strip) { val x = i % width; val y = i / width; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
             x0 = x0 / 8 * 8; x1 = minOf(width - 1, x1 / 8 * 8 + 7)
             val w = x1 - x0 + 1; val h = y1 - y0 + 1
-            if (at.size == w * h) { out += Packets.liveFill(colour, x0, y0, x1, y1); continue }
+            if (strip.size == w * h) { out += Packets.liveFill(colour, x0, y0, x1, y1); continue }
             val rowBytes = (w + 7) / 8
             val mask = ByteArray(rowBytes * h)
-            for (i in at) {
+            for (i in strip) {
                 val x = i % width - x0; val y = i / width - y0
                 mask[y * rowBytes + x / 8] = (mask[y * rowBytes + x / 8].toInt() or (0x80 shr (x % 8))).toByte()
             }

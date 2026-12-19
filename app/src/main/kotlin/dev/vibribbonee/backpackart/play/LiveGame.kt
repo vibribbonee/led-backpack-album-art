@@ -30,15 +30,24 @@ abstract class LiveGame(protected val random: Random) {
 /** How a game is set up before it starts. */
 data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true)
 
-enum class LiveGames(val controls: Controls, val canVsPhone: Boolean = false, val hasTricks: Boolean = false, val make: (Random, Setup, Long) -> LiveGame) {
+/** Where taps go for a game played by tapping: [cols] × [rows] cells of [cell] LEDs from the top left. */
+data class TapGrid(val cols: Int, val rows: Int, val cellW: Int, val cellH: Int = cellW) {
+    fun centre(col: Int, row: Int) = Input.Touch(col * cellW + cellW / 2, row * cellH + cellH / 2)
+}
+
+enum class LiveGames(val controls: Controls, val canVsPhone: Boolean = false, val hasTricks: Boolean = false, val grid: TapGrid? = null, val canPass: Boolean = false, val make: (Random, Setup, Long) -> LiveGame) {
     REACTION(Controls.HALVES, hasTricks = true, make = { r, s, t -> ReactionDuel(r, s.tricky, t) }),
     QUICK_DRAW(Controls.HALVES, hasTricks = true, make = { r, s, t -> QuickDraw(r, s.tricky, t) }),
     TUG_OF_WAR(Controls.HALVES, make = { r, _, t -> TugOfWar(r, t) }),
     CYCLES(Controls.TURNS, canVsPhone = true, make = { r, s, t -> LightCycles(r, s.vsPhone, t) }),
-    TIC_TAC_TOE(Controls.TOUCH, canVsPhone = true, make = { r, s, _ -> TicTacToe(r, s.vsPhone) }),
-    FOUR_IN_A_ROW(Controls.TOUCH, canVsPhone = true, make = { r, s, _ -> FourInARow(r, s.vsPhone) }),
-    SIMON(Controls.COLOURS, hasTricks = true, make = { r, s, t -> Simon(r, s.tricky, t) }),
-    MOLES(Controls.TOUCH, make = { r, _, t -> Moles(r, t) }),
+    TIC_TAC_TOE(Controls.TOUCH, canVsPhone = true, grid = TapGrid(3, 3, 21), make = { r, s, _ -> TicTacToe(r, s.vsPhone) }),
+    FOUR_IN_A_ROW(Controls.TOUCH, canVsPhone = true, grid = TapGrid(7, 1, 9, 64), make = { r, s, _ -> FourInARow(r, s.vsPhone) }),
+    SIMON(Controls.COLOURS, make = { r, _, t -> Simon(r, false, t) }),
+    COLOUR_WORDS(Controls.COLOURS, make = { r, _, t -> Simon(r, true, t) }),
+    MOLES(Controls.TOUCH, grid = TapGrid(3, 3, 21), make = { r, _, t -> Moles(r, t) }),
     TARGETS(Controls.AIM, make = { r, _, t -> Targets(r, t) }),
     MAZE(Controls.TILT, make = { r, _, t -> Maze(r, t) }),
+    REVERSI(Controls.TOUCH, canVsPhone = true, grid = TapGrid(8, 8, 8), make = { r, s, _ -> Reversi(r, s.vsPhone) }),
+    CHECKERS(Controls.TOUCH, canVsPhone = true, grid = TapGrid(8, 8, 8), make = { r, s, _ -> Checkers(r, s.vsPhone) }),
+    GO(Controls.TOUCH, canVsPhone = true, grid = TapGrid(9, 9, 7), canPass = true, make = { r, s, _ -> Go(r, s.vsPhone) }),
 }

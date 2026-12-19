@@ -17,7 +17,7 @@ class LiveGamesTest {
         val c = LiveDiff.commands(null, s.pixels)
         assertEquals(2, c.size)
         // red: a box from x 8 to 15 (whole bytes), rows 10 and 11, one mask byte each: 0b00111000
-        assertTrue(hex(c[1]), hex(c[1]).contains("320f00" + "ff202000" + "08000a000f000b00" + "3838"))
+        assertTrue(hex(c[1]), hex(c[1]).contains("320e00" + "ff2020" + "08000a000f000b00" + "3838"))
     }
 
     @Test fun onlyChangesAreSent() {
