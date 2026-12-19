@@ -17,7 +17,14 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Can follow songs playing around you (Pixel phones with Now Playing) and what is being cast on your Wi-Fi. Both are new, off by default and not yet tried with a real song or Cast device.
 - Searches GIPHY for a GIF to show, with your own free GIPHY key. Off until you paste one; only your search words go to GIPHY.
 - Plays Tetris and Snake on the backpack, with your phone as the gamepad.
-- Has thirteen games of its own that the phone draws on the backpack: reaction duel, quick draw and tug of war for two people on one phone, light cycles, tic-tac-toe, four in a row, Reversi, checkers and 9×9 Go (against a friend or the phone), Simon says, colour words, target shooting by pointing the phone, and a tilt maze. The phone's whole screen becomes the controls; for board games it shows the board under your finger.
+- Has games of its own that the phone draws on the backpack:
+  - For two to four people on one phone: reaction duel, quick draw, tug of war, and Game night, which plays them in a row for stars.
+  - Board games against a friend or the phone: tic-tac-toe, four in a row, Reversi, checkers, 9×9 Go, and dots and boxes.
+  - Solo: light cycles, Simon says, colour words, target shooting by pointing the phone, a tilt maze, code breaker, a five-letter word guess, and hangman (the phone picks a word, or a friend types one in).
+  - Lookout: the backpack shows who to find, and your phone shows a moving crowd to find them in. It uses our own pixel creatures, or pictures you choose, which stay on your phone.
+  - Party games for several phones: shooting range, shake race, raise draw, Battleball (steered with a thumb), draw together, and colour hunt (photograph something the colour on the backpack).
+  - The phone's whole screen becomes the controls; for board games it shows the board under your finger.
+- Party mode: friends join with the app, or from any browser by scanning a QR code, on the same Wi-Fi or your phone's hotspot.
 - Optionally looks for missing covers online (Deezer, TheAudioDB, MusicBrainz) and animated ones (Apple Music, no account needed; many albums have none). Last.fm is an extra source for animated covers if you have an API key from a paid Last.fm Pro account. All off by default.
 - Sets the brightness, or lets it follow a curve through the day that you draw yourself. Moving the slider holds until the next time point.
 - Shows, deletes and adds pictures saved on the backpack, and chooses which ones loop when nothing is playing. Pictures saved with this app have a preview and can be downloaded again.
