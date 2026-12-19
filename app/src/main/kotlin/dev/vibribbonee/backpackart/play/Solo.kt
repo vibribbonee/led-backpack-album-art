@@ -16,7 +16,8 @@ private fun Screen.over(title: String, score: Int) {
  * Remember the colours and press them back, one more each round. With tricks on it becomes a word game instead: the
  * backpack writes a colour name in another colour, and you press the colour of the ink, quicker each time.
  */
-class Simon(random: Random, private val tricky: Boolean, now: Long) : LiveGame(random) {
+/** @param hard only the newest colour shows each round, so the rest is up to your memory */
+class Simon(random: Random, private val tricky: Boolean, now: Long, private val hard: Boolean = false) : LiveGame(random) {
     override fun result() = if (phase == Phase.OVER) -1 else null
     val sequence = mutableListOf<Int>()
     private var shown = -1; private var lit = -1
@@ -54,7 +55,7 @@ class Simon(random: Random, private val tricky: Boolean, now: Long) : LiveGame(r
         }
         if (e.button != sequence[at]) { phase = Phase.OVER; return }
         lit = e.button
-        if (++at == sequence.size) { score = sequence.size; sequence += random.nextInt(4); shown = -1; lit = -1; phase = Phase.SHOW; until = now + 900 }
+        if (++at == sequence.size) { score = sequence.size; sequence += random.nextInt(4); shown = if (hard) sequence.size - 2 else -1; lit = -1; phase = Phase.SHOW; until = now + 900 }
     }
 
     private fun restart(now: Long) {

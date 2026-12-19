@@ -61,4 +61,18 @@ class StagedTest {
         for (y in 0 until 64) for (x in 0 until w) { val n = x / 66; val c = if (x % 66 < 64) frames[n][y * 64 + x % 66] else 0x333333; bytes.write(c shr 16 and 255); bytes.write(c shr 8 and 255); bytes.write(c and 255) }
         File(out).writeBytes(bytes.toByteArray())
     }
+
+    @Test fun `simon's hard mode shows only the newest colour`() {
+        val g = Simon(Random(5), tricky = false, now = 0, hard = true)
+        var t = 0L
+        fun showAll(): Int { var lit = 0; var was = false; repeat(200) { t += 50; g.tick(t); val s = Screen(); g.draw(s); val on = s.pixels.any { p -> SIMON_COLOURS.any { it and 0xFFFFFF == p } }; if (on && !was) lit++; was = on }; return lit }
+        showAll()
+        g.input(Input.Button(0, g.sequence[0]), t)
+        assertEquals(2, g.sequence.size)
+        assertEquals("only one colour lights up in round two", 1, showAll())
+        val easy = Simon(Random(5), tricky = false, now = 0)
+        t = 0; fun showEasy(): Int { var lit = 0; var was = false; repeat(200) { t += 50; easy.tick(t); val s = Screen(); easy.draw(s); val on = s.pixels.any { p -> SIMON_COLOURS.any { it and 0xFFFFFF == p } }; if (on && !was) lit++; was = on }; return lit }
+        showEasy(); easy.input(Input.Button(0, easy.sequence[0]), t)
+        assertEquals("both in the normal game", 2, showEasy())
+    }
 }

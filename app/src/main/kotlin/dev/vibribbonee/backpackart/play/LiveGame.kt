@@ -56,14 +56,14 @@ data class TapGrid(val cols: Int, val rows: Int, val cellW: Int, val cellH: Int 
     fun centre(col: Int, row: Int) = Input.Touch(col * cellW + cellW / 2, row * cellH + cellH / 2)
 }
 
-enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16: String, val intro: List<String>, val canVsPhone: Boolean = false, val hasTricks: Boolean = false, val grid: TapGrid? = null, val canPass: Boolean = false, val make: (Random, Setup, Long) -> LiveGame) {
+enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16: String, val intro: List<String>, val canVsPhone: Boolean = false, val hasTricks: Boolean = false, /** Whether [hasTricks] starts on. */ val tricksOn: Boolean = true, val grid: TapGrid? = null, val canPass: Boolean = false, val make: (Random, Setup, Long) -> LiveGame) {
     REACTION(Controls.HALVES, "REACTION", listOf("TAP YOUR HALF", "ON GREEN", "TOO EARLY LOSES"), hasTricks = true, make = { r, s, t -> ReactionDuel(r, s.tricky, t) }),
     QUICK_DRAW(Controls.HALVES, "QUICK DRAW", listOf("BOTH THUMBS", "DOWN. LIFT ON", "DRAW!"), hasTricks = true, make = { r, s, t -> QuickDraw(r, s.tricky, t) }),
     TUG_OF_WAR(Controls.HALVES, "TUG OF WAR", listOf("TAP YOUR HALF", "FAST TO PULL", "THE ROPE"), make = { r, _, t -> TugOfWar(r, t) }),
     CYCLES(Controls.TURNS, "LIGHT CYCLES", listOf("TURN LEFT OR", "RIGHT", "AVOID THE WALLS"), canVsPhone = true, make = { r, s, t -> LightCycles(r, s.vsPhone, t) }),
     TIC_TAC_TOE(Controls.TOUCH, "TIC TAC TOE", listOf("TAP A SQUARE", "THREE IN A ROW", "WINS"), canVsPhone = true, grid = TapGrid(3, 3, 21), make = { r, s, _ -> TicTacToe(r, s.vsPhone) }),
     FOUR_IN_A_ROW(Controls.TOUCH, "FOUR IN A ROW", listOf("TAP A COLUMN", "FOUR IN A LINE", "WINS"), canVsPhone = true, grid = TapGrid(7, 1, 9, 64), make = { r, s, _ -> FourInARow(r, s.vsPhone) }),
-    SIMON(Controls.COLOURS, "SIMON SAYS", listOf("WATCH THE", "COLOURS THEN", "REPEAT THEM"), make = { r, _, t -> Simon(r, false, t) }),
+    SIMON(Controls.COLOURS, "SIMON SAYS", listOf("WATCH THE", "COLOURS THEN", "REPEAT THEM"), hasTricks = true, tricksOn = false, make = { r, s, t -> Simon(r, false, t, hard = s.tricky) }),
     COLOUR_WORDS(Controls.COLOURS, "COLOUR WORDS", listOf("PRESS THE INK", "COLOUR", "NOT THE WORD"), make = { r, _, t -> Simon(r, true, t) }),
     MOLES(Controls.TOUCH, "MOLES", listOf("TAP THE MOLES", "AS THEY POP UP", "30 SECONDS"), grid = TapGrid(3, 3, 21), make = { r, _, t -> Moles(r, t) }),
     TARGETS(Controls.AIM, "TARGETS", listOf("POINT THE PHONE", "TO AIM", "TAP TO SHOOT"), make = { r, _, t -> Targets(r, t) }),
