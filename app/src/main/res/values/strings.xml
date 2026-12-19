@@ -520,4 +520,6 @@
     <string name="live_green">Green</string>
     <string name="live_yellow">Yellow</string>
     <string name="live_players_here">Players on this phone</string>
+    <string name="party_scan">Friends without the app: on the same Wi-Fi or your hotspot, scan this or open %1$s in a browser.</string>
+    <string name="party_qr_on_backpack">Show the QR code on the backpack</string>
 </resources>

@@ -67,6 +67,14 @@ internal fun PartyCard(ready: Boolean) {
                     Text(if (joined.isEmpty()) tr(R.string.party_waiting) else tr(R.string.party_count, joined.size + 1), Modifier.padding(start = 4.dp))
                 }
                 Hint(tr(R.string.party_how))
+                val link by PartyHost.link.collectAsState()
+                link?.let { url ->
+                    Hint(tr(R.string.party_scan, url))
+                    QrBox(url, Modifier.size(180.dp).align(Alignment.CenterHorizontally))
+                    OutlinedButton({ dev.vibribbonee.backpackart.image.QrPicture.draw(url, 64, 64)?.let { dev.vibribbonee.backpackart.BackpackService.pin(dev.vibribbonee.backpackart.Pin.Picture(it)) } }, Modifier.fillMaxWidth(), enabled = ready) {
+                        Text(tr(R.string.party_qr_on_backpack))
+                    }
+                }
                 val address by PartyHost.address.collectAsState()
                 address?.let { Hint(tr(R.string.party_address_here, it)) }
             }
@@ -241,4 +249,15 @@ internal fun DrawPad(player: Int, frame: IntArray?, place: Boolean, send: (Input
         }
     }
     LaunchedEffect(player) { send(Input.Button(player, picked)) }
+}
+
+/** A QR code drawn by the phone, dark on white with a quiet border. */
+@Composable
+internal fun QrBox(text: String, modifier: Modifier) {
+    val q = remember(text) { dev.vibribbonee.backpackart.image.Qr.of(text) } ?: return
+    androidx.compose.foundation.Canvas(modifier.background(Color.White).padding(12.dp)) {
+        val m = size.minDimension / q.size
+        for (y in 0 until q.size) for (x in 0 until q.size) if (q[x, y])
+            drawRect(Color.Black, androidx.compose.ui.geometry.Offset(x * m, y * m), androidx.compose.ui.geometry.Size(m + 0.5f, m + 0.5f))
+    }
 }

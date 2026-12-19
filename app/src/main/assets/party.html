@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101014">
+<title>Backpack Art party</title>
+<style>
+  :root { color-scheme: dark; --c: #d03030; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html, body { margin: 0; height: 100%; background: #101014; color: #fff; font: 16px system-ui, sans-serif; overflow: hidden; }
+  #app { display: flex; flex-direction: column; height: 100%; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); gap: 12px; }
+  header { display: flex; align-items: center; gap: 10px; }
+  #dot { width: 18px; height: 18px; border-radius: 50%; background: var(--c); }
+  #who { font-weight: 600; flex: 1; }
+  #score { font-size: 28px; font-weight: 700; }
+  #news { min-height: 1.4em; text-align: center; font-size: 20px; }
+  #pad { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .big { flex: 1; border-radius: 22px; background: color-mix(in srgb, var(--c) 45%, #101014); display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 600; text-align: center; padding: 12px; }
+  .big.on { background: var(--c); outline: 4px solid #fff; outline-offset: -4px; }
+  .row { flex: 1; display: flex; gap: 10px; }
+  canvas { image-rendering: pixelated; border-radius: 10px; background: #000; display: block; margin: 0 auto; max-width: 100%; }
+  #wait { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; color: #aaa; font-size: 20px; padding: 20px; }
+  button.small { border: 0; border-radius: 14px; padding: 14px; font-size: 18px; background: #2a2a33; color: #fff; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><div id="dot"></div><div id="who">Joining…</div><div id="score"></div></header>
+  <div id="news"></div>
+  <div id="pad"><div id="wait">Joining the game…</div></div>
+</div>
+<script>
+"use strict";
+const COLOURS = ["#d03030", "#2f60e0", "#2ea84a", "#d8b020"];
+const NAMES = ["Red", "Blue", "Green", "Yellow"];
+const NEWS = { HOLD: "Thumb down to start", READY: "Get ready…", POINT: "Point!", EARLY: "Too early!", MISSED: "Missed it", WON: "You win!", LOST: "You lose" };
+let me = null, token = null, queue = [], layout = "", frame = null, stage = "", lastNews = "";
+
+const pad = document.getElementById("pad");
+function send(line) { queue.push(line); }
+setInterval(() => {
+  if (!token || !queue.length) return;
+  const body = queue.splice(0, 64).join("\n");
+  fetch(`/in?p=${me}&t=${token}`, { method: "POST", body }).catch(() => {});
+}, 40);
+
+async function join() {
+  try {
+    const r = await fetch("/join", { method: "POST" });
+    const t = await r.text();
+    if (r.status === 409) { document.getElementById("wait").textContent = "The game is full: four players at most."; return; }
+    [me, token] = t.trim().split(" "); me = +me;
+    document.documentElement.style.setProperty("--c", COLOURS[me]);
+    document.getElementById("who").textContent = NAMES[me];
+    poll();
+  } catch (e) { setTimeout(join, 2000); }
+}
+
+async function poll() {
+  try {
+    const r = await fetch(`/news?p=${me}&t=${token}`);
+    if (r.status === 409) { token = null; document.getElementById("who").textContent = "Joining again…"; return join(); }
+    for (const line of (await r.text()).split("\n")) take(line.split(" "));
+  } catch (e) {}
+  setTimeout(poll, 200);
+}
+
+function take(w) {
+  switch (w[0]) {
+    case "G": if (w[1] === "-") show("wait"); break;
+    case "S": stage = w[1]; break;
+    case "F": {
+      document.getElementById("score").textContent = w[1] === "-" ? "" : w[1];
+      const n = w[1] === "-" ? "" : (NEWS[w[2]] || "");
+      document.getElementById("news").textContent = stage === "INTRO" ? "Watch the backpack" : stage === "COUNTDOWN" ? "Get ready…" : n;
+      if (n && n !== lastNews && navigator.vibrate && (w[2] === "POINT" || w[2] === "WON" || w[2] === "EARLY")) navigator.vibrate(80);
+      lastNews = n; break;
+    }
+    case "W": show(w.slice(1).join(" ")); break;
+    case "C": frame = w[1]; paint(); break;
+  }
+}
+
+// Draws what the backpack shows into the canvas, if the layout has one.
+function paint() {
+  const c = document.querySelector("canvas"); if (!c || !frame) return;
+  const b = atob(frame), x = c.getContext("2d"), img = x.createImageData(64, 64);
+  for (let i = 0; i < 4096; i++) { img.data[i * 4] = b.charCodeAt(i * 3); img.data[i * 4 + 1] = b.charCodeAt(i * 3 + 1); img.data[i * 4 + 2] = b.charCodeAt(i * 3 + 2); img.data[i * 4 + 3] = 255; }
+  x.putImageData(img, 0, 0);
+}
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+// A button that acts on touch, not on release.
+function hold(label, down, up) {
+  const b = el("div", "big", label);
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add("on"); down && down(); });
+  const end = () => { if (!b.classList.contains("on")) return; b.classList.remove("on"); up && up(); };
+  b.addEventListener("pointerup", end); b.addEventListener("pointercancel", end);
+  return b;
+}
+
+function stick(onMove) {
+  const box = el("div", "big", "Put a thumb down and drag");
+  let start = null, timer = null, v = [0, 0];
+  box.addEventListener("pointerdown", e => { box.setPointerCapture(e.pointerId); start = [e.clientX, e.clientY]; box.classList.add("on"); box.textContent = ""; timer = setInterval(() => onMove(v[0], v[1]), 60); });
+  box.addEventListener("pointermove", e => { if (!start) return; const dx = e.clientX - start[0], dy = e.clientY - start[1], len = Math.max(1, Math.hypot(dx, dy)), k = Math.min(1, len / 80); v = [dx / len * k, dy / len * k]; });
+  const end = () => { start = null; v = [0, 0]; clearInterval(timer); onMove(0, 0); box.classList.remove("on"); box.textContent = "Put a thumb down and drag"; };
+  box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+  return box;
+}
+
+function show(spec) {
+  if (spec === layout) return; layout = spec; pad.innerHTML = "";
+  if (spec === "wait") { pad.append(el("div", null, "")); pad.firstChild.id = "wait"; pad.firstChild.textContent = "Waiting for the next game…"; return; }
+  const [controls, cols, rows, cw, ch, pass] = spec.split(" ");
+  switch (controls) {
+    case "HALVES": case "RAISE": pad.append(hold(controls === "RAISE" ? "Hold, and let go on DRAW!" : "Tap or hold here", () => send("D"), () => send("U"))); break;
+    case "STICK": case "TILT": pad.append(stick((x, y) => send(`T ${(-x * 9.8).toFixed(3)} ${(y * 9.8).toFixed(3)}`))); break;
+    case "AIM": pad.append(stick((x, y) => send(`A ${(-x * 0.06).toFixed(4)} ${(-y * 0.06).toFixed(4)}`))); pad.append(hold("Shoot", () => send("B 0"))); pad.lastChild.style.flex = "0.6"; break;
+    case "SHAKE": pad.append(hold("Tap as fast as you can", () => send("K 15"))); break;
+    case "TURNS": { const r = el("div", "row"); r.append(hold("↶", () => send("B 0")), hold("↷", () => send("B 1"))); pad.append(r); break; }
+    case "COLOURS": for (const pair of [[0, 1], [2, 3]]) { const r = el("div", "row"); for (const i of pair) { const b = hold("", () => send(`B ${i}`)); b.style.background = ["#ff2020", "#20e040", "#2060ff", "#ffd000"][i]; r.append(b); } pad.append(r); } break;
+    case "TOUCH": case "DRAW": {
+      const c = el("canvas"); c.width = 64; c.height = 64;
+      const size = Math.min(pad.clientWidth, pad.clientHeight - (pass === "1" ? 70 : 0));
+      c.style.width = c.style.height = size + "px"; pad.append(c);
+      const at = e => { const r = c.getBoundingClientRect(); return [Math.max(0, Math.min(63, Math.floor((e.clientX - r.left) / r.width * 64))), Math.max(0, Math.min(63, Math.floor((e.clientY - r.top) / r.height * 64)))]; };
+      let drawing = false;
+      c.addEventListener("pointerdown", e => { c.setPointerCapture(e.pointerId); drawing = controls === "DRAW"; const [x, y] = at(e); send(`P ${x} ${y}`); });
+      c.addEventListener("pointermove", e => { if (!drawing) return; const [x, y] = at(e); send(`P ${x} ${y}`); });
+      c.addEventListener("pointerup", () => { drawing = false; });
+      if (pass === "1") { const b = el("button", "small", "Pass"); b.onclick = () => send("B 0"); pad.append(b); }
+      paint(); break;
+    }
+    default: pad.append(hold("Tap", () => send("D"), () => send("U")));
+  }
+}
+join();
+</script>
+</body>
+</html>

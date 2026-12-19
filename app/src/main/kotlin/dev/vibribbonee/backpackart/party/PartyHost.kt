@@ -32,8 +32,16 @@ object PartyHost {
     private const val TAG = "PartyHost"
 
     private class Guest(val player: Int, val socket: Socket, val out: PrintWriter)
+    /** A friend playing in a browser: known by a token, gone after a while without asking for news. */
+    private class WebGuest(val player: Int, val token: String) { @Volatile var seen = System.currentTimeMillis(); var frameHash = 0 }
 
     private val guests = arrayOfNulls<Guest>(MAX_GUESTS)
+    private val web = arrayOfNulls<WebGuest>(MAX_GUESTS)
+    private var page: ByteArray = ByteArray(0)
+    private var webServer: ServerSocket? = null
+    private val _link = MutableStateFlow<String?>(null)
+    /** What friends open in a browser to join, also shown as a QR code. */
+    val link: StateFlow<String?> = _link
     private var scope: CoroutineScope? = null
     private var server: ServerSocket? = null
     private var nsd: NsdManager? = null
@@ -57,6 +65,9 @@ object PartyHost {
         val s = CoroutineScope(SupervisorJob() + Dispatchers.IO); scope = s
         val socket = ServerSocket(0).also { server = it }
         s.launch { accept(socket) }
+        page = runCatching { context.assets.open("party.html").use { it.readBytes() } }.getOrDefault(ByteArray(0))
+        val www = runCatching { ServerSocket(WEB_PORT) }.getOrElse { ServerSocket(0) }.also { webServer = it }
+        s.launch { serveWeb(www) }
         s.launch { tell() }
         val info = NsdServiceInfo().apply { serviceName = "Backpack Art ${Build.MODEL}"; serviceType = PartyWire.SERVICE; port = socket.localPort }
         val listener = object : NsdManager.RegistrationListener {
@@ -67,7 +78,9 @@ object PartyHost {
         }
         nsd = (context.getSystemService(Context.NSD_SERVICE) as NsdManager).also { it.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener) }
         announced = listener
-        _address.value = localAddress()?.let { "$it:${socket.localPort}" }
+        val here = localAddress()
+        _address.value = here?.let { "$it:${socket.localPort}" }
+        _link.value = here?.let { "http://$it:${www.localPort}/" }
         _open.value = true
     }
 
@@ -75,9 +88,10 @@ object PartyHost {
     fun stop() {
         runCatching { announced?.let { nsd?.unregisterService(it) } }; announced = null
         runCatching { server?.close() }; server = null
-        for (i in guests.indices) { guests[i]?.let { runCatching { it.socket.close() } }; guests[i] = null }
+        runCatching { webServer?.close() }; webServer = null
+        for (i in guests.indices) { guests[i]?.let { runCatching { it.socket.close() } }; guests[i] = null; web[i] = null }
         scope?.cancel(); scope = null
-        _joined.value = emptyList(); _open.value = false; _address.value = null
+        _joined.value = emptyList(); _open.value = false; _address.value = null; _link.value = null
     }
 
     /** The first private IPv4 address, which is the Wi-Fi or hotspot one. */
@@ -89,7 +103,7 @@ object PartyHost {
     private fun CoroutineScope.accept(socket: ServerSocket) {
         while (isActive) {
             val c = runCatching { socket.accept() }.getOrNull() ?: break
-            val slot = synchronized(this@PartyHost) { guests.indexOfFirst { it == null } }
+            val slot = synchronized(this@PartyHost) { freeSlot() }
             if (slot < 0) { runCatching { c.getOutputStream().write("FULL\n".toByteArray()); c.close() }; continue }
             c.tcpNoDelay = true
             val g = Guest(slot + 1, c, PrintWriter(c.getOutputStream().bufferedWriter(), false))
@@ -115,7 +129,73 @@ object PartyHost {
         }
     }
 
-    private fun changed() { _joined.value = guests.filterNotNull().map { it.player }.sorted() }
+    private fun freeSlot() = guests.indices.firstOrNull { guests[it] == null && web[it] == null } ?: -1
+    private fun changed() { _joined.value = (guests.filterNotNull().map { it.player } + web.filterNotNull().map { it.player }).sorted() }
+
+    private fun CoroutineScope.serveWeb(socket: ServerSocket) {
+        while (isActive) {
+            val c = runCatching { socket.accept() }.getOrNull() ?: break
+            launch { runCatching { c.use { answer(it) } } }
+        }
+    }
+
+    private fun answer(c: Socket) {
+        c.soTimeout = 5000
+        val r = WebJoin.read(c.getInputStream()) ?: return
+        val out = c.getOutputStream()
+        fun text(s: String, status: Int = 200) = WebJoin.respond(out, status, "text/plain; charset=utf-8", s.toByteArray())
+        val me = r.query["p"]?.toIntOrNull()?.let { p -> synchronized(this) { web.firstOrNull { it?.player == p && it.token == r.query["t"] } } }
+        when (r.path) {
+            "/" -> WebJoin.respond(out, 200, "text/html; charset=utf-8", page)
+            "/join" -> {
+                val g = synchronized(this) {
+                    val slot = freeSlot()
+                    if (slot < 0) null else WebGuest(slot + 1, WebJoin.token()).also { web[slot] = it; changed() }
+                }
+                if (g == null) text("FULL", 409) else text("${g.player} ${g.token}")
+            }
+            "/in" -> {
+                if (me == null) return text("WHO", 409)
+                me.seen = System.currentTimeMillis()
+                r.body.lineSequence().take(64).forEach { line -> PartyWire.input(line, me.player)?.let(BackpackService::play) }
+                text("OK")
+            }
+            "/news" -> {
+                if (me == null) return text("WHO", 409)
+                me.seen = System.currentTimeMillis()
+                text(news(me))
+            }
+            else -> text("", 404)
+        }
+    }
+
+    /** The same news a joined phone gets, plus what buttons to show, and the picture when it changed. */
+    private fun news(g: WebGuest): String {
+        val live = BackpackService.pinned.value as? Pin.Live
+        val game = live?.game
+        val lines = mutableListOf(
+            PartyWire.encode(News2.You(g.player)), PartyWire.encode(News2.Players(players)), PartyWire.encode(News2.Game(game?.name)),
+            PartyWire.encode(News2.At(BackpackService.liveStage.value)), PartyWire.encode(News2.Doing(BackpackService.liveFeedback.value.getOrNull(g.player))),
+        )
+        if (game != null) {
+            val grid = game.grid
+            lines += "W ${game.controls.name} ${grid?.cols ?: 0} ${grid?.rows ?: 0} ${grid?.cellW ?: 0} ${grid?.cellH ?: 0} ${if (game.canPass) 1 else 0}"
+            val frame = BackpackService.liveFrame.value
+            if (frame != null && game.controls.name in setOf("TOUCH", "DRAW")) {
+                val h = frame.contentHashCode()
+                if (h != g.frameHash) { g.frameHash = h; lines += PartyWire.encode(News2.Frame(frame)) }
+            }
+        }
+        return lines.joinToString("\n")
+    }
+
+    /** Browsers that stopped asking have left. */
+    private fun forgetQuietWeb() = synchronized(this) {
+        val now = System.currentTimeMillis()
+        var gone = false
+        for (i in web.indices) if (web[i]?.let { now - it.seen > WEB_QUIET_MS } == true) { web[i] = null; gone = true }
+        if (gone) changed()
+    }
 
     private fun send(g: Guest, vararg n: News2) {
         synchronized(g.out) { for (x in n) g.out.println(PartyWire.encode(x)); g.out.flush() }
@@ -140,9 +220,13 @@ object PartyHost {
                     if (sendFrame) send(g, News2.Frame(frame!!))
                 }
             }
+            forgetQuietWeb()
             delay(150)
         }
     }
+
+    const val WEB_PORT = 8080
+    private const val WEB_QUIET_MS = 15_000L
 
     /** Ends the scope's job: for tests and the service's own cleanup. */
     internal val job: Job? get() = scope?.coroutineContext?.get(Job)
