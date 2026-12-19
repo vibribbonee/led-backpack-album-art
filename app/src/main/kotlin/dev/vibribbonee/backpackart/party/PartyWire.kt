@@ -52,6 +52,8 @@ object PartyWire {
         data class At(val stage: Stage) : News2
         data class Doing(val feedback: Feedback?) : News2
         data class Players(val count: Int) : News2
+        /** The player's own cards. */
+        data class Cards(val hand: dev.vibribbonee.backpackart.play.Hand?) : News2
         /** What the backpack shows, so a joined phone can draw on it. */
         class Frame(val rgb: IntArray) : News2
     }
@@ -62,6 +64,7 @@ object PartyWire {
         is News2.At -> "S ${n.stage.step.name} ${n.stage.count} ${n.stage.result ?: "-"}"
         is News2.Doing -> n.feedback?.let { "F ${it.score} ${it.news.name}" } ?: "F -"
         is News2.Players -> "N ${n.count}"
+        is News2.Cards -> n.hand?.let { h -> "R ${h.turn} ${b(h.shown)} ${b(h.myTurn)} ${b(h.choosing)} " + (h.cards.zip(h.playable).joinToString(",") { (c, p) -> "$c:${b(p)}" }.ifEmpty { "-" }) } ?: "R -"
         is News2.Frame -> "C " + java.util.Base64.getEncoder().encodeToString(ByteArray(n.rgb.size * 3) { i -> (n.rgb[i / 3] shr (16 - 8 * (i % 3))).toByte() })
     }
 
@@ -74,11 +77,16 @@ object PartyWire {
                 "S" -> News2.At(Stage(Stage.Step.valueOf(w[1]), w[2].toInt(), w[3].takeIf { it != "-" }?.toInt()))
                 "F" -> News2.Doing(if (w[1] == "-") null else Feedback(w[1].toInt(), News.valueOf(w[2])))
                 "N" -> News2.Players(w[1].toInt())
+                "R" -> News2.Cards(if (w[1] == "-") null else dev.vibribbonee.backpackart.play.Hand(
+                    if (w[5] == "-") emptyList() else w[5].split(',').map { it.substringBefore(':').toInt() },
+                    if (w[5] == "-") emptyList() else w[5].split(',').map { it.substringAfter(':') == "1" },
+                    w[3] == "1", w[4] == "1", w[1].toInt(), w[2] == "1"))
                 "C" -> java.util.Base64.getDecoder().decode(w[1]).let { b -> News2.Frame(IntArray(b.size / 3) { i -> (b[i * 3].toInt() and 255 shl 16) or (b[i * 3 + 1].toInt() and 255 shl 8) or (b[i * 3 + 2].toInt() and 255) }) }
                 else -> null
             }
         }.getOrNull()
     }
 
+    private fun b(v: Boolean) = if (v) "1" else "0"
     private fun f(v: Float) = String.format(Locale.ROOT, "%.4f", v)
 }

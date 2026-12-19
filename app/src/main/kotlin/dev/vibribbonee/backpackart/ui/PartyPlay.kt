@@ -160,6 +160,7 @@ private fun Controller(player: Int) {
             game.controls == Controls.AIM -> { Sensing(Sensor.TYPE_GYROSCOPE, player = player, send = send); Pad(m, colour, "◎") { send(Input.Button(player, 0)) } }
             game.controls == Controls.STICK -> Stick(m, colour, player, send)
             game.controls == Controls.PHOTO -> PhotoPad(player, colour, send)
+            game.controls == Controls.CARDS -> { val h by PartyGuest.hand.collectAsState(); CardHand(h, player, send) }
             game.controls == Controls.TILT -> { Sensing(Sensor.TYPE_GRAVITY, player = player, send = send); Pad(m, colour.copy(alpha = 0.5f), tr(R.string.live_tilt)) {} }
             game.controls == Controls.SHAKE -> { Sensing(Sensor.TYPE_LINEAR_ACCELERATION, player = player, send = send); Pad(m, colour, tr(R.string.live_shake_now)) {} }
             game.controls == Controls.RAISE -> { Sensing(Sensor.TYPE_GRAVITY, raise = true, player = player, send = send); Pad(m, colour.copy(alpha = 0.5f), tr(R.string.live_raise_now)) {} }

@@ -29,7 +29,7 @@ sealed interface Input {
  * keyboard: [Input.Button] 0 to 25 for A to Z, [KEY_BACK] and [KEY_ENTER]. [CROWD] shows the game's own phone picture
  * and sends taps on it as [Input.Touch]. [PHOTO] takes a picture and sends its colour.
  */
-enum class Controls { HALVES, TOUCH, TURNS, COLOURS, AIM, TILT, STICK, SHAKE, RAISE, DRAW, LETTERS, CROWD, PHOTO }
+enum class Controls { HALVES, TOUCH, TURNS, COLOURS, AIM, TILT, STICK, SHAKE, RAISE, DRAW, LETTERS, CROWD, PHOTO, CARDS }
 
 const val KEY_BACK = 26
 const val KEY_ENTER = 27
@@ -47,7 +47,15 @@ abstract class LiveGame(protected val random: Random) {
     open fun phone(): Screen? = null
     /** For keyboard games: a colour for each letter A to Z, 0 for not tried yet. */
     open fun keys(): IntArray? = null
+    /** For card games: what [player]'s phone shows of their own hand. */
+    open fun hand(player: Int): Hand? = null
 }
+
+/**
+ * A player's cards, which of them can go now, whether it is their go, whether they must pick a colour, whose go it is,
+ * and, on a shared phone, whether the hand is showing ([shown] false: hand the phone over, then tap).
+ */
+data class Hand(val cards: List<Int>, val playable: List<Boolean>, val myTurn: Boolean, val choosing: Boolean, val turn: Int, val shown: Boolean)
 
 /** A player's half of the phone: their score, and what just happened to them. */
 data class Feedback(val score: Int, val news: News = News.NONE)
@@ -103,7 +111,13 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     LOOKOUT(Controls.CROWD, "LOOKOUT", listOf("FIND THIS ONE", "IN THE CROWD", "ON YOUR PHONE"), make = { r, s, t -> Lookout(r, s.faces, t) }),
     COLOUR_HUNT(Controls.PHOTO, "COLOUR HUNT", listOf("FIND THIS COLOUR", "AND TAKE A", "PHOTO OF IT"), party = true, make = { r, s, t -> ColourHunt(r, s.players, t) }),
     EVENING(Controls.HALVES, "GAME NIGHT", listOf("A FEW GAMES", "IN A ROW", "3 STARS WINS"), hasTricks = true, seats = 4, make = { r, s, t -> Evening(r, s, t) }),
+    EIGHTS(Controls.CARDS, "EIGHTS", listOf("MATCH COLOUR", "OR NUMBER", "8 IS WILD"), canVsPhone = true, seats = 4, make = { r, s, _ ->
+        // Friends with phones of their own each hold their hand; otherwise one phone goes round, or plays against the phone.
+        val own = s.players > 1
+        val humans = if (own) s.players else if (s.vsPhone) 1 else s.seats
+        Eights(r, humans, if (s.vsPhone) (if (own) 1 else (s.seats - 1).coerceAtLeast(1)) else 0, passAround = !own && humans > 1)
+    }),
     ;
     /** Played against the clock, so all start together after a countdown. Board games start at once. */
-    val countdown get() = controls != Controls.TOUCH && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING
+    val countdown get() = controls != Controls.TOUCH && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS
 }

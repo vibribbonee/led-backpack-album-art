@@ -89,10 +89,11 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
     }
 
     // Games for one phone know only the players sitting at it.
-    override fun feedback(player: Int) = if (player >= setup.seats && !kind.party) null else game?.feedback(player)
+    override fun feedback(player: Int) = if (player >= maxOf(setup.seats, setup.players) && !kind.party) null else game?.feedback(player)
     override fun result() = lastResult
     override fun phone() = game?.phone()
     override fun keys() = game?.keys()
+    override fun hand(player: Int) = game?.hand(player)
 
     override fun draw(s: Screen) {
         val g = game

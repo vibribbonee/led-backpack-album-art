@@ -43,6 +43,9 @@ object PartyGuest {
     val feedback: StateFlow<Feedback?> = _feedback
     private val _frame = MutableStateFlow<IntArray?>(null)
     val frame: StateFlow<IntArray?> = _frame
+    private val _hand = MutableStateFlow<dev.vibribbonee.backpackart.play.Hand?>(null)
+    /** This player's cards, in card games. */
+    val hand: StateFlow<dev.vibribbonee.backpackart.play.Hand?> = _hand
     private val _players = MutableStateFlow(1)
     val players: StateFlow<Int> = _players
 
@@ -115,6 +118,7 @@ object PartyGuest {
                         is News2.At -> _stage.value = n.stage
                         is News2.Doing -> _feedback.value = n.feedback
                         is News2.Players -> _players.value = n.count
+                        is News2.Cards -> _hand.value = n.hand
                         is News2.Frame -> if (n.rgb.size == 64 * 64) _frame.value = n.rgb
                         null -> {}
                     }

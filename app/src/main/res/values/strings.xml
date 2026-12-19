@@ -550,4 +550,12 @@
     <string name="qr_text">Link or text</string>
     <string name="qr_too_long">Too long for a code the backpack can show: try a shorter link.</string>
     <string name="qr_hint">Phones scan it best from about a metre away, with the brightness turned down a bit.</string>
+    <string name="live_eights">Eights</string>
+    <string name="live_eights_hint">Our own card game: play a card of the same colour or number as the one on the backpack. An 8 goes on anything and you pick the colour, a 2 makes the next player draw two, a 5 skips them. First to play all their cards wins. Friends in party mode hold their cards on their own phone; otherwise pass this phone round, or play against the phone.</string>
+    <string name="cards_pass_to">Pass the phone to %1$s, then tap to see your cards</string>
+    <string name="cards_your_go">Your go</string>
+    <string name="cards_waiting">%1$s\'s go</string>
+    <string name="cards_pick_colour">Pick the colour to play next</string>
+    <string name="cards_draw">Draw a card</string>
+    <string name="cards_draw_or_pass">Draw / pass</string>
 </resources>

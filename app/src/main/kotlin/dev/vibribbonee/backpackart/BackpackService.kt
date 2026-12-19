@@ -401,6 +401,7 @@ class BackpackService : Service() {
                 _liveStage.value = game.stage
                 _livePhone.value = game.phone()?.let { PhoneFrame(it.width, it.height, it.pixels.copyOf()) }
                 _liveKeys.value = game.keys()
+                _liveHands.value = List(dev.vibribbonee.backpackart.play.Staged.MAX_PLAYERS) { game.hand(it) }
                 if (link.state.value is LinkState.Ready) {
                     try {
                         if (!entered) { link.request(Packets.liveDrawing()); entered = true; before = null }
@@ -492,6 +493,9 @@ class BackpackService : Service() {
         private val _liveKeys = MutableStateFlow<IntArray?>(null)
         /** For keyboard games, each letter's colour. */
         val liveKeys: StateFlow<IntArray?> = _liveKeys
+        private val _liveHands = MutableStateFlow<List<dev.vibribbonee.backpackart.play.Hand?>>(emptyList())
+        /** For card games, each player's own hand. */
+        val liveHands: StateFlow<List<dev.vibribbonee.backpackart.play.Hand?>> = _liveHands
         private const val FRAME_MS = 70L
         fun clearMessage() = _status.update { it.copy(message = null) }
 

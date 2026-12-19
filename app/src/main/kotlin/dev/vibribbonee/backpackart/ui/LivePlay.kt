@@ -85,6 +85,7 @@ internal fun LiveGames.title() = tr(when (this) {
     LiveGames.LOOKOUT -> R.string.live_lookout
     LiveGames.COLOUR_HUNT -> R.string.live_hunt
     LiveGames.EVENING -> R.string.live_evening
+    LiveGames.EIGHTS -> R.string.live_eights
 })
 
 internal fun LiveGames.hint() = tr(when (this) {
@@ -113,6 +114,7 @@ internal fun LiveGames.hint() = tr(when (this) {
     LiveGames.LOOKOUT -> R.string.live_lookout_hint
     LiveGames.COLOUR_HUNT -> R.string.live_hunt_hint
     LiveGames.EVENING -> R.string.live_evening_hint
+    LiveGames.EIGHTS -> R.string.live_eights_hint
 })
 
 private val RED = Color(0xFFD03030)
@@ -151,6 +153,7 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
                     Controls.LETTERS -> Keyboard(0, enter = game == LiveGames.WORD_GUESS) { BackpackService.play(it) }
                     Controls.CROWD -> Crowd { BackpackService.play(it) }
                     Controls.PHOTO -> PhotoPad(0, RED) { BackpackService.play(it) }
+                    Controls.CARDS -> { val hands by BackpackService.liveHands.collectAsState(); CardHand(hands.getOrNull(0), 0) { BackpackService.play(it) } }
                 }
                 StageLayer(game, stage, vsPhone)
             }
