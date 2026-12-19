@@ -112,7 +112,7 @@ internal val PLAYER_COLOURS = listOf(RED, BLUE, Color(0xFF20B040), Color(0xFFE0B
  * The game's buttons over the whole phone screen; the picture is on the backpack. Back, or the cross, ends the game.
  */
 @Composable
-internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, stop: () -> Unit) = Dialog(
+internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, stop: () -> Unit, seats: Int = 2) = Dialog(
     onDismissRequest = stop,
     properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
 ) {
@@ -126,10 +126,11 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val stage by BackpackService.liveStage.collectAsState()
                 when (game.controls) {
-                    Controls.HALVES -> Halves()
+                    Controls.HALVES -> Halves(seats)
                     Controls.TURNS -> Turns(vsPhone)
                     Controls.COLOURS -> ColourPad()
                     Controls.AIM -> { Sensing(Sensor.TYPE_GYROSCOPE); Pad(Modifier.fillMaxSize(), RED, "◎") { BackpackService.play(Input.Button(0, 0)) } }
+                    Controls.STICK -> Stick(Modifier.fillMaxSize(), RED) { BackpackService.play(it) }
                     Controls.TILT -> { Sensing(Sensor.TYPE_GRAVITY); Pad(Modifier.fillMaxSize(), Color(0xFF203040), tr(R.string.live_tilt)) { BackpackService.play(Input.Touch(32, 32)) } }
                     Controls.DRAW -> { val f by BackpackService.liveFrame.collectAsState(); val fb by BackpackService.liveFeedback.collectAsState(); DrawPad(0, f, fb.firstOrNull()?.news.let { it == News.READY || it == News.HOLD }) { BackpackService.play(it) } }
                     Controls.SHAKE -> { Sensing(Sensor.TYPE_LINEAR_ACCELERATION); Pad(Modifier.fillMaxSize(), Color(0xFF402020), tr(R.string.live_shake_now)) {} }
@@ -147,16 +148,23 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
  * upside down, so two people can hold the phone between them.
  */
 @Composable
-private fun Halves() = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Halves(seats: Int) = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     val news by BackpackService.liveFeedback.collectAsState()
-    for (p in listOf(1, 0)) Hold(p, news.getOrNull(p), Modifier.weight(1f).fillMaxWidth())
+    // Players sit round the phone: the far side's buttons are upside down. Two: 1 over 0. Three: 1 and 2 over 0. Four: 1 and 2 over 0 and 3.
+    val rows = when (seats) { 2 -> listOf(listOf(1), listOf(0)); 3 -> listOf(listOf(1, 2), listOf(0)); else -> listOf(listOf(1, 2), listOf(0, 3)) }
+    for ((r, row) in rows.withIndex()) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (p in row) Hold(p, news.getOrNull(p), Modifier.weight(1f).fillMaxHeight(), flipped = r == 0)
+    }
 }
 
+private val SEAT_COLOURS = listOf(Color(0xFFD03030), Color(0xFF2F60E0), Color(0xFF2EA84A), Color(0xFFD8B020))
+private val SEAT_NAMES = listOf(R.string.live_red, R.string.live_blue, R.string.live_green, R.string.live_yellow)
+
 @Composable
-private fun Hold(player: Int, feedback: Feedback?, modifier: Modifier) {
+private fun Hold(player: Int, feedback: Feedback?, modifier: Modifier, flipped: Boolean = player == 1) {
     val haptic = LocalHapticFeedback.current
     var down by remember { mutableStateOf(false) }
-    val colour = if (player == 0) RED else BLUE
+    val colour = SEAT_COLOURS[player]
     val news = feedback?.news ?: News.NONE
     // A buzz for news that is about you.
     LaunchedEffect(news) { if (news == News.POINT || news == News.EARLY || news == News.WON) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
@@ -190,8 +198,8 @@ private fun Hold(player: Int, feedback: Feedback?, modifier: Modifier) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.rotate(if (player == 1) 180f else 0f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(tr(if (player == 0) R.string.live_red else R.string.live_blue), color = Color.White, style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.rotate(if (flipped) 180f else 0f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(tr(SEAT_NAMES[player]), color = Color.White, style = MaterialTheme.typography.titleMedium)
             feedback?.let { Text("${it.score}", color = Color.White, style = MaterialTheme.typography.displayMedium) }
             val line = when (news) {
                 News.NONE -> null
@@ -390,3 +398,42 @@ private fun outcome(game: LiveGames, result: Int?, vsPhone: Boolean): String {
         else -> tr(R.string.live_side_wins, side(game, result))
     }
 }
+
+/**
+ * A thumb joystick: put a thumb down anywhere and drag; how far and which way from where it went down is how hard
+ * the ball rolls. Let go and it stops pushing.
+ */
+@Composable
+internal fun Stick(modifier: Modifier, colour: Color, player: Int = 0, send: (Input) -> Unit) {
+    var centre by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    var knob by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val reach = with(androidx.compose.ui.platform.LocalDensity.current) { 70.dp.toPx() }
+    fun push(d: androidx.compose.ui.geometry.Offset) {
+        val len = d.getDistance().coerceAtLeast(1f); val k = minOf(1f, len / reach)
+        knob = d / len * minOf(len, reach)
+        send(Input.Tilt(-d.x / len * k * GRAVITY, d.y / len * k * GRAVITY, player))
+    }
+    Box(
+        modifier.clip(RoundedCornerShape(20.dp)).background(colour.copy(alpha = 0.25f))
+            .pointerInput(player) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(); centre = down.position; knob = androidx.compose.ui.geometry.Offset.Zero
+                    while (true) {
+                        val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!c.pressed) break
+                        push(c.position - down.position); c.consume()
+                    }
+                    centre = null; send(Input.Tilt(0f, 0f, player))
+                }
+            },
+    ) {
+        val c = centre
+        if (c == null) Text(tr(R.string.live_stick), color = Color.White, modifier = Modifier.align(Alignment.Center), style = MaterialTheme.typography.titleMedium)
+        else androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            drawCircle(colour.copy(alpha = 0.35f), reach, c)
+            drawCircle(colour, reach / 2.5f, c + knob)
+        }
+    }
+}
+
+private const val GRAVITY = 9.8f
