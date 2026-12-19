@@ -29,7 +29,7 @@ sealed interface Input {
  * keyboard: [Input.Button] 0 to 25 for A to Z, [KEY_BACK] and [KEY_ENTER]. [CROWD] shows the game's own phone picture
  * and sends taps on it as [Input.Touch]. [PHOTO] takes a picture and sends its colour.
  */
-enum class Controls { HALVES, TOUCH, TURNS, COLOURS, AIM, TILT, STICK, SHAKE, RAISE, DRAW, LETTERS, CROWD, PHOTO, CARDS }
+enum class Controls { HALVES, TOUCH, TURNS, COLOURS, AIM, TILT, STICK, SHAKE, RAISE, DRAW, LETTERS, CROWD, PHOTO, CARDS, SAND }
 
 const val KEY_BACK = 26
 const val KEY_ENTER = 27
@@ -116,6 +116,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     SLIDING_PUZZLE(Controls.CROWD, "SLIDING PUZZLE", listOf("SLIDE THE TILES", "TO MAKE THE", "PICTURE"), make = { r, _, _ -> SlidingPuzzle(r) }),
     /** A live light effect from the Light page; not in the games list. */
     EFFECT(Controls.CROWD, "LIGHT", listOf("", "", ""), hidden = true, make = { r, s, t -> Effect.entries[s.effect.coerceIn(0, Effect.entries.size - 1)].make(r, s.colour, t) }),
+    SAND(Controls.SAND, "SAND BOX", listOf("POUR SAND, WATER", "FIRE AND MORE", "WITH A FINGER"), make = { r, _, _ -> FallingSand(r) }),
     LIFE(Controls.CROWD, "GAME OF LIFE", listOf("CELLS LIVE ON", "WITH 2 OR 3", "TAP TO SOW"), make = { r, s, t -> Life(r, s.colour, t, s.scale) }),
     EIGHTS(Controls.CARDS, "EIGHTS", listOf("MATCH COLOUR", "OR NUMBER", "8 IS WILD"), canVsPhone = true, seats = 4, make = { r, s, _ ->
         // Friends with phones of their own each hold their hand; otherwise one phone goes round, or plays against the phone.
@@ -125,5 +126,5 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     }),
     ;
     /** Played against the clock, so all start together after a countdown. Board games start at once. */
-    val countdown get() = controls != Controls.TOUCH && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS && this != MEMORY && this != SLIDING_PUZZLE && this != LIFE && this != EFFECT
+    val countdown get() = controls != Controls.TOUCH && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS && this != MEMORY && this != SLIDING_PUZZLE && this != LIFE && this != EFFECT && this != SAND
 }

@@ -1,0 +1,211 @@
+package dev.vibribbonee.backpackart.art
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.security.MessageDigest
+
+/** One picture found: [still] is small, for the list; [file] is what goes to the backpack. */
+data class Found(val id: String, val title: String, val still: String, val file: String)
+
+class SearchException(message: String, val keyProblem: Boolean = false) : IOException(message)
+
+/**
+ * Where pictures can be searched. The free libraries need nothing; KLIPY and GIPHY need the user's own key; LOY's
+ * library is browsed by category as a guest. Only the search words (and a key, or LOY's guest login) reach them.
+ */
+enum class Source(val needsKey: Boolean, val searches: Boolean = true) {
+    OPENVERSE(false), COMMONS(false), KLIPY(true), GIPHY(true), LOY(false, searches = false)
+}
+
+/** A page of results, and whether there are more. */
+data class Results(val found: List<Found>, val more: Boolean)
+
+/** The searches themselves. No Android in it, so the parsing is tested on its own. */
+object PictureSearch {
+    const val PAGE = 24
+    private const val AGENT = "BackpackArt (Android app; https://github.com/vibribbonee/led-backpack-album-art)"
+
+    /** [page] counts from 0. [moving] asks for GIFs only, where the source can tell. */
+    fun search(source: Source, words: String, page: Int, moving: Boolean, key: String = ""): Results {
+        val q = enc(words.trim())
+        return when (source) {
+            Source.OPENVERSE -> parseOpenverse(text("https://api.openverse.org/v1/images/?q=$q&page_size=$OPENVERSE_PAGE&page=${page + 1}" + if (moving) "&extension=gif" else "&mature=false"))
+            Source.COMMONS -> {
+                val filter = enc(if (moving) " filemime:image/gif" else " filetype:bitmap")
+                parseCommons(text("https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=$q$filter&gsrnamespace=6&gsrlimit=$PAGE&gsroffset=${page * PAGE}&prop=imageinfo&iiprop=url%7Csize&iiurlwidth=$THUMB"))
+            }
+            Source.KLIPY -> parseKlipy(text("https://api.klipy.com/api/v1/${enc(key.trim())}/gifs/search?q=$q&per_page=$PAGE&page=${page + 1}&content_filter=medium"))
+            Source.GIPHY -> Giphy.search(key, words, page * PAGE).let { list -> Results(list.map { Found(it.id, it.title, it.still, it.gif) }, list.size == Giphy.PAGE) }
+            Source.LOY -> throw SearchException("LOY's library is browsed by category")
+        }
+    }
+
+    internal fun parseOpenverse(answer: String): Results {
+        val o = JSONObject(answer)
+        val list = o.optJSONArray("results").objects().mapNotNull { r ->
+            val file = r.optString("url").takeIf { it.startsWith("https://") } ?: return@mapNotNull null
+            // Very large originals would take long to fetch for 64 LEDs.
+            if (r.optLong("filesize", 0) > MAX_FILE) return@mapNotNull null
+            Found(r.optString("id"), r.optString("title"), r.optString("thumbnail").takeIf { it.startsWith("https://") } ?: file, file)
+        }
+        return Results(list, o.optInt("page_count", 0) > o.optInt("page", 1))
+    }
+
+    internal fun parseCommons(answer: String): Results {
+        val o = JSONObject(answer)
+        val pages = o.optJSONObject("query")?.optJSONObject("pages") ?: return Results(emptyList(), false)
+        val list = pages.keys().asSequence().mapNotNull { pages.optJSONObject(it) }
+            .sortedBy { it.optInt("index", Int.MAX_VALUE) }
+            .mapNotNull { p ->
+                val info = p.optJSONArray("imageinfo")?.optJSONObject(0) ?: return@mapNotNull null
+                val small = info.optString("thumburl").ifEmpty { info.optString("url") }.takeIf { it.startsWith("https://") } ?: return@mapNotNull null
+                // Wikimedia's small copy of a long animation is only its first frame, so moving ones come whole when not too large.
+                val whole = info.optString("url").takeIf { it.startsWith("https://") && it.endsWith(".gif", true) && info.optLong("size", Long.MAX_VALUE) <= MAX_FILE }
+                Found(p.optString("pageid"), p.optString("title").removePrefix("File:").substringBeforeLast('.'), small, whole ?: small)
+            }.toList()
+        return Results(list, o.has("continue"))
+    }
+
+    internal fun parseKlipy(answer: String): Results {
+        val o = JSONObject(answer)
+        if (!o.optBoolean("result", true)) throw SearchException("KLIPY did not accept the key", keyProblem = true)
+        val data = o.optJSONObject("data")
+        val list = (data?.optJSONArray("data") ?: o.optJSONArray("data")).objects().mapNotNull { g ->
+            val files = g.optJSONObject("file") ?: g.optJSONObject("files") ?: return@mapNotNull null
+            fun url(size: String, kind: String) = files.optJSONObject(size)?.optJSONObject(kind)?.optString("url")?.takeIf { it.startsWith("https://") }
+            val gif = url("sm", "gif") ?: url("xs", "gif") ?: url("md", "gif") ?: return@mapNotNull null
+            Found(g.optString("id"), g.optString("title"), url("xs", "jpg") ?: url("sm", "jpg") ?: gif, gif)
+        }
+        return Results(list, data?.optBoolean("has_next", false) ?: false)
+    }
+
+    /** The picture itself, up to a few megabytes. */
+    fun download(url: String): ByteArray = get(url, MAX_FILE)
+    fun still(url: String): ByteArray = get(url, MAX_STILL)
+
+    internal fun text(url: String) = String(get(url, MAX_ANSWER), Charsets.UTF_8)
+
+    internal fun get(start: String, limit: Int, form: String? = null): ByteArray {
+        var url = URL(start)
+        repeat(4) {
+            if (url.protocol != "https") throw SearchException("Not a secure address")
+            val c = url.openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 8000; c.readTimeout = 15000
+                c.instanceFollowRedirects = false
+                c.setRequestProperty("User-Agent", AGENT)
+                if (form != null) {
+                    c.requestMethod = "POST"; c.doOutput = true
+                    c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                    c.outputStream.use { it.write(form.toByteArray()) }
+                }
+                when (val status = c.responseCode) {
+                    in 300..399 -> { url = URL(url, c.getHeaderField("Location") ?: throw SearchException("HTTP $status")); return@repeat }
+                    401, 403 -> throw SearchException("The key was not accepted", keyProblem = true)
+                    429 -> throw SearchException("Too many searches for now. Try again in a while")
+                    !in 200..299 -> throw SearchException("HTTP $status")
+                }
+                return c.inputStream.use { input ->
+                    val out = ByteArrayOutputStream(); val buf = ByteArray(16 * 1024)
+                    while (true) {
+                        val n = input.read(buf); if (n < 0) break
+                        out.write(buf, 0, n)
+                        if (out.size() > limit) throw SearchException("Too large")
+                    }
+                    out.toByteArray()
+                }
+            } finally { c.disconnect() }
+        }
+        throw SearchException("Too many redirects")
+    }
+
+    internal fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+    private fun JSONArray?.objects() = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+
+    /** Openverse allows no more without an account. */
+    private const val OPENVERSE_PAGE = 20
+    const val THUMB = 128
+    private const val MAX_ANSWER = 1024 * 1024
+    private const val MAX_STILL = 512 * 1024
+    const val MAX_FILE = 4 * 1024 * 1024
+}
+
+/**
+ * LOY's own picture library, the one LOY SPACE shows, used as a guest just as LOY SPACE does when you skip signing in:
+ * a made-up name, with its MD5 as password. Read from LOY SPACE 1.2.19; their server, so it may change or stop.
+ * Each request is signed: the fields sorted by name as `name=value&` (empty ones left out), then `key=` and the key the
+ * login answered, all through MD5.
+ */
+class LoyLibrary(private val guest: String) {
+    private var user = ""
+    private var key = ""
+
+    data class Category(val tag: String, val name: String, val count: Int)
+
+    fun categories(): List<Category> {
+        val o = call("query_material_count_groupby_tags", mapOf("w" to "64", "h" to "64", "lang" to "2", "shape" to "0"))
+        return parseCategories(o)
+    }
+
+    fun page(tag: String, page: Int): Results {
+        val o = call("query_material_list", mapOf("page_count" to "${PictureSearch.PAGE}", "page_index" to "$page", "w" to "64", "h" to "64", "type" to "0", "tags" to tag, "sort" to "", "lang" to "2"))
+        val list = parseMaterials(o)
+        return Results(list, list.size == PictureSearch.PAGE)
+    }
+
+    private fun login() {
+        val pass = md5(guest)
+        var o = JSONObject(post("login", mapOf("user" to guest, "pwd" to pass)))
+        // 202: no such guest yet, so make it, as LOY SPACE does.
+        if (o.optInt("status") == 202) o = JSONObject(post("register", mapOf("user" to guest, "pwd" to pass)))
+        val d = o.optJSONObject("data")
+        if (o.optInt("status", -1) != 0 || d == null) throw SearchException("LOY's server did not let us in (${o.optInt("status", -1)})")
+        user = d.optString("userid"); key = d.optString("key")
+    }
+
+    private fun call(name: String, fields: Map<String, String>, again: Boolean = true): JSONObject {
+        if (user.isEmpty()) login()
+        val all = fields + mapOf("userid" to user, "ts" to System.currentTimeMillis().toString())
+        val o = JSONObject(post(name, all + ("token" to sign(all, key))))
+        // 101 to 103: the login ran out.
+        if (o.optInt("status") in 101..103 && again) { user = ""; return call(name, fields, false) }
+        if (o.optInt("status", -1) != 0) throw SearchException("LOY's server said no (${o.optInt("status", -1)})")
+        return o
+    }
+
+    private fun post(name: String, fields: Map<String, String>) =
+        String(PictureSearch.get(BASE + name, 1024 * 1024, fields.entries.joinToString("&") { "${it.key}=${PictureSearch.enc(it.value)}" }), Charsets.UTF_8)
+
+    companion object {
+        const val BASE = "https://wxbtapp-cdn.popled.cn/"
+
+        internal fun sign(fields: Map<String, String>, key: String) =
+            md5(fields.toSortedMap().filterValues { it.isNotEmpty() }.entries.joinToString("") { "${it.key}=${it.value}&" } + "key=" + key)
+
+        internal fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+
+        internal fun parseCategories(o: JSONObject): List<Category> {
+            val data = o.optJSONArray("data") ?: return emptyList()
+            return (0 until data.length()).mapNotNull { data.optJSONObject(it) }.mapNotNull { c ->
+                val tag = c.optString("tags").ifEmpty { c.optString("tag") }.ifEmpty { c.optString("id") }.ifEmpty { return@mapNotNull null }
+                Category(tag, c.optString("name_en").ifEmpty { c.optString("tags_en") }.ifEmpty { c.optString("name") }.ifEmpty { tag }, c.optInt("count", c.optInt("total", 0)))
+            }
+        }
+
+        internal fun parseMaterials(o: JSONObject): List<Found> {
+            val data = o.optJSONArray("data") ?: return emptyList()
+            return (0 until data.length()).mapNotNull { data.optJSONObject(it) }.mapNotNull { m ->
+                // LOY SPACE swaps this host for its CDN in every answer; so do we.
+                fun fix(u: String) = u.replace("https://lmq6store.popled.cn", "https://store-cdn.popled.cn").takeIf { it.startsWith("https://") }
+                val file = fix(m.optString("url")) ?: return@mapNotNull null
+                val still = listOf("preview_url", "image_url", "cover", "thumb").firstNotNullOfOrNull { k -> fix(m.optString(k)) } ?: file
+                Found(m.optString("id"), m.optString("name_en").ifEmpty { m.optString("m_name") }.ifEmpty { m.optString("name") }, still, file)
+            }
+        }
+    }
+}

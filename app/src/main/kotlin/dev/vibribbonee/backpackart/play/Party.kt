@@ -258,7 +258,38 @@ class TileHop(random: Random, private val players: Int, now: Long) : LiveGame(ra
     private fun land(p: Int, tile: Int) {
         if (level[tile] >= 3) return // locked: crossed, never taken over
         if (owner[tile] == p) level[tile]++ else { owner[tile] = p; level[tile] = 1 }
+        if (level[tile] >= 3) enclose(p, tile)
         allLocked = level.all { it >= 3 }
+    }
+
+    /**
+     * A lock that closes a ring of [p]'s locked tiles fills what is inside with [p]'s locked colour, as in the
+     * tile games this is based on. Inside means the area never reaches the board's edge; tiles already locked by
+     * anyone keep their owner. Every side of the new lock is tried, so one lock can close two areas.
+     */
+    private fun enclose(p: Int, from: Int) {
+        val wall = { t: Int -> owner[t] == p && level[t] >= 3 }
+        val done = BooleanArray(N * N)
+        val fx = from % N; val fy = from / N
+        // All eight around it: a corner of a ring only touches the inside diagonally.
+        val around = (-1..1).flatMap { dy -> (-1..1).map { dx -> fx + dx to fy + dy } }.filter { (x, y) -> x in 0 until N && y in 0 until N }.map { (x, y) -> y * N + x }
+        for (start in around) {
+            if (wall(start) || done[start]) continue
+            val area = ArrayList<Int>(); val queue = ArrayDeque(listOf(start)); done[start] = true
+            var open = false
+            while (queue.isNotEmpty()) {
+                val t = queue.removeFirst(); area += t
+                val x = t % N; val y = t / N
+                if (x == 0 || y == 0 || x == N - 1 || y == N - 1) open = true
+                for (n in neighbours(t)) if (!done[n] && !wall(n)) { done[n] = true; queue += n }
+            }
+            if (!open) for (t in area) if (level[t] < 3) { owner[t] = p; level[t] = 3 }
+        }
+    }
+
+    private fun neighbours(t: Int): List<Int> {
+        val x = t % N; val y = t / N
+        return listOfNotNull(if (y > 0) t - N else null, if (x < N - 1) t + 1 else null, if (y < N - 1) t + N else null, if (x > 0) t - 1 else null)
     }
 
     override fun draw(s: Screen) {

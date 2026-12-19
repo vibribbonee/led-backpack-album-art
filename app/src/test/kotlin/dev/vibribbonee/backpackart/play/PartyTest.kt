@@ -67,6 +67,21 @@ class PartyTest {
         assertEquals(0, g.at[0])
     }
 
+    @Test fun tileHopFillsWhatALockedRingEncloses() {
+        val g = TileHop(Random(1), 2, 0)
+        val n = TileHop.N
+        fun t(x: Int, y: Int) = y * n + x
+        // Player 0's locked ring around (2,2) and (3,2), all but the corner (1,1), which is one landing short.
+        for (x in 1..4) for (y in 1..3) if ((y == 1 || y == 3 || x == 1 || x == 4) && !(x == 1 && y == 1)) { g.owner[t(x, y)] = 0; g.level[t(x, y)] = 3 }
+        g.owner[t(1, 1)] = 0; g.level[t(1, 1)] = 2
+        g.owner[t(2, 2)] = 1; g.level[t(2, 2)] = 1 // player 1's, not locked: taken
+        g.owner[t(3, 2)] = 1; g.level[t(3, 2)] = 3 // player 1's locked: stays theirs
+        g.hop(0, TileHop.RIGHT); g.hop(0, TileHop.DOWN) // onto (1,1): the ring closes
+        assertEquals(0, g.owner[t(2, 2)]); assertEquals(3, g.level[t(2, 2)])
+        assertEquals(1, g.owner[t(3, 2)])
+        assertEquals(-1, g.owner[t(0, 2)]) // outside the ring reaches the edge: left alone
+    }
+
     @Test fun tileHopBlocksLockedTilesAndPlayers() {
         val g = TileHop(Random(1), 2, 0)
         g.hop(0, TileHop.RIGHT); g.hop(0, TileHop.LEFT); g.hop(0, TileHop.RIGHT); g.hop(0, TileHop.LEFT) // tile 0 locked, 0 stands on it

@@ -28,6 +28,12 @@ data class Settings(
     val lastFmKey: String = "",
     /** The user's own GIPHY key. Empty: no GIF search, nothing sent to GIPHY. */
     val giphyKey: String = "",
+    /** The user's own KLIPY key, the same way. */
+    val klipyKey: String = "",
+    /** Picture search on the free libraries the user agreed to; nothing is searched online before. */
+    val pictureSearch: Boolean = false,
+    /** LOY's own library, as a guest: made-up name the guest account uses, empty until the user turns it on. */
+    val loyGuest: String = "",
     /** Go dark when nothing is playing, instead of showing the default picture. */
     val blankWhenIdle: Boolean = false,
     /** Program number holding the user's own default picture, or null to return to whatever was playing. */
@@ -109,6 +115,9 @@ class SettingsStore private constructor(context: Context) : Memory {
             findAnimated = prefs.getBoolean("findAnimated", d.findAnimated),
             lastFmKey = prefs.getString("lastFmKey", "").orEmpty(),
             giphyKey = prefs.getString("giphyKey", "").orEmpty(),
+            klipyKey = prefs.getString("klipyKey", "").orEmpty(),
+            pictureSearch = prefs.getBoolean("pictureSearch", false),
+            loyGuest = prefs.getString("loyGuest", "").orEmpty(),
             blankWhenIdle = prefs.getBoolean("blankWhenIdle", d.blankWhenIdle),
             defaultSlot = prefs.getInt("defaultSlot", 0).takeIf { it > 0 },
             normalPlayback = prefs.getString("normalPlayback", null),
@@ -149,7 +158,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             putString("password", s.password); putBoolean("crop", s.crop); remove("scaling"); putString("style", s.scaling.name); putFloat("gamma", s.gamma)
             putBoolean("showWhilePaused", s.showWhilePaused); putBoolean("blankWhenIdle", s.blankWhenIdle)
             putBoolean("findMissing", s.findMissing); putBoolean("findAnimated", s.findAnimated)
-            putString("lastFmKey", s.lastFmKey); putString("giphyKey", s.giphyKey); putInt("defaultSlot", s.defaultSlot ?: 0)
+            putString("lastFmKey", s.lastFmKey); putString("giphyKey", s.giphyKey); putString("klipyKey", s.klipyKey); putBoolean("pictureSearch", s.pictureSearch); putString("loyGuest", s.loyGuest); putInt("defaultSlot", s.defaultSlot ?: 0)
             putString("normalPlayback", s.normalPlayback); putInt("slotOnShow", s.slotOnShow)
             putString("coverSlots", s.coverSlots.joinToString(","))
             putStringSet("seenApps", s.seenApps); putStringSet("ignoredApps", s.ignoredApps)

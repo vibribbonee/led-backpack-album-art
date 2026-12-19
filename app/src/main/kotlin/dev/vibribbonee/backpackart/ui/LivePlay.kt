@@ -87,6 +87,7 @@ internal fun LiveGames.title() = tr(when (this) {
     LiveGames.EVENING -> R.string.live_evening
     LiveGames.EIGHTS -> R.string.live_eights
     LiveGames.LIFE -> R.string.pattern_life
+    LiveGames.SAND -> R.string.sand_box
     LiveGames.EFFECT -> R.string.light
     LiveGames.SPOT_THE_DIFFERENCE -> R.string.live_spot
     LiveGames.MEMORY -> R.string.live_memory
@@ -121,6 +122,7 @@ internal fun LiveGames.hint() = tr(when (this) {
     LiveGames.EVENING -> R.string.live_evening_hint
     LiveGames.EIGHTS -> R.string.live_eights_hint
     LiveGames.LIFE -> R.string.live_life_hint
+    LiveGames.SAND -> R.string.live_sand_hint
     LiveGames.EFFECT -> R.string.effects_live_hint
     LiveGames.SPOT_THE_DIFFERENCE -> R.string.live_spot_hint
     LiveGames.MEMORY -> R.string.live_memory_hint
@@ -162,6 +164,7 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
                     Controls.TOUCH -> Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass)
                     Controls.LETTERS -> Keyboard(0, enter = game == LiveGames.WORD_GUESS) { BackpackService.play(it) }
                     Controls.CROWD -> Crowd { BackpackService.play(it) }
+                    Controls.SAND -> { val f by BackpackService.liveFrame.collectAsState(); SandPad(f) { BackpackService.play(it) } }
                     Controls.PHOTO -> PhotoPad(0, RED) { BackpackService.play(it) }
                     Controls.CARDS -> { val hands by BackpackService.liveHands.collectAsState(); CardHand(hands.getOrNull(0), 0) { BackpackService.play(it) } }
                 }
