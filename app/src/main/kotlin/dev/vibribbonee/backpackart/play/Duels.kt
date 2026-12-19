@@ -2,7 +2,7 @@ package dev.vibribbonee.backpackart.play
 
 import kotlin.random.Random
 
-private const val FIRST_TO = 5
+private const val FIRST_TO = FIRST_TO_WIN
 
 /** Scores along the top, in each player's colour, and the winner at the end. */
 private fun Screen.scores(score: IntArray) {
@@ -27,7 +27,10 @@ class ReactionDuel(random: Random, private val tricky: Boolean, now: Long) : Liv
     private var until = now + 1500
     private var colour = Colours.GREY
     private var lastPoint = -1
+    private var fault = -1
     private enum class Phase { WAIT, FAKE, GO, POINT }
+
+    override fun feedback(player: Int) = duelNews(player, score, lastPoint, fault, phase == Phase.POINT)
 
     private fun next(now: Long) { phase = Phase.WAIT; colour = Colours.GREY; until = now + 1500 + random.nextLong(3000) }
 
@@ -46,6 +49,7 @@ class ReactionDuel(random: Random, private val tricky: Boolean, now: Long) : Liv
     override fun input(e: Input, now: Long) {
         if (e !is Input.Down || phase == Phase.POINT || score.any { it >= FIRST_TO }) return
         lastPoint = if (phase == Phase.GO) e.player else 1 - e.player
+        fault = if (phase == Phase.GO) -1 else e.player
         score[lastPoint]++
         phase = Phase.POINT; colour = Colours.PLAYER[lastPoint]; until = now + 1500
     }
@@ -70,7 +74,12 @@ class QuickDraw(random: Random, private val tricky: Boolean, now: Long) : LiveGa
     private var until = now
     private var word = ""
     private var roundWinner = -1
+    private var fault = -1
     private enum class Phase { HOLD, READY, FAKE, DRAW, POINT }
+
+    override fun feedback(player: Int) = duelNews(player, score, roundWinner, fault, phase == Phase.POINT).let {
+        if (it.news != News.NONE) it else it.copy(news = if (phase == Phase.HOLD && !down[player]) News.HOLD else if (phase == Phase.HOLD) News.NONE else News.READY)
+    }
 
     override fun tick(now: Long) {
         if (score.any { it >= FIRST_TO }) return
@@ -92,7 +101,7 @@ class QuickDraw(random: Random, private val tricky: Boolean, now: Long) : LiveGa
             is Input.Up -> {
                 down[e.player] = false
                 val w = when (phase) { Phase.DRAW -> e.player; Phase.READY, Phase.FAKE -> 1 - e.player; else -> return }
-                score[w]++; roundWinner = w; phase = Phase.POINT; until = now + 2000
+                score[w]++; roundWinner = w; fault = if (phase == Phase.DRAW) -1 else e.player; phase = Phase.POINT; until = now + 2000
             }
             else -> {}
         }
@@ -121,6 +130,11 @@ class TugOfWar(random: Random, now: Long) : LiveGame(random) {
     private var now = now
 
     override fun tick(now: Long) { this.now = now }
+    override fun feedback(player: Int) = Feedback(if (player == 0) -rope else rope, when {
+        winner >= 0 -> if (winner == player) News.WON else News.LOST
+        now < start -> News.READY
+        else -> News.NONE
+    })
     override fun input(e: Input, now: Long) {
         if (e !is Input.Down || winner >= 0 || now < start) return
         rope += if (e.player == 0) -1 else 1

@@ -1,6 +1,9 @@
 package dev.vibribbonee.backpackart.ui
 
 import android.content.Context
+import androidx.compose.ui.draw.rotate
+import dev.vibribbonee.backpackart.play.Feedback
+import dev.vibribbonee.backpackart.play.News
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.FilterQuality
@@ -106,19 +109,32 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
     }
 }
 
-/** A half of the phone for each player, held or tapped, several fingers at once. */
+/**
+ * A half of the phone for each player, held or tapped, several fingers at once. One above the other, the top one
+ * upside down, so two people can hold the phone between them.
+ */
 @Composable
-private fun Halves() = Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    for (p in 0..1) Hold(p, Modifier.weight(1f).fillMaxHeight())
+private fun Halves() = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val news by BackpackService.liveFeedback.collectAsState()
+    for (p in listOf(1, 0)) Hold(p, news.getOrNull(p), Modifier.weight(1f).fillMaxWidth())
 }
 
 @Composable
-private fun Hold(player: Int, modifier: Modifier) {
+private fun Hold(player: Int, feedback: Feedback?, modifier: Modifier) {
     val haptic = LocalHapticFeedback.current
     var down by remember { mutableStateOf(false) }
     val colour = if (player == 0) RED else BLUE
+    val news = feedback?.news ?: News.NONE
+    // A buzz for news that is about you.
+    LaunchedEffect(news) { if (news == News.POINT || news == News.EARLY || news == News.WON) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+    val ground = when (news) {
+        News.POINT, News.WON -> Color(0xFF2E9E4A)
+        News.EARLY -> Color(0xFF4A4A50)
+        else -> if (down) colour else colour.copy(alpha = 0.35f)
+    }
     Box(
-        modifier.clip(RoundedCornerShape(20.dp)).background(if (down) colour else colour.copy(alpha = 0.35f))
+        modifier.clip(RoundedCornerShape(20.dp)).background(ground)
+            .then(if (down) Modifier.border(4.dp, Color.White, RoundedCornerShape(20.dp)) else Modifier)
             .pointerInput(player) {
                 awaitEachGesture {
                     awaitFirstDown(); down = true
@@ -129,7 +145,23 @@ private fun Hold(player: Int, modifier: Modifier) {
                 }
             },
         contentAlignment = Alignment.Center,
-    ) { Text(tr(if (player == 0) R.string.live_red else R.string.live_blue), color = Color.White, style = MaterialTheme.typography.headlineSmall) }
+    ) {
+        Column(Modifier.rotate(if (player == 1) 180f else 0f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(tr(if (player == 0) R.string.live_red else R.string.live_blue), color = Color.White, style = MaterialTheme.typography.titleMedium)
+            feedback?.let { Text("${it.score}", color = Color.White, style = MaterialTheme.typography.displayMedium) }
+            val line = when (news) {
+                News.NONE -> null
+                News.HOLD -> R.string.live_news_hold
+                News.READY -> R.string.live_news_ready
+                News.POINT -> R.string.live_news_point
+                News.EARLY -> R.string.live_news_early
+                News.MISSED -> R.string.live_news_missed
+                News.WON -> R.string.live_news_won
+                News.LOST -> R.string.live_news_lost
+            }
+            line?.let { Text(tr(it), color = Color.White, style = MaterialTheme.typography.headlineSmall) }
+        }
+    }
 }
 
 /** Left and right for each player: red's on the left half, blue's on the right. */

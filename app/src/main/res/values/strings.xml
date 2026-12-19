@@ -446,4 +446,11 @@
     <string name="live_go_hint">9×9. Surround stones to take them. Two passes in a row end the game; white gets 6.5 points for going second.</string>
     <string name="live_pass">Pass</string>
     <string name="live_tilt">Tilt to roll. Tap for a new maze.</string>
+    <string name="live_news_hold">Thumb down to start</string>
+    <string name="live_news_ready">Get ready…</string>
+    <string name="live_news_point">+1</string>
+    <string name="live_news_early">Too early!</string>
+    <string name="live_news_missed">Too slow</string>
+    <string name="live_news_won">You win!</string>
+    <string name="live_news_lost">You lose</string>
 </resources>

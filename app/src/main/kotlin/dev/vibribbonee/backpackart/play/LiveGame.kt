@@ -25,7 +25,24 @@ abstract class LiveGame(protected val random: Random) {
     abstract fun input(e: Input, now: Long)
     open fun tick(now: Long) {}
     abstract fun draw(s: Screen)
+    /** What a player's own half of the phone says, for games played on halves. */
+    open fun feedback(player: Int): Feedback? = null
 }
+
+/** A player's half of the phone: their score, and what just happened to them. */
+data class Feedback(val score: Int, val news: News = News.NONE)
+enum class News { NONE, HOLD, READY, POINT, EARLY, MISSED, WON, LOST }
+
+/** The usual news in a game to [FIRST_TO_WIN] points, where [round] won the last round and [fault] lost it by being early. */
+internal fun duelNews(player: Int, score: IntArray, round: Int, fault: Int, showing: Boolean) = Feedback(score[player], when {
+    score.any { it >= FIRST_TO_WIN } -> if (score[player] >= FIRST_TO_WIN) News.WON else News.LOST
+    !showing -> News.NONE
+    fault == player -> News.EARLY
+    round == player -> News.POINT
+    else -> News.MISSED
+})
+
+internal const val FIRST_TO_WIN = 5
 
 /** How a game is set up before it starts. */
 data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true)

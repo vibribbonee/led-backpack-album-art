@@ -397,6 +397,7 @@ class BackpackService : Service() {
                 game.tick(t); screen.clear(); game.draw(screen)
                 val frame = screen.pixels.copyOf()
                 _liveFrame.value = frame
+                _liveFeedback.value = List(2) { game.feedback(it) }
                 if (link.state.value is LinkState.Ready) {
                     try {
                         if (!entered) { link.request(Packets.liveDrawing()); entered = true; before = null }
@@ -475,6 +476,9 @@ class BackpackService : Service() {
         private val _liveFrame = MutableStateFlow<IntArray?>(null)
         /** What the live game on show looks like, for the phone's copy. */
         val liveFrame: StateFlow<IntArray?> = _liveFrame
+        private val _liveFeedback = MutableStateFlow<List<dev.vibribbonee.backpackart.play.Feedback?>>(listOf(null, null))
+        /** What each player's half of the phone says. */
+        val liveFeedback: StateFlow<List<dev.vibribbonee.backpackart.play.Feedback?>> = _liveFeedback
         private const val FRAME_MS = 70L
         fun clearMessage() = _status.update { it.copy(message = null) }
 

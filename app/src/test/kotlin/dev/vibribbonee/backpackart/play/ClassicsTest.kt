@@ -69,4 +69,13 @@ class ClassicsTest {
             g.draw(s); g.tick(5000); g.draw(s)
         }
     }
+
+    @Test fun `each half hears what happened to its player`() {
+        val g = ReactionDuel(Random(3), tricky = false, now = 0)
+        g.input(Input.Down(1), 10) // before the signal
+        assertEquals(News.EARLY, g.feedback(1)!!.news)
+        assertEquals(News.POINT, g.feedback(0)!!.news); assertEquals(1, g.feedback(0)!!.score)
+        val q = QuickDraw(Random(3), tricky = false, now = 0)
+        assertEquals(News.HOLD, q.feedback(0)!!.news)
+    }
 }
