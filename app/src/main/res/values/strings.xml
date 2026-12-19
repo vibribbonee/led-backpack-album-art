@@ -514,4 +514,6 @@
     <string name="live_canvas_place">Place mode: one pixel every 3 seconds each</string>
     <string name="live_dots">Dots and boxes</string>
     <string name="live_dots_hint">Take turns drawing a line between two dots: tap close to it. Close a box and it is yours, and you go again. Most boxes wins.</string>
+    <string name="chance_slots">Slots</string>
+    <string name="chance_pull">Pull</string>
 </resources>

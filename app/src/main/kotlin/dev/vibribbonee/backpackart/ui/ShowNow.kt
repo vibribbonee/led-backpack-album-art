@@ -368,10 +368,10 @@ private fun ChanceTool(s: Settings, status: Status, canShow: Boolean, size: Pair
         val o = ChancePicture.roll(kind, kotlin.random.Random.Default, size.first, size.second)
         last = o
         if (canShow) BackpackService.pin(Pin.Picture(o.picture))
-    }, Modifier.fillMaxWidth().height(64.dp)) { Text(tr(when (kind) { Chance.BALL -> R.string.chance_ask; Chance.COIN -> R.string.chance_flip; Chance.DIE -> R.string.chance_roll }), style = MaterialTheme.typography.titleLarge) }
+    }, Modifier.fillMaxWidth().height(64.dp)) { Text(tr(when (kind) { Chance.BALL -> R.string.chance_ask; Chance.COIN -> R.string.chance_flip; Chance.DIE -> R.string.chance_roll; Chance.SLOTS -> R.string.chance_pull }), style = MaterialTheme.typography.titleLarge) }
     last?.let { Text(if (kind == Chance.DIE) tr(R.string.chance_rolled, it.answer) else it.answer.lowercase().replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.headlineSmall) }
     val pinned by BackpackService.pinned.collectAsState()
     if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
 }
 
-private fun Chance.title() = tr(when (this) { Chance.BALL -> R.string.chance_ball; Chance.COIN -> R.string.chance_coin; Chance.DIE -> R.string.chance_die })
+private fun Chance.title() = tr(when (this) { Chance.BALL -> R.string.chance_ball; Chance.COIN -> R.string.chance_coin; Chance.DIE -> R.string.chance_die; Chance.SLOTS -> R.string.chance_slots })

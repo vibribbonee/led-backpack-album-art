@@ -4,8 +4,8 @@ import dev.vibribbonee.backpackart.play.Colours
 import dev.vibribbonee.backpackart.play.Screen
 import kotlin.random.Random
 
-/** A fortune ball, a coin and a die: a short animation that ends on the answer, which then stays. */
-enum class Chance { BALL, COIN, DIE }
+/** A fortune ball, a coin, a die and a slot machine: a short animation that ends on the answer, which then stays. */
+enum class Chance { BALL, COIN, DIE, SLOTS }
 
 /** One go of [Chance]: the answer, and the picture that leads up to it. */
 class Outcome(val answer: String, val picture: PanelPicture)
@@ -23,6 +23,7 @@ object ChancePicture {
         Chance.BALL -> ball(random, w, h)
         Chance.COIN -> coin(random, w, h)
         Chance.DIE -> die(random, w, h)
+        Chance.SLOTS -> slots(random, w, h)
     }
 
     private fun frames(w: Int, h: Int, list: List<Pair<Int, (Screen) -> Unit>>) =
@@ -82,4 +83,59 @@ object ChancePicture {
         val tumble = (0 until 9).map { i -> (60 + i * 15) to { s: Screen -> draw(s, random.nextInt(1, 7), random.nextInt(-4, 5), random.nextInt(-4, 5)) } }
         return Outcome("$face", frames(w, h, tumble + listOf(HOLD_MS to { s: Screen -> draw(s, face, 0, 0) })))
     }
+
+    /** Our own six symbols, 12×12 around a centre. */
+    private fun symbol(s: Screen, n: Int, cx: Int, cy: Int) {
+        when (n) {
+            0 -> { s.line(cx, cy - 5, cx - 3, cy + 1, 0x30C030); s.line(cx, cy - 5, cx + 3, cy + 1, 0x30C030); s.disc(cx - 3, cy + 3, 3, 0xE02020); s.disc(cx + 3, cy + 3, 3, 0xE02020) } // cherries
+            1 -> { s.fill(cx - 4, cy - 3, 9, 7, 0xF0E020); s.fill(cx - 5, cy - 1, 11, 3, 0xF0E020); s.set(cx + 5, cy, 0x30C030) } // lemon
+            2 -> { s.disc(cx, cy - 2, 3, 0xF0B020); s.fill(cx - 4, cy - 1, 9, 5, 0xF0B020); s.fill(cx - 5, cy + 4, 11, 1, 0xF0B020); s.disc(cx, cy + 5, 1, 0xA06010) } // bell
+            3 -> s.text("7", cx - 3, cy - 5, 0xFF2020, 2) // seven
+            4 -> { s.fill(cx - 5, cy - 1, 11, 3, 0xFFE040); s.fill(cx - 1, cy - 5, 3, 11, 0xFFE040); s.fill(cx - 3, cy - 3, 7, 7, 0xFFE040) } // star
+            else -> for ((dx, dy) in listOf(-3 to -3, 0 to -3, 3 to -3, -2 to 0, 1 to 0, 4 to 0, -1 to 3, 2 to 3)) s.disc(cx + dx - 1, cy + dy, 1, 0xA040E0) // grapes
+        }
+    }
+
+    private fun slots(random: Random, w: Int, h: Int): Outcome {
+        // A jackpot now and then keeps it fun: one go in six lands three of a kind.
+        val first = random.nextInt(SYMBOLS)
+        val reels = if (random.nextInt(6) == 0) IntArray(3) { first } else IntArray(3) { random.nextInt(SYMBOLS) }
+        val same = reels.groupBy { it }.maxOf { it.value.size }
+        val answer = when (same) { 3 -> "JACKPOT"; 2 -> "TWO OF A KIND"; else -> "NO LUCK" }
+        val cell = (w - 10) / 3; val top = h / 2 - 12; val height = 22
+        fun machine(s: Screen, lights: Int) {
+            s.clear(); s.fill(0, top - 9, w, height + 18, 0x701010)
+            for (k in 0 until 8) s.disc(4 + k * (w - 8) / 7, top - 5, 1, if ((k + lights) % 2 == 0) Colours.YELLOW else 0x604000)
+        }
+        fun reel(s: Screen, i: Int, n: Int, shift: Int) {
+            val x = 3 + i * (cell + 2)
+            // Drawn apart and copied in, so a symbol scrolling past stays inside its window.
+            val r = Screen(w, h); r.fill(x, top, cell, height, Colours.WHITE)
+            symbol(r, n, x + cell / 2, top + height / 2 + shift)
+            if (shift != 0) symbol(r, (n + 1) % SYMBOLS, x + cell / 2, top + height / 2 + shift - 14)
+            for (y in top until top + height) for (xx in x until x + cell) s.set(xx, y, r[xx, y])
+        }
+        val list = mutableListOf<Pair<Int, (Screen) -> Unit>>()
+        val stops = intArrayOf(10, 15, 20)
+        for (f in 0 until stops.last()) {
+            val spinning = IntArray(3) { i -> if (f < stops[i]) (f * 2 + i * 3) % SYMBOLS else reels[i] }
+            list += (55 + f * 4) to { s: Screen -> machine(s, f); for (i in 0..2) reel(s, i, spinning[i], if (f < stops[i]) (f % 2) * 7 else 0) }
+        }
+        val end = { s: Screen, on: Boolean ->
+            machine(s, if (on) 1 else 0); for (i in 0..2) reel(s, i, reels[i], 0)
+            val colour = when (same) { 3 -> if (on) Colours.YELLOW else Colours.WHITE; 2 -> Colours.WHITE; else -> 0x909090 }
+            wordsIn(s, answer, top + height + 8, colour)
+        }
+        if (same == 3) repeat(6) { k -> list += 160 to { s: Screen -> end(s, k % 2 == 0) } }
+        list += HOLD_MS to { s: Screen -> end(s, true) }
+        return Outcome(answer, frames(w, h, list))
+    }
+
+    private fun wordsIn(s: Screen, answer: String, y: Int, colour: Int) {
+        val parts = answer.split(' ')
+        if (s.textWidth(answer) <= s.width - 4) s.centred(answer, y, colour)
+        else { s.centred(parts.take(2).joinToString(" "), y - 3, colour); s.centred(parts.drop(2).joinToString(" "), y + 4, colour) }
+    }
+
+    private const val SYMBOLS = 6
 }

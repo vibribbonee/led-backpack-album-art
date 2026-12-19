@@ -277,6 +277,17 @@ class DirectorTest {
         assertEquals(0, backpack.flashes)
     }
 
+    @Test fun `the same picture pinned again plays again`() = runTest {
+        director.update(idle(true).copy(pinned = Pin.Picture(still(3))))
+        val before = backpack.sent
+        director.update(idle(true).copy(pinned = Pin.Picture(still(3)))) // a coin that lands on heads twice
+        assertTrue(backpack.sent > before)
+        val again = backpack.sent
+        val same = Pin.Picture(still(4))
+        director.update(idle(true).copy(pinned = same)); director.update(idle(true).copy(pinned = same))
+        assertEquals("but not when nothing changed", again + 1, backpack.sent)
+    }
+
     @Test fun `a dark hour hides music but not what the user shows`() = runTest {
         covers.local = still(1)
         director.update(playing("One").copy(dark = true))

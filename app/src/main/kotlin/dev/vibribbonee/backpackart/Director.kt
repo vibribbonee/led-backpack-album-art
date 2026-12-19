@@ -78,6 +78,7 @@ class Director(
 ) {
     /** The file on the panel right now, so an unchanged cover is not sent twice. Null when unknown. */
     @Volatile private var onPanel: ByteArray? = null
+    private var lastPin: Pin? = null
     /** Covers and the user's own actions run side by side. Without this, both could pick the same free program. */
     private val turn = Mutex()
     private var lastSize: Pair<Int, Int>? = null
@@ -102,6 +103,9 @@ class Director(
             launch { rememberNormal() }
             delay(wait)
         }
+        // A picture pinned again, like a second coin flip that lands the same way, plays again from the start.
+        if (w.pinned is Pin.Picture && w.pinned !== lastPin) forget()
+        lastPin = w.pinned
         when {
             w.pinned is Pin.Picture -> showPinned(w.pinned.picture, w.gamma)
             w.pinned is Pin.Program -> showProgram(w.pinned.number)
