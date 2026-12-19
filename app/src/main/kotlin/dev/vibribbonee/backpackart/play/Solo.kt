@@ -82,44 +82,6 @@ class Simon(random: Random, private val tricky: Boolean, now: Long, private val 
     private fun dim(c: Int) = (c shr 16 and 0xFF) / 6 shl 16 or ((c shr 8 and 0xFF) / 6 shl 8) or ((c and 0xFF) / 6)
 }
 
-/** Moles pop up on a 3×3 field; tap their square on the phone before they hide. Half a minute. */
-class Moles(random: Random, now: Long) : LiveGame(random) {
-    override fun result() = if (now >= end) -1 else null
-    var score = 0; private set
-    private var end = now + 30_000
-    private var mole = -1; private var hides = now + 800; private var hit = -1; private var hitUntil = 0L
-    private var now = now
-
-    override fun tick(now: Long) {
-        this.now = now
-        if (now >= end) { mole = -1; return }
-        if (now >= hides) {
-            mole = (mole + 1 + random.nextInt(8)) % 9
-            hides = now + (1100 - (now - (end - 30_000)) / 30).coerceAtLeast(450)
-        }
-    }
-
-    override fun input(e: Input, now: Long) {
-        if (e !is Input.Touch) return
-        if (now >= end + 1500) { score = 0; mole = -1; end = now + 30_000; hides = now + 800; return }
-        if (now >= end) return
-        val c = (e.x / 21).coerceIn(0, 2) + 3 * (e.y / 21).coerceIn(0, 2)
-        if (c == mole) { score++; hit = c; hitUntil = now + 250; mole = -1; hides = now + 250 + random.nextLong(400) }
-    }
-
-    override fun draw(s: Screen) {
-        if (now >= end) return s.over("MOLES", score)
-        s.clear(0x0A2A0A)
-        for (c in 0 until 9) {
-            val x = c % 3 * 21 + 10; val y = c / 3 * 21 + 12
-            s.fill(x - 7, y + 3, 15, 4, 0x2A1505)
-            if (c == mole) { s.disc(x, y, 6, 0x8B5A2B); s.set(x - 2, y - 2, Colours.BLACK); s.set(x + 2, y - 2, Colours.BLACK); s.fill(x - 1, y + 1, 3, 2, 0xFF9999) }
-            if (c == hit && now < hitUntil) s.disc(x, y, 7, Colours.YELLOW)
-        }
-        s.fill(0, 0, ((end - now) * 64 / 30_000).toInt().coerceIn(0, 64), 2, Colours.WHITE)
-    }
-}
-
 /** Point the phone to move the sight, tap to shoot. One minute. */
 class Targets(random: Random, now: Long) : LiveGame(random) {
     override fun result() = if (now >= end) -1 else null

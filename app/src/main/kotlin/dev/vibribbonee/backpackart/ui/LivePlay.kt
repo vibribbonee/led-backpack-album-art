@@ -68,7 +68,6 @@ internal fun LiveGames.title() = tr(when (this) {
     LiveGames.FOUR_IN_A_ROW -> R.string.live_four
     LiveGames.SIMON -> R.string.live_simon
     LiveGames.COLOUR_WORDS -> R.string.live_words_title
-    LiveGames.MOLES -> R.string.live_moles
     LiveGames.TARGETS -> R.string.live_targets
     LiveGames.MAZE -> R.string.live_maze
     LiveGames.REVERSI -> R.string.live_reversi
@@ -85,7 +84,6 @@ internal fun LiveGames.hint() = tr(when (this) {
     LiveGames.FOUR_IN_A_ROW -> R.string.live_four_hint
     LiveGames.SIMON -> R.string.live_simon_hint
     LiveGames.COLOUR_WORDS -> R.string.live_words_hint
-    LiveGames.MOLES -> R.string.live_moles_hint
     LiveGames.TARGETS -> R.string.live_targets_hint
     LiveGames.MAZE -> R.string.live_maze_hint
     LiveGames.REVERSI -> R.string.live_reversi_hint

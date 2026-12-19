@@ -425,8 +425,6 @@
     <string name="live_four_hint">Tap a column on the picture below to drop a disc. Four in a line wins.</string>
     <string name="live_simon">Simon says</string>
     <string name="live_simon_hint">Watch the colours, then press them back. One more each round.</string>
-    <string name="live_moles">Whack-a-mole</string>
-    <string name="live_moles_hint">Tap the mole\'s square on the picture below before it hides. Half a minute.</string>
     <string name="live_targets">Target shooting</string>
     <string name="live_targets_hint">Point your phone to move the sight, and press the button to shoot. One minute.</string>
     <string name="live_maze">Tilt maze</string>
