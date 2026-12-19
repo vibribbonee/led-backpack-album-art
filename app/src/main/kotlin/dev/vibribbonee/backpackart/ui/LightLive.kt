@@ -1,0 +1,94 @@
+package dev.vibribbonee.backpackart.ui
+
+import android.graphics.Bitmap
+import android.hardware.Sensor
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.BackpackService
+import dev.vibribbonee.backpackart.Pin
+import dev.vibribbonee.backpackart.R
+import dev.vibribbonee.backpackart.play.Effect
+import dev.vibribbonee.backpackart.play.Input
+import dev.vibribbonee.backpackart.play.LiveGames
+import dev.vibribbonee.backpackart.play.Setup
+import dev.vibribbonee.backpackart.tr
+
+/** What the Light page offers live: the effects, then the Game of Life. */
+private val LIVE_CHOICES: List<Effect?> = Effect.entries + listOf(null)
+
+internal fun Effect?.title() = tr(when (this) {
+    Effect.FIRE -> R.string.effect_fire
+    Effect.PLASMA -> R.string.effect_plasma
+    Effect.RAIN -> R.string.effect_rain
+    Effect.STARFIELD -> R.string.effect_stars
+    Effect.RIPPLES -> R.string.effect_ripples
+    Effect.SAND -> R.string.effect_sand
+    Effect.LAVA_LAMP -> R.string.effect_lava
+    Effect.LIQUID -> R.string.effect_liquid
+    null -> R.string.pattern_life
+})
+
+/**
+ * Light worked out live on the phone: it never repeats and reacts to taps (and, for the liquid, to how the phone is
+ * held), but only while the app is connected. The preview is the backpack's picture, and you can tap it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun LiveLight(canShow: Boolean, colours: @Composable (Int, (Int) -> Unit) -> Unit) {
+    var choice by rememberSaveable { mutableIntStateOf(0) }
+    var colour by rememberSaveable { mutableIntStateOf(0x2070FF) }
+    var scale by rememberSaveable { mutableIntStateOf(2) }
+    val effect = LIVE_CHOICES[choice.coerceIn(0, LIVE_CHOICES.size - 1)]
+    val pinned by BackpackService.pinned.collectAsState()
+    val live = pinned as? Pin.Live
+    val running = live != null && (live.game == LiveGames.EFFECT || live.game == LiveGames.LIFE)
+    fun start(e: Effect? = effect, c: Int = colour, n: Int = scale) = BackpackService.pin(
+        if (e == null) Pin.Live(LiveGames.LIFE, Setup(intro = false, colour = c, scale = n), System.currentTimeMillis())
+        else Pin.Live(LiveGames.EFFECT, Setup(intro = false, colour = c, effect = e.ordinal), System.currentTimeMillis())
+    )
+    val frame by BackpackService.liveFrame.collectAsState()
+    val picture = remember(frame) { frame?.let { f -> Bitmap.createBitmap(IntArray(f.size) { f[it] or 0xFF000000.toInt() }, 64, 64, Bitmap.Config.ARGB_8888).asImageBitmap() } }
+    Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(240.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black).pointerInput(running) {
+            if (!running) return@pointerInput
+            awaitEachGesture {
+                val p = awaitFirstDown().position
+                BackpackService.play(Input.Touch((p.x / size.width * 64).toInt().coerceIn(0, 63), (p.y / size.height * 64).toInt().coerceIn(0, 63)))
+            }
+        }, contentAlignment = Alignment.Center) {
+            if (running && picture != null) Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None)
+            else Text(tr(R.string.effects_press_show), color = Color.Gray)
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button({ start() }, Modifier.weight(1f), enabled = canShow) { Text(if (running) tr(R.string.start_over) else tr(R.string.show_now)) }
+        if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LIVE_CHOICES.forEachIndexed { i, e -> FilterChip(choice == i, { choice = i; if (running) start(e = e) }, { Text(e.title()) }) }
+    }
+    if (effect == null || effect.takesColour) colours(colour) { colour = it; if (running) start(c = it) }
+    if (effect == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr(R.string.life_cell_size), Modifier.weight(1f))
+        SingleChoiceSegmentedButtonRow { listOf(1, 2, 4).forEachIndexed { i, n -> SegmentedButton(scale == n, { scale = n; if (running) start(n = n) }, SegmentedButtonDefaults.itemShape(i, 3)) { Text("$n") } } }
+    }
+    // The liquid follows the phone while this page is open.
+    if (running && effect?.tilts == true && live?.game == LiveGames.EFFECT) { Sensing(Sensor.TYPE_GRAVITY); Sensing(Sensor.TYPE_LINEAR_ACCELERATION) }
+    Hint(tr(when (effect) { null -> R.string.life_live_hint; Effect.LIQUID -> R.string.effect_liquid_hint; else -> R.string.effects_live_hint }))
+}

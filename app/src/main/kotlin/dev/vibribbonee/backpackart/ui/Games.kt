@@ -59,7 +59,7 @@ internal fun GameTool(status: Status) {
     if (!ready) Hint(tr(R.string.these_run_on_the_backpack_so_they_need_o))
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Games.entries.forEach { g -> FilterChip(liveGame == null && game == g, { game = g; liveGame = null }, { Text(g.title()) }) }
-        LiveGames.entries.forEach { g -> FilterChip(liveGame == g, { liveGame = g }, { Text(g.title()) }) }
+        LiveGames.entries.filter { !it.hidden }.forEach { g -> FilterChip(liveGame == g, { liveGame = g }, { Text(g.title()) }) }
     }
     // Each game starts with its own default for the extra switch.
     LaunchedEffect(liveGame) { liveGame?.let { if (live?.game != it) tricky = it.tricksOn } }

@@ -567,4 +567,18 @@
     <string name="live_life_hint">Conway\'s Game of Life, worked out live on your phone: a cell lives on with two or three neighbours, and an empty one comes alive with three. It never repeats; when it settles down, new life is sown. Tap the picture on your phone to sow some yourself.</string>
     <string name="life_live_hint">Runs live from your phone and never repeats, so keep the app connected. In the Games list you can also tap to sow new life.</string>
     <string name="life_cell_size">LEDs per cell</string>
+    <string name="effects_live">Live from your phone</string>
+    <string name="effects_live_on">Never repeats and reacts to taps, while the app stays connected.</string>
+    <string name="effects_live_off">A loop the backpack plays by itself, even without the phone.</string>
+    <string name="effects_press_show">Press Show now</string>
+    <string name="effects_live_hint">Tap the picture above to stir it up: a gust of flame, a cloudburst, a drop of water, a jump to light speed, or a pour of sand.</string>
+    <string name="effect_liquid_hint">Tilt your phone and the liquid runs that way; shake it to splash. It follows the phone while this page is open.</string>
+    <string name="effect_fire">Fire</string>
+    <string name="effect_plasma">Plasma</string>
+    <string name="effect_rain">Rain</string>
+    <string name="effect_stars">Starfield</string>
+    <string name="effect_ripples">Ripples</string>
+    <string name="effect_sand">Sand</string>
+    <string name="effect_lava">Lava lamp</string>
+    <string name="effect_liquid">Liquid</string>
 </resources>

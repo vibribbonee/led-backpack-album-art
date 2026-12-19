@@ -73,7 +73,7 @@ internal fun duelNews(player: Int, score: IntArray, round: Int, fault: Int, show
 internal const val FIRST_TO_WIN = 5
 
 /** How a game is set up before it starts. */
-data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1, /** Players sharing this phone, for games played on its halves or corners. */ val seats: Int = 2, /** A word someone typed for the others to guess. */ val word: String? = null, /** Pictures of the player's own for the crowd. */ val faces: List<Face> = emptyList(), /** For light patterns run live: their colour. */ val colour: Int = 0x2070FF, /** For the Game of Life: LEDs per cell side. */ val scale: Int = 1)
+data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1, /** Players sharing this phone, for games played on its halves or corners. */ val seats: Int = 2, /** A word someone typed for the others to guess. */ val word: String? = null, /** Pictures of the player's own for the crowd. */ val faces: List<Face> = emptyList(), /** For light patterns run live: their colour. */ val colour: Int = 0x2070FF, /** For the Game of Life: LEDs per cell side. */ val scale: Int = 1, /** For live light effects: which [Effect]. */ val effect: Int = 0)
 
 /** A picture for the crowd: [small] is [Face.SMALL] square for the phone, [big] [Face.BIG] square for the backpack. */
 class Face(val small: IntArray, val big: IntArray) {
@@ -85,7 +85,7 @@ data class TapGrid(val cols: Int, val rows: Int, val cellW: Int, val cellH: Int 
     fun centre(col: Int, row: Int) = Input.Touch(col * cellW + cellW / 2, row * cellH + cellH / 2)
 }
 
-enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16: String, val intro: List<String>, val canVsPhone: Boolean = false, val hasTricks: Boolean = false, /** Whether [hasTricks] starts on. */ val tricksOn: Boolean = true, val grid: TapGrid? = null, val canPass: Boolean = false, /** Each player needs a phone of their own: see party mode. */ val party: Boolean = false, /** How many can share one phone. */ val seats: Int = 2, val make: (Random, Setup, Long) -> LiveGame) {
+enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16: String, val intro: List<String>, val canVsPhone: Boolean = false, val hasTricks: Boolean = false, /** Whether [hasTricks] starts on. */ val tricksOn: Boolean = true, val grid: TapGrid? = null, val canPass: Boolean = false, /** Each player needs a phone of their own: see party mode. */ val party: Boolean = false, /** How many can share one phone. */ val seats: Int = 2, /** Shown elsewhere, not in the games list. */ val hidden: Boolean = false, val make: (Random, Setup, Long) -> LiveGame) {
     REACTION(Controls.HALVES, "REACTION", listOf("TAP YOUR HALF", "ON GREEN", "TOO EARLY LOSES"), hasTricks = true, seats = 4, make = { r, s, t -> ReactionDuel(r, s.tricky, t, s.seats) }),
     QUICK_DRAW(Controls.HALVES, "QUICK DRAW", listOf("BOTH THUMBS", "DOWN. LIFT ON", "DRAW!"), hasTricks = true, seats = 4, make = { r, s, t -> QuickDraw(r, s.tricky, t, s.seats) }),
     TUG_OF_WAR(Controls.HALVES, "TUG OF WAR", listOf("TAP YOUR HALF", "FAST TO PULL", "THE ROPE"), seats = 4, make = { r, s, t -> TugOfWar(r, t, s.seats) }),
@@ -114,6 +114,8 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     SPOT_THE_DIFFERENCE(Controls.CROWD, "SPOT THE DIFF", listOf("THE PHONE HAS", "FIVE CHANGES", "TAP THEM"), make = { r, _, t -> SpotTheDifference(r, t) }),
     MEMORY(Controls.CROWD, "MEMORY PAIRS", listOf("TURN CARDS ON", "THE PHONE, LOOK", "UP TO SEE THEM"), make = { r, _, _ -> MemoryPairs(r) }),
     SLIDING_PUZZLE(Controls.CROWD, "SLIDING PUZZLE", listOf("SLIDE THE TILES", "TO MAKE THE", "PICTURE"), make = { r, _, _ -> SlidingPuzzle(r) }),
+    /** A live light effect from the Light page; not in the games list. */
+    EFFECT(Controls.CROWD, "LIGHT", listOf("", "", ""), hidden = true, make = { r, s, t -> Effect.entries[s.effect.coerceIn(0, Effect.entries.size - 1)].make(r, s.colour, t) }),
     LIFE(Controls.CROWD, "GAME OF LIFE", listOf("CELLS LIVE ON", "WITH 2 OR 3", "TAP TO SOW"), make = { r, s, t -> Life(r, s.colour, t, s.scale) }),
     EIGHTS(Controls.CARDS, "EIGHTS", listOf("MATCH COLOUR", "OR NUMBER", "8 IS WILD"), canVsPhone = true, seats = 4, make = { r, s, _ ->
         // Friends with phones of their own each hold their hand; otherwise one phone goes round, or plays against the phone.
@@ -123,5 +125,5 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     }),
     ;
     /** Played against the clock, so all start together after a countdown. Board games start at once. */
-    val countdown get() = controls != Controls.TOUCH && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS && this != MEMORY && this != SLIDING_PUZZLE && this != LIFE
+    val countdown get() = controls != Controls.TOUCH && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS && this != MEMORY && this != SLIDING_PUZZLE && this != LIFE && this != EFFECT
 }
