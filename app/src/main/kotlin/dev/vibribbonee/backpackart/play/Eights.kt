@@ -146,7 +146,11 @@ class Eights(random: Random, humans: Int, bots: Int, val passAround: Boolean) : 
         if (CardAction.of(c) == CardAction.WILD) s.fill(21, 15, 22, 4, CARD_COLOURS[colour])
         s.fill(50, 22, 10, 16, 0x303050); s.frame(50, 22, 10, 16, 0x6060A0)
         // Which way round it goes, with three or more.
-        if (players > 2) s.text(if (way > 0) ">" else "<", 53, 41, Colours.GREY)
+        if (players > 2) { // a small arrow under the deck
+            s.fill(52, 43, 7, 1, Colours.GREY)
+            val tip = if (way > 0) 58 else 52; val back = if (way > 0) -1 else 1
+            s.set(tip + back, 42, Colours.GREY); s.set(tip + back, 44, Colours.GREY); s.set(tip + 2 * back, 41, Colours.GREY); s.set(tip + 2 * back, 45, Colours.GREY)
+        }
         // Each player's card count at their side; the one whose go it is, lit.
         val spots = listOf(32 to 56, 4 to 30, 32 to 2, 58 to 30)
         for (p in 0 until players) {

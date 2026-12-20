@@ -20,13 +20,15 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Has games of its own that the phone draws on the backpack:
   - For two to four people on one phone: reaction duel, quick draw, tug of war, and Game night, which plays them in a row for stars.
   - Board games against a friend or the phone: tic-tac-toe, four in a row, Reversi, checkers, 9×9 Go, and dots and boxes.
-  - Solo: light cycles, Simon says, colour words, target shooting by pointing the phone, a tilt maze, code breaker, a five-letter word guess, and hangman (the phone picks a word, or a friend types one in).
-  - Eights, our own card game in the Crazy Eights family: everyone holds their cards on their own phone in party mode, or the phone goes round, or you play against the phone.
+  - Light cycles for 2 to 4 riders, or against the phone.
+  - Code breaker and a five-letter word guess, alone or up to 4 taking turns on one secret.
+  - Solo: Simon says, colour words, target shooting by pointing the phone, a tilt maze, and hangman (the phone picks a word, or a friend types one in).
+  - Eights, our own card game in the Crazy Eights family, with draw-two, skip and turn-back cards: everyone holds their cards on their own phone in party mode, or the phone goes round, or you play against the phone.
   - Two-screen games, with the backpack as the top screen and the phone as the bottom one: spot the difference, memory pairs (a turned card shows only on the backpack), and a sliding puzzle.
   - Lookout: the backpack shows who to find, and your phone shows a moving crowd to find them in. It uses our own pixel creatures, or pictures you choose, which stay on your phone.
   - Party games for several phones: shooting range, shake race, raise draw, tile hop (hop tile to tile with a thumb stick; three hops lock a tile), draw together, and colour hunt (photograph something the colour on the backpack).
   - The phone's whole screen becomes the controls; for board games it shows the board under your finger.
-- Four tabs: Now (what is on the backpack), Play (every game, on shelves), Make (text, pictures, drawing, light and the other tools) and Settings.
+- Four tabs: Now (what is on the backpack), Play (every game, on shelves), Make (saved pictures, text, pictures, drawing, light and the other tools) and Settings.
 - A sand box: pour sand, water, plants, fire, oil, salt, lava, ice, gunpowder, spouts and torches with your finger, and watch them flow, grow, burn and blow up on the backpack.
 - Sea battle on one backpack: fleets hidden on the phone, every shot on the backpack. Pass the phone between two, or play the phone.
 - Picture and GIF search on Openverse and Wikimedia Commons (no key), KLIPY or GIPHY (your own free key), or LOY's own library as a guest. Off until you turn it on.
@@ -52,7 +54,7 @@ You need Android 12 or newer. Download the APK from the [latest release](https:/
 2. Tap **Choose backpack** and allow Nearby devices.
 3. Tap **Open settings** and allow notification access. Android requires it for reading the current song; the app ignores your notifications, except Now Playing's if you turn on songs playing nearby. If the switch is greyed out, open the app's info page, then ⋮ → **Allow restricted settings**.
 
-Turn **Show album art** off when you want to use LOY SPACE again.
+Tap **Disconnect** when you want to use LOY SPACE again. **Show album art** off keeps the backpack connected for pictures and games.
 
 The app tells you about new versions and installs them when you tap **Update**. The first time, Android asks you to allow installs from this app. For this it asks GitHub for the latest release when you open the app, at most twice a day; you can turn that off under **About and updates**.
 

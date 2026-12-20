@@ -157,7 +157,6 @@ private fun App(resumed: Int) {
                     Page.SHOW -> LaunchedEffect(Unit) { tab = Tab.MAKE; page = null } // from an older version's saved state
                     Page.OWN -> OwnCoverPage(track, settings, status)
                     Page.DAY -> DayPage(settings, store)
-                    Page.PROGRAMS -> Programs(settings, status)
                     Page.LOOK -> PictureLook(settings, status, track, store)
                     Page.APPS -> MusicApps(settings, store)
                     Page.IDLE -> DefaultPicture(settings, status, store)

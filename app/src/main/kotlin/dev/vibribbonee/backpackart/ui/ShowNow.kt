@@ -51,8 +51,8 @@ private val COLOURS = listOf(tr(R.string.white) to 0xFFFFFF, tr(R.string.red) to
 
 /** The things in the Make tab, each with a symbol and a line about it. */
 internal enum class MakeTool(@StringRes private val res: Int, val symbol: String, @StringRes private val about: Int) {
-    TEXT(R.string.text, "🔤", R.string.make_text), LIBRARY(R.string.library, "😀", R.string.make_library), FILE(R.string.picture, "🖼️", R.string.make_picture),
-    LIGHT(R.string.light, "✨", R.string.make_light), DRAW(R.string.draw, "✏️", R.string.make_draw), CLOCK(R.string.clock, "🕒", R.string.make_clock),
+    SAVED(R.string.saved_on_the_backpack, "💾", R.string.make_saved), FILE(R.string.picture, "🖼️", R.string.make_picture), LIBRARY(R.string.library, "😀", R.string.make_library),
+    TEXT(R.string.text, "🔤", R.string.make_text), DRAW(R.string.draw, "✏️", R.string.make_draw), LIGHT(R.string.light, "✨", R.string.make_light), CLOCK(R.string.clock, "🕒", R.string.make_clock),
     SCORE(R.string.scoreboard, "🔢", R.string.make_score), TIMER(R.string.timer, "⏱️", R.string.make_timer), FUN(R.string.chance, "🎲", R.string.make_chance),
     QR(R.string.qr_code, "🔳", R.string.make_qr);
     val title get() = tr(res)
@@ -64,7 +64,8 @@ internal enum class MakeTool(@StringRes private val res: Int, val symbol: String
 internal fun MakeHub(s: Settings, open: (MakeTool) -> Unit) {
     val pinned by BackpackService.pinned.collectAsState()
     if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
-    TileGrid(MakeTool.entries.filter { it != MakeTool.TIMER || s.backpacks }) { t, m -> HubTile(t.symbol, t.title, t.detail, m) { open(t) } }
+    // Timers and saved pictures are the backpack's own; an LED panel has neither.
+    TileGrid(MakeTool.entries.filter { it != MakeTool.TIMER && it != MakeTool.SAVED || s.backpacks }) { t, m -> HubTile(t.symbol, t.title, t.detail, m) { open(t) } }
 }
 
 /** Puts something on the backpack right away. It stays until the user goes back to album art. */
@@ -76,6 +77,7 @@ internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: Setting
         if (ready == null) Hint(tr(R.string.connect_your_backpack_or_led_panel_to_sh))
         val size = (ready?.width ?: 64) to (ready?.height ?: 64)
         when (tool) {
+            MakeTool.SAVED -> Programs(s, status)
             MakeTool.TEXT -> TextTool(s, status, ready != null, size)
             MakeTool.LIBRARY -> LibraryTool(s, status, ready != null, size)
             MakeTool.LIGHT -> LightTool(s, status, ready != null, size)
