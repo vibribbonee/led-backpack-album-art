@@ -125,6 +125,15 @@ object TextPicture {
     fun behind(p: PanelPicture, background: Int): PanelPicture =
         if (background == 0) p else PanelPicture(p.width, p.height, p.frames.map { f -> GifEncoder.Frame(IntArray(f.rgb.size) { i -> if (f.rgb[i] and 0xFFFFFF == 0) background else f.rgb[i] }, f.delayMs) })
 
+    /** [p] turned a quarter clockwise: draw for a screen on its side, then turn, for text that reads top to bottom. */
+    fun turn(p: PanelPicture): PanelPicture {
+        val w = p.width; val h = p.height
+        return PanelPicture(h, w, p.frames.map { f ->
+            // the turned picture is h wide and w high; its (x, y) comes from (y, h - 1 - x)
+            GifEncoder.Frame(IntArray(w * h) { i -> val x = i % h; val y = i / h; f.rgb[(h - 1 - x) * w + y] }, f.delayMs)
+        })
+    }
+
     // Without smoothing, small letters stay readable on so few pixels.
     private fun paint(rgb: Int, size: Float, font: TextFont = TextFont.BOLD) = TextPaint().apply {
         color = Color.BLACK or rgb; textSize = size; typeface = font.typeface; isAntiAlias = size >= 16

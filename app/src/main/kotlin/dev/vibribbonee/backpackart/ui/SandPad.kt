@@ -45,7 +45,7 @@ internal fun SandPad(frame: IntArray?, send: (Input) -> Unit) = Column(Modifier.
             move = { _, _, x, y -> send(Input.Touch(x, y)) },
             up = { send(Input.Up(0)) })
     }
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    ScrollRow(6.dp) {
         Grain.pens.forEachIndexed { i, g -> GrainChip(g.label(), Color(g.colour or 0xFF000000.toInt()), picked == i) { picked = i; send(Input.Button(0, i)) } }
         GrainChip(tr(R.string.sand_eraser), Color.Black, picked == FallingSand.ERASER) { picked = FallingSand.ERASER; send(Input.Button(0, FallingSand.ERASER)) }
     }

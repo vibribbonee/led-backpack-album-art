@@ -141,9 +141,7 @@ internal fun PictureSearchCard(s: Settings, store: SettingsStore, close: () -> U
                             if (q.categories == null) try { q.categories = withContext(Dispatchers.IO) { loy.categories() } } catch (e: Exception) { problem = e.message ?: tr(R.string.search_unreachable) }
                         }
                         q.categories?.let { list ->
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                for (c in list) FilterChip(q.category == c, { q.category = c; q.reset(); run(0) { loy.page(c, 0) } }, { Text(c.name) })
-                            }
+                            Chips(list, q.category, { it.name }) { c -> q.category = c; q.reset(); run(0) { loy.page(c, 0) } }
                         } ?: if (problem == null) LinearProgressIndicator(Modifier.fillMaxWidth()) else Unit
                     }
                 }

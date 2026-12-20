@@ -12,7 +12,7 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Returns to the backpack's normal picture when the music stops, or goes dark or shows the time if you prefer.
 - Saves your own image, GIF or short video on the backpack as that normal picture.
 - Your own GIF, picture or video for a song or a whole album, from a file or a link.
-- Shows text, a picture, a GIF, a video, your own drawing, an emoji, a light pattern, a clock, a scoreboard, a countdown or a stopwatch right away, without a song. Text can scroll, rise, blink, pulse, wave, type itself, come word by word, go through the rainbow, or have snow or bubbles behind it, in eight fonts (one of them pixel letters), aligned left, centre or right, in one colour, colourful rows or columns, or a gradient, on a dark background colour.
+- Shows text, a picture, a GIF, a video, your own drawing, an emoji, a light pattern, a clock, a scoreboard, a countdown or a stopwatch right away, without a song. Text can scroll, rise, blink, pulse, wave, type itself, come word by word, go through the rainbow, or have snow or bubbles behind it, in eight fonts (one of them pixel letters), aligned left, centre or right, in one colour, colourful rows or columns, or a gradient, sideways, on a dark background colour or over a moving fire, plasma, rain, starfield, ripples or lava lamp.
 - Three picture styles: sharp (the default), smooth, and pixel for pixel art. Contrast is adjustable, with a preview.
 - Can follow songs playing around you (Pixel phones with Now Playing) and what is being cast on your Wi-Fi. Both are new, off by default and not yet tried with a real song or Cast device.
 - Searches GIPHY for a GIF to show, with your own free GIPHY key. Off until you paste one; only your search words go to GIPHY.
@@ -36,7 +36,8 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Spares the backpack's storage on request: moving covers too long to send at once are cut short instead of saved, and the app counts what it has saved.
 - Live light effects worked out on the phone, so they never repeat: fire, plasma, rain, a starfield, water ripples, falling sand, a lava lamp, liquid that follows how you hold the phone, and the Game of Life. Tap the preview to stir them up. Loops the backpack plays on its own are still there, and any live effect can be saved as one.
 - Shows a QR code: a link, any text, or a Wi-Fi login guests can scan.
-- Bike signs: turn arrows, hazards, a reverse light and a brake light you hold, with a rear light in between.
+- Bike signs: turn arrows, hazards, a reverse light and a brake light you hold, with a rear light in between. Backpacks with a signal-wire input (they say `car_linkage`) can keep these signs as the programs the wires switch to.
+- Long-press pictures in the library to pick several, then save them all on the backpack, playing in turn.
 - Fortune ball, coin, dice, slots and a wheel with your own choices.
 - Share a picture or video from any app to show it on the backpack.
 - A picture or emoji with a line of text below it.

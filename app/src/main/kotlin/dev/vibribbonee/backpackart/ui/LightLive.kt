@@ -102,9 +102,7 @@ internal fun LiveLight(canShow: Boolean, colours: @Composable (Int, (Int) -> Uni
             saving = false
         }
     }, enabled = status.link is LinkState.Ready && status.progress == null && !saving) { Text(tr(R.string.effect_save_loop)) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LIVE_CHOICES.forEachIndexed { i, e -> FilterChip(choice == i, { choice = i; if (running) start(e = e) }, { Text(e.title()) }) }
-    }
+    ScrollRow { LIVE_CHOICES.forEachIndexed { i, e -> FilterChip(choice == i, { choice = i; if (running) start(e = e) }, { Text(e.title()) }) } }
     if (effect == null || effect.takesColour) colours(colour) { colour = it; if (running) start(c = it) }
     if (effect == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(tr(R.string.life_cell_size), Modifier.weight(1f))

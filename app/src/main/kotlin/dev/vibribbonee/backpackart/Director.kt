@@ -305,6 +305,14 @@ class Director(
         slot
     }
 
+    /** Saves [p] as program [slot], whatever was there: for the fixed programs such as [Packets.SIGNALS]. */
+    suspend fun saveProgramAt(p: PanelPicture, gamma: Float, slot: Int) = turn.withLock {
+        val file = p.encode(gamma)
+        forget()
+        store(slot, p, file, MARK + SAVED.toByte() + md5(file), stay = false)
+        memory.update { it.copy(slotOnShow = slot - 1) }
+    }
+
     suspend fun deleteProgram(number: Int) = turn.withLock {
         if (memory.now.slotOnShow == number - 1) forget()
         delete(number)

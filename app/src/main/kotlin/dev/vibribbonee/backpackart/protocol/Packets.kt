@@ -17,6 +17,8 @@ object Packets {
 
     /** Programs the vendor app offers, numbered from 1. */
     const val PROGRAMS = 60
+    /** Programs a car-signal input switches to: turn left, turn right, brake, hazard, reverse (read from LOY SPACE). */
+    val SIGNALS = 67..71
 
     private const val TYPE_SET = 0x02
     private const val TYPE_GET = 0x03

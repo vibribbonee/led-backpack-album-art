@@ -331,6 +331,21 @@ class BackpackService : Service() {
                     redraw.value++
                     listPrograms()
                 }
+                is Action.SaveAll -> {
+                    val slots = a.pictures.mapIndexed { i, p ->
+                        _status.update { it.copy(progress = i.toFloat() / a.pictures.size) }
+                        director.saveProgram(p, store.now.gamma)
+                    }
+                    if (slots.isNotEmpty()) director.loop(slots)
+                    _status.update { it.copy(progress = null, message = tr(R.string.saved_in_turn, slots.size)) }
+                    redraw.value++
+                    listPrograms()
+                }
+                is Action.SaveProgramAt -> {
+                    director.saveProgramAt(a.picture, store.now.gamma, a.slot)
+                    _status.update { it.copy(progress = null, message = tr(R.string.saved_as_program, a.slot)) }
+                    redraw.value++
+                }
                 is Action.DeleteProgram -> {
                     if (_pinned.value == Pin.Program(a.number)) _pinned.value = null
                     director.deleteProgram(a.number)

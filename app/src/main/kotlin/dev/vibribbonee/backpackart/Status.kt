@@ -41,6 +41,10 @@ sealed interface Action {
     class Power(val on: Boolean) : Action
     class Rotate(val quarters: Int) : Action
     class SaveProgram(val picture: PanelPicture) : Action
+    /** Saves [picture] as program [slot] exactly. */
+    class SaveProgramAt(val picture: PanelPicture, val slot: Int) : Action
+    /** Saves each of [pictures] as a program and plays them in turn. */
+    class SaveAll(val pictures: List<PanelPicture>) : Action
     class DeleteProgram(val number: Int) : Action
     /** Makes a saved program the one for when nothing is playing. */
     class UseProgram(val number: Int) : Action

@@ -29,7 +29,16 @@ sealed interface LinkState {
     data object PasswordWrong : LinkState
     /** An LED panel of a [type] nobody has described yet. */
     data class Unknown(val type: Int) : LinkState
-    data class Ready(val width: Int, val height: Int, val brightness: Int, val canHavePassword: Boolean, val on: Boolean = true, /** Quarter turns, or null when it cannot. */ val rotation: Int? = null, /** What it says about itself after hello: version and options, without its id. */ val about: List<String> = emptyList()) : LinkState
+    data class Ready(val width: Int, val height: Int, val brightness: Int, val canHavePassword: Boolean, val on: Boolean = true, /** Quarter turns, or null when it cannot. */ val rotation: Int? = null, /** What it says about itself after hello: version and options, without its id. */ val about: List<String> = emptyList()) : LinkState {
+        /** Has an input for a vehicle's turn and brake signals, which plays programs [Packets.SIGNALS]. */
+        val carSignals get() = "car_linkage" in about
+        /** Pairs with a remote whose keys play programs. */
+        val remote get() = "remote" in about
+        /** Has a clock of its own. */
+        val clock get() = about.any { it.startsWith("CLOCK:") }
+        /** Has voice programs. */
+        val voice get() = about.firstOrNull()?.contains("VOICE") == true
+    }
 }
 
 class BackpackException(message: String, val code: Int? = null) : IOException(message)

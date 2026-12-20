@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -93,7 +94,7 @@ internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: Setting
             MakeTool.FILE -> FileTool(s, status, ready != null, size, store)
             MakeTool.DRAW -> DrawTool(s, status, ready != null, size)
             MakeTool.CLOCK -> ClockTool(s, status, ready != null, size, store)
-            MakeTool.SIGNS -> SignsTool(ready != null)
+            MakeTool.SIGNS -> SignsTool(ready != null, backpack?.carSignals == true)
             MakeTool.SCORE -> ScoreTool(s, ready != null, size)
             MakeTool.TIMER -> TimerTool(status)
             MakeTool.FUN -> ChanceTool(s, status, ready != null, size)
@@ -144,6 +145,8 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
     var effect by rememberSaveable { mutableStateOf(TextEffect.STILL) }
     var below by rememberSaveable { mutableStateOf("") }
     val mine = file
+    // Several picked with a long press, to save on the backpack in one go.
+    var picked by remember { mutableStateOf(listOf<String>()) }
     val p by produceState<PanelPicture?>(null, mine, emoji, effect, size, below) {
         delay(150)
         value = withContext(Dispatchers.Default) {
@@ -166,8 +169,17 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
         Heading(tr(R.string.yours))
         Tiles(files) { f ->
             val small by produceState<PanelPicture?>(null, f) { value = withContext(Dispatchers.IO) { library.read(f, size.first, size.second) } }
-            Box(Modifier.size(64.dp).border(2.dp, if (f == mine) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small)
-                .selectable(f == mine) { file = f }.semantics { contentDescription = tr(R.string.your_picture) }) { PanelPreview(small, null, 64.dp) }
+            val on = f in picked
+            fun pick() { picked = if (on) picked - f else picked + f }
+            Box(Modifier.size(64.dp).border(if (on) 4.dp else 2.dp, if (on) MaterialTheme.colorScheme.tertiary else if (f == mine) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small)
+                .combinedClickable(onLongClick = ::pick) { if (picked.isEmpty()) file = f else pick() }.semantics { contentDescription = tr(R.string.your_picture) }) { PanelPreview(small, null, 64.dp) }
+        }
+        if (picked.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button({
+                val chosen = picked; picked = emptyList()
+                BackpackService.perform(Action.SaveAll(chosen.mapNotNull { library.read(it, size.first, size.second) }))
+            }, Modifier.weight(1f), enabled = canShow && status.progress == null) { Text(tr(R.string.save_all_in_turn, picked.size)) }
+            OutlinedButton({ picked = emptyList() }) { Text(tr(R.string.cancel)) }
         }
         if (mine != null) TextButton({ library.remove(mine); file = null }) { Text(tr(R.string.remove_this_one_from_the_library)) }
     }
@@ -194,8 +206,14 @@ private fun Effects(all: List<TextEffect>, chosen: TextEffect, choose: (TextEffe
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> Chips(all: List<T>, chosen: T, title: (T) -> String, family: ((T) -> androidx.compose.ui.text.font.FontFamily)? = null, choose: (T) -> Unit) =
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (e in all) FilterChip(chosen == e, { choose(e) }, { Text(title(e), fontFamily = family?.invoke(e)) }) }
+/** One row of choices that scrolls sideways, so long lists don't fill the page. */
+internal fun <T> Chips(all: List<T>, chosen: T?, title: (T) -> String, family: ((T) -> androidx.compose.ui.text.font.FontFamily)? = null, choose: (T) -> Unit) =
+    ScrollRow { for (e in all) FilterChip(chosen == e, { choose(e) }, { Text(title(e), fontFamily = family?.invoke(e)) }) }
+
+/** A row that scrolls sideways instead of wrapping. */
+@Composable
+internal fun ScrollRow(gap: androidx.compose.ui.unit.Dp = 8.dp, content: @Composable RowScope.() -> Unit) =
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically, content = content)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -215,7 +233,7 @@ private fun LightTool(s: Settings, status: Status, canShow: Boolean, size: Pair<
     val used = if (pattern.takesColour) colour else 0
     val p by produceState<PanelPicture?>(null, pattern, used, size) { value = withContext(Dispatchers.Default) { pattern.draw(used, size.first, size.second) } }
     Stage(p, s, status, canShow)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (o in Pattern.entries) FilterChip(pattern == o, { pattern = o }, { Text(o.title) }) }
+    Chips(Pattern.entries, pattern, { it.title }) { pattern = it }
     if (pattern.takesColour) Colours(colour) { colour = it }
     if (pattern == Pattern.BARS) Hint(tr(R.string.it_moves_by_itself_and_does_not_follow_t))
     SlowHint()
@@ -230,10 +248,18 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     var font by rememberSaveable { mutableStateOf(dev.vibribbonee.backpackart.image.TextFont.BOLD) }
     var align by rememberSaveable { mutableStateOf(dev.vibribbonee.backpackart.image.TextAlign.CENTRE) }
     var fill by rememberSaveable { mutableStateOf(dev.vibribbonee.backpackart.image.TextFill.ONE) }
-    val words by produceState<PanelPicture?>(null, text, colour, effect, size, background, font, align, fill) {
+    // A light effect behind the letters, as a loop: -1 for none.
+    var moving by rememberSaveable { mutableIntStateOf(-1) }
+    var sideways by rememberSaveable { mutableStateOf(false) }
+    val words by produceState<PanelPicture?>(null, text, colour, effect, size, background, font, align, fill, moving, sideways) {
         delay(150) // not for every letter
         value = if (text.isBlank()) null else withContext(Dispatchers.Default) {
-            TextPicture.behind(TextPicture.fill(TextPicture.draw(text.trim(), colour, effect, size.first, size.second, font, align), fill), background)
+            val flat = TextPicture.fill(
+                if (sideways) TextPicture.draw(text.trim(), colour, effect, size.second, size.first, font, align) else TextPicture.draw(text.trim(), colour, effect, size.first, size.second, font, align), fill)
+            val letters = if (sideways) TextPicture.turn(flat) else flat
+            val e = dev.vibribbonee.backpackart.play.Effect.entries.getOrNull(moving)
+            if (e == null) TextPicture.behind(letters, background)
+            else dev.vibribbonee.backpackart.image.Zones.over(letters, PanelPicture(64, 64, dev.vibribbonee.backpackart.play.EffectLoop.record({ r, t -> e.make(r, 0x2070FF, t) }, kotlin.random.Random(1))))
         }
     }
     // The text field right under the preview, so you see what you type; the buttons come after the choices.
@@ -247,12 +273,19 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     Chips(dev.vibribbonee.backpackart.image.TextFont.entries, font, { it.title }, { f ->
         if (f == dev.vibribbonee.backpackart.image.TextFont.PIXEL) androidx.compose.ui.text.font.FontFamily.Monospace else androidx.compose.ui.text.font.FontFamily(f.typeface)
     }) { font = it }
+    FilterChip(sideways, { sideways = !sideways }, { Text(tr(R.string.text_sideways)) })
     if (effect != TextEffect.SCROLL) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         val all = dev.vibribbonee.backpackart.image.TextAlign.entries
         all.forEachIndexed { i, a -> SegmentedButton(align == a, { align = a }, SegmentedButtonDefaults.itemShape(i, all.size)) { Text(a.title) } }
     }
     Heading(tr(R.string.text_background))
-    Colours(background, BACKGROUNDS) { background = it }
+    Colours(if (moving < 0) background else null, BACKGROUNDS) { background = it; moving = -1 }
+    // Moving backgrounds: the light effects that look good behind words.
+    val behind = listOf(dev.vibribbonee.backpackart.play.Effect.FIRE, dev.vibribbonee.backpackart.play.Effect.PLASMA, dev.vibribbonee.backpackart.play.Effect.RAIN,
+        dev.vibribbonee.backpackart.play.Effect.STARFIELD, dev.vibribbonee.backpackart.play.Effect.RIPPLES, dev.vibribbonee.backpackart.play.Effect.LAVA_LAMP)
+    if (size == 64 to 64) Chips(behind, dev.vibribbonee.backpackart.play.Effect.entries.getOrNull(moving), { it.title() }) {
+        moving = if (moving == it.ordinal) -1 else it.ordinal
+    }
     if (effect != TextEffect.STILL) SlowHint()
     val pinned by BackpackService.pinned.collectAsState()
     Buttons(words, status, canShow, (pinned as? Pin.Picture)?.picture === words && words != null, keep = true)
@@ -382,13 +415,21 @@ private fun TimerTool(status: Status) {
 
 /** Bike signs: turn arrows, hazards and a brake light held down, live from the phone. */
 @Composable
-private fun SignsTool(canShow: Boolean) {
+private fun SignsTool(canShow: Boolean, carSignals: Boolean) {
     val pinned by BackpackService.pinned.collectAsState()
     val on = (pinned as? Pin.Live)?.game == dev.vibribbonee.backpackart.play.LiveGames.SIGNS
     KeepScreenOn(on)
     if (!on) {
         Hint(tr(R.string.signs_hint))
         Button({ BackpackService.pin(Pin.Live(dev.vibribbonee.backpackart.play.LiveGames.SIGNS, dev.vibribbonee.backpackart.play.Setup(intro = false), System.currentTimeMillis())) }, Modifier.fillMaxWidth(), enabled = canShow) { Text(tr(R.string.signs_start)) }
+        // This backpack has a wire input for a vehicle's lights: it plays fixed programs by itself, so put ours there.
+        if (carSignals) OutlinedButton({
+            for ((i, slot) in dev.vibribbonee.backpackart.protocol.Packets.SIGNALS.withIndex()) {
+                val sign = listOf(dev.vibribbonee.backpackart.play.Signs.LEFT, dev.vibribbonee.backpackart.play.Signs.RIGHT, -1, dev.vibribbonee.backpackart.play.Signs.HAZARD, dev.vibribbonee.backpackart.play.Signs.REVERSE)[i]
+                val frames = dev.vibribbonee.backpackart.play.Signs.loop(maxOf(sign, 0), brake = sign < 0)
+                BackpackService.perform(Action.SaveProgramAt(PanelPicture(64, 64, frames), slot))
+            }
+        }, Modifier.fillMaxWidth()) { Text(tr(R.string.signs_to_wires)) }
         return
     }
     val feedback by BackpackService.liveFeedback.collectAsState()

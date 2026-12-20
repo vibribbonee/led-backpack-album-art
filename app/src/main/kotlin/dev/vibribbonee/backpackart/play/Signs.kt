@@ -60,6 +60,18 @@ class Signs(random: Random, now: Long) : LiveGame(random) {
     }
 
     companion object {
+        /** [sign] as a loop the backpack can play by itself: two blinks, or a still for brake and reverse. */
+        fun loop(sign: Int, brake: Boolean = false): List<dev.vibribbonee.backpackart.image.GifEncoder.Frame> {
+            val g = Signs(Random(0), 0)
+            if (brake) g.input(Input.Down(0), 0) else if (sign != NONE) g.input(Input.Button(0, sign), 0)
+            val still = brake || sign == REVERSE || sign == NONE
+            val step = 75L
+            return (0 until if (still) 1 else (BLINK_MS * 2 / step).toInt()).map { k ->
+                g.tick(k * step); val s = Screen(); g.draw(s)
+                dev.vibribbonee.backpackart.image.GifEncoder.Frame(s.pixels.copyOf(), if (still) 1000 else step.toInt())
+            }
+        }
+
         const val NONE = 0; const val LEFT = 1; const val RIGHT = 2; const val HAZARD = 3; const val REVERSE = 4
         const val TURN_MS = 20_000L
         const val BLINK_MS = 450L

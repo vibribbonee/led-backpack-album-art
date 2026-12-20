@@ -713,4 +713,8 @@
     <string name="fill_gradient">Gradient</string>
     <string name="text_font">Font</string>
     <string name="backpack_about">Firmware: %1$s</string>
+    <string name="signs_to_wires">Use for the signal wires</string>
+    <string name="save_all_in_turn">Save %1$d on the backpack, in turn</string>
+    <string name="saved_in_turn">%1$d saved, playing in turn</string>
+    <string name="text_sideways">Sideways</string>
 </resources>
