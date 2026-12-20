@@ -61,7 +61,7 @@ object PartyWire {
     fun encode(n: News2): String = when (n) {
         is News2.You -> "Y ${n.player}"
         is News2.Game -> "G ${n.name ?: "-"}"
-        is News2.At -> "S ${n.stage.step.name} ${n.stage.count} ${n.stage.result ?: "-"}"
+        is News2.At -> "S ${n.stage.step.name} ${n.stage.count} ${n.stage.result ?: "-"} ${b(n.stage.lost)}"
         is News2.Doing -> n.feedback?.let { "F ${it.score} ${it.news.name}" } ?: "F -"
         is News2.Players -> "N ${n.count}"
         is News2.Cards -> n.hand?.let { h -> "R ${h.turn} ${b(h.shown)} ${b(h.myTurn)} ${b(h.choosing)} " + (h.cards.zip(h.playable).joinToString(",") { (c, p) -> "$c:${b(p)}" }.ifEmpty { "-" }) + " ${h.top} ${h.colour}" } ?: "R -"
@@ -74,7 +74,7 @@ object PartyWire {
             when (w[0]) {
                 "Y" -> News2.You(w[1].toInt())
                 "G" -> News2.Game(w[1].takeIf { it != "-" })
-                "S" -> News2.At(Stage(Stage.Step.valueOf(w[1]), w[2].toInt(), w[3].takeIf { it != "-" }?.toInt()))
+                "S" -> News2.At(Stage(Stage.Step.valueOf(w[1]), w[2].toInt(), w[3].takeIf { it != "-" }?.toInt(), w.getOrNull(4) == "1"))
                 "F" -> News2.Doing(if (w[1] == "-") null else Feedback(w[1].toInt(), News.valueOf(w[2])))
                 "N" -> News2.Players(w[1].toInt())
                 "R" -> News2.Cards(if (w[1] == "-") null else dev.vibribbonee.backpackart.play.Hand(

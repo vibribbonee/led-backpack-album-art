@@ -18,8 +18,7 @@ private fun end(result: Int?, p: Int) = when (result) { null -> News.NONE; p -> 
 
 private fun Screen.winner(result: Int, points: IntArray, players: Int) {
     if (result < 0) { clear(); centred("A DRAW", 26, Colours.WHITE, 2); return }
-    clear(Colours.PLAYER[result])
-    centred("P${result + 1}", 10, Colours.WHITE, 2); centred("WINS", 24, Colours.WHITE, 2)
+    wins(result, "P${result + 1}")
     for (p in 0 until players) text("${points[p]}", 6 + p * 15, 52, if (p == result) Colours.WHITE else Colours.BLACK)
 }
 

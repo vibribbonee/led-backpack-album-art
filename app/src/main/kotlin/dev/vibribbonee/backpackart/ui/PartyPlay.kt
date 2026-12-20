@@ -149,37 +149,17 @@ private fun Controller(player: Int) {
     Text(listOfNotNull(feedback?.let { tr(R.string.party_score, it.score) }, feedback?.news?.let(::newsText)).joinToString("  ·  "),
         style = MaterialTheme.typography.titleMedium, color = if (feedback?.news == News.POINT || feedback?.news == News.WON) Color(0xFF60FF80) else Color.White)
     Box(Modifier.fillMaxSize()) {
-        val send = PartyGuest::send
         val m = Modifier.fillMaxSize()
-        when {
-            stage.step == Stage.Step.INTRO -> Column(m, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(game.hint(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(12.dp)); Text(tr(R.string.party_host_starts), color = Color.Gray)
-            }
-            game.controls == Controls.DRAW -> { val f by PartyGuest.frame.collectAsState(); CanvasPad(player, f, feedback?.news == News.READY || feedback?.news == News.HOLD, send) }
-            game.controls == Controls.AIM -> { Sensing(Sensor.TYPE_GYROSCOPE, player = player, send = send); Pad(m, colour, "◎") { send(Input.Button(player, 0)) } }
-            game.controls == Controls.STICK -> Stick(m, colour, player, send)
-            game.controls == Controls.PHOTO -> PhotoPad(player, colour, send)
-            game.controls == Controls.CARDS -> { val h by PartyGuest.hand.collectAsState(); CardHand(h, player, send) }
-            game.controls == Controls.TILT -> { Sensing(Sensor.TYPE_GRAVITY, player = player, send = send); Pad(m, colour.copy(alpha = 0.5f), tr(R.string.live_tilt)) {} }
-            game.controls == Controls.SHAKE -> { Sensing(Sensor.TYPE_LINEAR_ACCELERATION, player = player, send = send); Pad(m, colour, tr(R.string.live_shake_now)) {} }
-            game.controls == Controls.RAISE -> { Sensing(Sensor.TYPE_GRAVITY, raise = true, player = player, send = send); Pad(m, colour.copy(alpha = 0.5f), tr(R.string.live_raise_now)) {} }
-            // Two-player duels: a joined phone is the second player, held as one big button.
-            game.controls == Controls.HALVES && player == 1 -> HoldPad(m, colour) { down -> send(if (down) Input.Down(player) else Input.Up(player)) }
-            else -> Box(m, contentAlignment = Alignment.Center) { Text(tr(R.string.party_host_plays), textAlign = TextAlign.Center) }
-        }
+        if (stage.step == Stage.Step.INTRO) Column(m, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(game.hint(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(12.dp)); Text(tr(R.string.party_host_starts), color = Color.Gray)
+        } else GameControls(game, player, PartyGuest::send, PartyGuest.frame, PartyGuest.hand, PartyGuest.feedback, 2, false, guest = true)
         if (stage.step == Stage.Step.COUNTDOWN) Box(m.background(Color(0xAA000000)), contentAlignment = Alignment.Center) {
             Text(if (stage.count > 0) "${stage.count}" else tr(R.string.live_go_now), style = MaterialTheme.typography.displayLarge)
         }
         if (stage.step == Stage.Step.OVER) {
-            Confetti(stage.result)
             val r = stage.result
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
-                Surface(shape = RoundedCornerShape(16.dp), color = Color(0xEE000000)) {
-                    Text(when { r == null || r < 0 -> tr(R.string.live_over); r == player -> tr(R.string.live_news_won); else -> tr(R.string.party_player_wins, r + 1) },
-                        color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
-                }
-            }
+            OverBanner(stage, when { r == null || r < 0 -> tr(R.string.live_over); r == player -> tr(R.string.live_news_won); else -> tr(R.string.party_player_wins, r + 1) })
         }
     }
 }
@@ -193,18 +173,6 @@ private fun newsText(n: News) = when (n) {
     News.MISSED -> tr(R.string.live_news_missed)
     News.WON -> tr(R.string.live_news_won)
     News.LOST -> tr(R.string.live_news_lost)
-}
-
-/** Down while touched, up when let go. */
-@Composable
-private fun HoldPad(modifier: Modifier, colour: Color, change: (Boolean) -> Unit) {
-    val haptic = LocalHapticFeedback.current
-    var down by remember { mutableStateOf(false) }
-    Box(
-        modifier.clip(RoundedCornerShape(20.dp)).background(if (down) colour else colour.copy(alpha = 0.6f))
-            .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(); down = true; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); change(true); waitForUpOrCancellation(); down = false; change(false) } },
-        contentAlignment = Alignment.Center,
-    ) { Text(tr(R.string.live_news_hold), color = Color.White, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center) }
 }
 
 /** Draw together: every LED the finger crosses goes out as a touch. The colours along the bottom pick [player]'s ink. */

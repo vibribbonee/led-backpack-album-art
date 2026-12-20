@@ -143,12 +143,12 @@ class SeaBattle(random: Random, private val vsPhone: Boolean, now: Long) : LiveG
 
     override fun draw(s: Screen) {
         winner?.takeIf { phase == Phase.OVER }?.let { w ->
-            s.clear(Colours.PLAYER[w]); s.centred(NAMES[w], 18, Colours.WHITE, 2); s.centred("WINS", 36, Colours.WHITE, 2); return
+            return s.wins(w)
         }
         s.clear()
         if (!ready[0] || !ready[1]) {
             s.centred("SEA", 8, Colours.BLUE, 2); s.centred("BATTLE", 22, Colours.BLUE, 2)
-            s.centred(NAMES[turn], 42, Colours.PLAYER[turn]); s.centred("PLACES SHIPS", 50, Colours.WHITE)
+            s.centred(PLAYER_NAMES[turn], 42, Colours.PLAYER[turn]); s.centred("PLACES SHIPS", 50, Colours.WHITE)
             return
         }
         // The sea being shot at, framed in the shooter's colour.
@@ -188,8 +188,8 @@ class SeaBattle(random: Random, private val vsPhone: Boolean, now: Long) : LiveG
         when (phase) {
             Phase.PASS -> {
                 s.clear(0x101018)
-                s.centred("PASS TO", 30, Colours.WHITE); s.centred(NAMES[turn], 40, Colours.PLAYER[turn], 2)
-                s.centred("TAP WHEN", 66, Colours.WHITE); s.centred("ONLY " + NAMES[turn], 74, Colours.WHITE); s.centred("CAN SEE", 82, Colours.WHITE)
+                s.centred("PASS TO", 30, Colours.WHITE); s.centred(PLAYER_NAMES[turn], 40, Colours.PLAYER[turn], 2)
+                s.centred("TAP WHEN", 66, Colours.WHITE); s.centred("ONLY " + PLAYER_NAMES[turn], 74, Colours.WHITE); s.centred("CAN SEE", 82, Colours.WHITE)
             }
             Phase.PLACING -> {
                 sea(s, 0, 0, CELL, turn, showShips = true)
@@ -226,7 +226,6 @@ class SeaBattle(random: Random, private val vsPhone: Boolean, now: Long) : LiveG
         const val BUTTON_H = 15
         const val SHOW_MS = 1500L
         const val THINK_MS = 900L
-        private val NAMES = listOf("RED", "BLUE")
         private const val WATER = 0x002058
         private const val SHIP = 0x8090A0
         private const val SUNK = 0x601010

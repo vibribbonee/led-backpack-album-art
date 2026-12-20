@@ -27,7 +27,6 @@ import dev.vibribbonee.backpackart.play.CardAction
 import dev.vibribbonee.backpackart.play.cardSign
 import dev.vibribbonee.backpackart.tr
 
-private val NAMES = listOf(R.string.live_red, R.string.live_blue, R.string.live_green, R.string.live_yellow)
 private fun cardColor(c: Int) = Color(Eights.CARD_COLOURS[c] or 0xFF000000.toInt())
 
 /**
@@ -57,7 +56,7 @@ internal fun CardFace(c: Int, modifier: Modifier, small: Boolean = false) {
 @Composable
 internal fun CardHand(hand: Hand?, player: Int, send: (Input) -> Unit) {
     if (hand == null) return
-    val who = tr(NAMES[hand.turn])
+    val who = tr(SEAT_NAMES[hand.turn])
     if (!hand.shown) return Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(PLAYER_COLOURS[hand.turn]).clickable { send(Input.Button(player, Eights.SHOW)) }, contentAlignment = Alignment.Center) {
         Text(tr(R.string.cards_pass_to, who), color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(24.dp))
     }

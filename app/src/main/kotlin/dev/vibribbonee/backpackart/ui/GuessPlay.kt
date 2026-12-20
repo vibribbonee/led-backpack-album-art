@@ -90,7 +90,7 @@ internal fun Crowd(send: (Input) -> Unit) = BoxWithConstraints(Modifier.fillMaxS
     val f = frame ?: return@BoxWithConstraints
     val ratio = f.width.toFloat() / f.height
     val w = minOf(maxWidth, maxHeight * ratio)
-    val picture = remember(f) { Bitmap.createBitmap(IntArray(f.rgb.size) { f.rgb[it] or 0xFF000000.toInt() }, f.width, f.height, Bitmap.Config.ARGB_8888).asImageBitmap() }
+    val picture = remember(f) { frameImage(f.rgb, f.width, f.height)!! }
     val haptic = LocalHapticFeedback.current
     Image(picture, null, Modifier.width(w).aspectRatio(ratio).clip(RoundedCornerShape(8.dp)).pointerInput(f.width, f.height) {
         awaitEachGesture {
@@ -152,7 +152,7 @@ internal fun FacePicker(faces: List<Face>, change: (List<Face>) -> Unit) {
         if (faces.isNotEmpty()) TextButton({ change(emptyList()) }) { Text(tr(R.string.live_own_faces_clear)) }
     }
     if (faces.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (f in faces) Image(Bitmap.createBitmap(IntArray(f.big.size) { f.big[it] or 0xFF000000.toInt() }, Face.BIG, Face.BIG, Bitmap.Config.ARGB_8888).asImageBitmap(), null,
+        for (f in faces) Image(rgbBitmap(f.big, Face.BIG, Face.BIG).asImageBitmap(), null,
             Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)), filterQuality = FilterQuality.None)
     }
 }

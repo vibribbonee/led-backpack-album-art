@@ -53,6 +53,10 @@ import androidx.compose.foundation.border
 import dev.vibribbonee.backpackart.play.TapGrid
 import dev.vibribbonee.backpackart.BackpackService
 import dev.vibribbonee.backpackart.R
+import dev.vibribbonee.backpackart.play.Colours
+import dev.vibribbonee.backpackart.play.Hand
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.Flow
 import dev.vibribbonee.backpackart.play.Controls
 import dev.vibribbonee.backpackart.play.Input
 import dev.vibribbonee.backpackart.play.LiveGames
@@ -131,10 +135,9 @@ internal fun LiveGames.hint() = tr(when (this) {
     LiveGames.SLIDING_PUZZLE -> R.string.live_sliding_hint
 })
 
-private val RED = Color(0xFFD03030)
-private val BLUE = Color(0xFF2F60E0)
-/** Players' colours, as on the backpack. */
-internal val PLAYER_COLOURS = listOf(RED, BLUE, Color(0xFF20B040), Color(0xFFE0B000))
+/** Players' colours and names: the backpack's own colours, so a player is the same colour on both. */
+internal val PLAYER_COLOURS = Colours.PLAYER.map { Color(it or 0xFF000000.toInt()) }
+internal val SEAT_NAMES = listOf(R.string.live_red, R.string.live_blue, R.string.live_green, R.string.live_yellow)
 
 /**
  * The game's buttons over the whole phone screen; the picture is on the backpack. Back, or the cross, ends the game.
@@ -153,25 +156,82 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val stage by BackpackService.liveStage.collectAsState()
-                when (game.controls) {
-                    Controls.HALVES -> Halves(seats)
-                    Controls.STEER -> Steer(if (vsPhone) 1 else seats)
-                    Controls.COLOURS -> ColourPad(edit = game == LiveGames.CODE_BREAKER)
-                    Controls.AIM -> { Sensing(Sensor.TYPE_GYROSCOPE); Pad(Modifier.fillMaxSize(), RED, "◎") { BackpackService.play(Input.Button(0, 0)) } }
-                    Controls.STICK -> Stick(Modifier.fillMaxSize(), RED) { BackpackService.play(it) }
-                    Controls.TILT -> { Sensing(Sensor.TYPE_GRAVITY); Pad(Modifier.fillMaxSize(), Color(0xFF203040), tr(R.string.live_tilt)) { BackpackService.play(Input.Touch(32, 32)) } }
-                    Controls.DRAW -> { val f by BackpackService.liveFrame.collectAsState(); val fb by BackpackService.liveFeedback.collectAsState(); CanvasPad(0, f, fb.firstOrNull()?.news.let { it == News.READY || it == News.HOLD }) { BackpackService.play(it) } }
-                    Controls.SHAKE -> { Sensing(Sensor.TYPE_LINEAR_ACCELERATION); Pad(Modifier.fillMaxSize(), Color(0xFF402020), tr(R.string.live_shake_now)) {} }
-                    Controls.RAISE -> { Sensing(Sensor.TYPE_GRAVITY, raise = true); Pad(Modifier.fillMaxSize(), Color(0xFF203020), tr(R.string.live_raise_now)) {} }
-                    Controls.TOUCH -> Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass)
-                    Controls.LETTERS -> Keyboard(0, enter = game == LiveGames.WORD_GUESS) { BackpackService.play(it) }
-                    Controls.CROWD -> Crowd { BackpackService.play(it) }
-                    Controls.SAND -> { val f by BackpackService.liveFrame.collectAsState(); SandPad(f) { BackpackService.play(it) } }
-                    Controls.PHOTO -> PhotoPad(0, RED) { BackpackService.play(it) }
-                    Controls.CARDS -> { val hands by BackpackService.liveHands.collectAsState(); CardHand(hands.getOrNull(0), 0) { BackpackService.play(it) } }
-                }
+                GameControls(game, 0, BackpackService::play, BackpackService.liveFrame, BackpackService.liveHands.map { it.getOrNull(0) },
+                    BackpackService.liveFeedback.map { it.firstOrNull() }, seats, vsPhone, guest = false)
                 StageLayer(game, stage, vsPhone)
             }
+        }
+    }
+}
+
+/**
+ * What a player's phone shows to play [game]: each kind of control laid out once, for this phone and for party
+ * guests alike. A [guest] is [player] on a phone of their own; controls only this phone has say so.
+ */
+@Composable
+internal fun GameControls(
+    game: LiveGames, player: Int, send: (Input) -> Unit, frames: Flow<IntArray?>, hands: Flow<Hand?>, feedback: Flow<Feedback?>,
+    seats: Int, vsPhone: Boolean, guest: Boolean,
+) {
+    val m = Modifier.fillMaxSize()
+    val colour = PLAYER_COLOURS[player.coerceIn(0, 3)]
+    when (game.controls) {
+        Controls.AIM -> { Sensing(Sensor.TYPE_GYROSCOPE, player = player, send = send); Pad(m, colour, "◎") { send(Input.Button(player, 0)) } }
+        Controls.STICK -> Stick(m, colour, player, send)
+        Controls.TILT -> { Sensing(Sensor.TYPE_GRAVITY, player = player, send = send); Pad(m, colour.copy(alpha = 0.5f), tr(R.string.live_tilt)) { send(Input.Touch(32, 32, player)) } }
+        Controls.SHAKE -> { Sensing(Sensor.TYPE_LINEAR_ACCELERATION, player = player, send = send); Pad(m, colour, tr(R.string.live_shake_now)) {} }
+        Controls.RAISE -> { Sensing(Sensor.TYPE_GRAVITY, raise = true, player = player, send = send); Pad(m, colour.copy(alpha = 0.5f), tr(R.string.live_raise_now)) {} }
+        Controls.PHOTO -> PhotoPad(player, colour, send)
+        Controls.CARDS -> { val h by hands.collectAsState(null); CardHand(h, player, send) }
+        Controls.DRAW -> {
+            val f by frames.collectAsState(null); val fb by feedback.collectAsState(null)
+            CanvasPad(player, f, fb?.news == News.READY || fb?.news == News.HOLD, send)
+        }
+        // A joined phone in a duel is the second player, one big button.
+        Controls.HALVES -> if (!guest) Halves(seats) else if (player == 1) HoldPad(m, colour) { down -> send(if (down) Input.Down(player) else Input.Up(player)) } else HostPlays()
+        else -> if (guest) HostPlays() else when (game.controls) {
+            Controls.STEER -> Steer(if (vsPhone) 1 else seats)
+            Controls.COLOURS -> ColourPad(edit = game == LiveGames.CODE_BREAKER)
+            Controls.TOUCH -> Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass)
+            Controls.LETTERS -> Keyboard(0, enter = game == LiveGames.WORD_GUESS, send = send)
+            Controls.CROWD -> Crowd(send)
+            Controls.SAND -> { val f by frames.collectAsState(null); SandPad(f, send) }
+            else -> {}
+        }
+    }
+}
+
+@Composable
+private fun HostPlays() = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(tr(R.string.party_host_plays), textAlign = TextAlign.Center) }
+
+/** Down while touched, up when let go. */
+@Composable
+private fun HoldPad(modifier: Modifier, colour: Color, change: (Boolean) -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    var down by remember { mutableStateOf(false) }
+    Box(
+        modifier.clip(RoundedCornerShape(20.dp)).background(if (down) colour else colour.copy(alpha = 0.6f))
+            .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(); down = true; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); change(true); waitForUpOrCancellation(); down = false; change(false) } },
+        contentAlignment = Alignment.Center,
+    ) { Text(tr(R.string.live_news_hold), color = Color.White, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center) }
+}
+
+/**
+ * The end of a game, the same on every phone: confetti and the winner, or for a loss a shake and a grey banner.
+ */
+@Composable
+internal fun OverBanner(stage: Stage, text: String) {
+    val haptic = LocalHapticFeedback.current
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(stage) {
+        if (!stage.lost) return@LaunchedEffect
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        shake.animateTo(0f, keyframes { durationMillis = 500; 18f at 60; -16f at 140; 10f at 240; -6f at 340; 0f at 500 })
+    }
+    if (!stage.lost) Confetti(stage.result)
+    Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
+        Surface(shape = RoundedCornerShape(16.dp), color = if (stage.lost) Color(0xEE3A2A2A) else Color(0xEE000000), modifier = Modifier.graphicsLayer { translationX = shake.value * density }) {
+            Text(if (stage.lost) tr(R.string.live_lost) else text, color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
         }
     }
 }
@@ -190,14 +250,12 @@ private fun Halves(seats: Int) = Column(Modifier.fillMaxSize(), verticalArrangem
     }
 }
 
-private val SEAT_COLOURS = listOf(Color(0xFFD03030), Color(0xFF2F60E0), Color(0xFF2EA84A), Color(0xFFD8B020))
-internal val SEAT_NAMES = listOf(R.string.live_red, R.string.live_blue, R.string.live_green, R.string.live_yellow)
 
 @Composable
 private fun Hold(player: Int, feedback: Feedback?, modifier: Modifier, flipped: Boolean = player == 1) {
     val haptic = LocalHapticFeedback.current
     var down by remember { mutableStateOf(false) }
-    val colour = SEAT_COLOURS[player]
+    val colour = PLAYER_COLOURS[player]
     val news = feedback?.news ?: News.NONE
     // A buzz for news that is about you.
     LaunchedEffect(news) { if (news == News.POINT || news == News.EARLY || news == News.WON) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
@@ -410,22 +468,7 @@ private fun StageLayer(game: LiveGames, stage: Stage, vsPhone: Boolean) {
             Text(if (stage.count > 0) "${stage.count}" else tr(R.string.live_go_now), color = Color.White, textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.displayLarge, modifier = Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value })
         }
-        Stage.Step.OVER -> {
-            // A loss looks like one: no confetti, a shake and a buzz, in grey.
-            val haptic = LocalHapticFeedback.current
-            val shake = remember { Animatable(0f) }
-            LaunchedEffect(stage) {
-                if (!stage.lost) return@LaunchedEffect
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                shake.animateTo(0f, keyframes { durationMillis = 500; 18f at 60; -16f at 140; 10f at 240; -6f at 340; 0f at 500 })
-            }
-            if (!stage.lost) Confetti(stage.result)
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
-                Surface(shape = RoundedCornerShape(16.dp), color = if (stage.lost) Color(0xEE3A2A2A) else Color(0xEE000000), modifier = Modifier.graphicsLayer { translationX = shake.value * density }) {
-                    Text(if (stage.lost) tr(R.string.live_lost) else outcome(game, stage.result, vsPhone), color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
-                }
-            }
-        }
+        Stage.Step.OVER -> OverBanner(stage, outcome(game, stage.result, vsPhone))
         Stage.Step.PLAYING -> {}
     }
 }
@@ -434,7 +477,7 @@ private fun StageLayer(game: LiveGames, stage: Stage, vsPhone: Boolean) {
 @Composable
 internal fun Confetti(winner: Int?) {
     val bits = remember(winner) { List(70) { floatArrayOf(Math.random().toFloat(), Math.random().toFloat(), 0.5f + Math.random().toFloat(), Math.random().toFloat()) } }
-    val colours = when (winner) { 0 -> listOf(RED, Color.White, Color(0xFFFFD000)); 1 -> listOf(BLUE, Color.White, Color(0xFFFFD000)); 2, 3 -> listOf(PLAYER_COLOURS[winner], Color.White, Color(0xFFFFD000)); else -> listOf(RED, BLUE, Color(0xFF20E040), Color(0xFFFFD000)) }
+    val colours = if (winner != null && winner in PLAYER_COLOURS.indices) listOf(PLAYER_COLOURS[winner], Color.White, Color(0xFFFFD000)) else PLAYER_COLOURS
     val time by rememberInfiniteTransition(label = "confetti").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "fall")
     Canvas(Modifier.fillMaxSize()) {
         bits.forEachIndexed { i, (x, start, speed, wobble) ->

@@ -81,9 +81,7 @@ internal inline fun between(x0: Int, y0: Int, x1: Int, y1: Int, each: (Int, Int)
 }
 
 /** A live game's frame as a picture. */
-internal fun frameImage(f: IntArray?, width: Int = 64, height: Int = 64): ImageBitmap? = f?.let {
-    android.graphics.Bitmap.createBitmap(IntArray(width * height) { i -> it[i] or 0xFF000000.toInt() }, width, height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
-}
+internal fun frameImage(f: IntArray?, width: Int = 64, height: Int = 64): ImageBitmap? = f?.let { rgbBitmap(it, width, height).asImageBitmap() }
 
 /** Make's drawing: [done] gets the pixels after every stroke, [px] stays as it was. */
 @Composable

@@ -21,7 +21,7 @@ private fun Screen.winner(score: IntArray): Boolean {
 }
 
 /** The whole backpack in the winner's colour, saying so: the same for every game. */
-internal fun Screen.wins(player: Int) { clear(Colours.PLAYER[player]); centred(PLAYER_NAMES[player], 20, Colours.WHITE, 2); centred("WINS", 36, Colours.WHITE, 2) }
+internal fun Screen.wins(player: Int, name: String = PLAYER_NAMES[player]) { clear(Colours.PLAYER[player]); centred(name, 20, Colours.WHITE, 2); centred("WINS", 36, Colours.WHITE, 2) }
 
 /** Being early: with two, the other gets the point; with more, you lose one. Returns who scored, or -1. */
 private fun early(score: IntArray, who: Int): Int {

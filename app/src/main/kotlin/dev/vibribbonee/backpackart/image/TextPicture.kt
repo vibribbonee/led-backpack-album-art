@@ -93,16 +93,22 @@ object TextPicture {
     fun halves(left: String, right: String, leftRgb: Int, rightRgb: Int, width: Int, height: Int) =
         PanelPicture(width, height, listOf(GifEncoder.Frame(pixels(width, height) { c ->
             val half = width / 2f
-            centred(c, left, leftRgb, 0f, 0f, half - 1, height.toFloat())
-            centred(c, right, rightRgb, half + 1, 0f, half - 1, height.toFloat())
+            // One size for both, fitted to the longer as if all 8s: a 1 is not bigger than an 8, nor a 9 than a 10.
+            val size = fit("8".repeat(maxOf(left.length, right.length)), half - 1, height.toFloat())
+            centred(c, left, leftRgb, 0f, 0f, half - 1, height.toFloat(), size)
+            centred(c, right, rightRgb, half + 1, 0f, half - 1, height.toFloat(), size)
             c.drawRect(half - 1, height * 0.2f, half + 1, height * 0.8f, paint(0x606060, 8f))
         }, 0)))
 
-    private fun centred(c: Canvas, text: String, rgb: Int, x: Float, y: Float, w: Float, h: Float) {
+    /** The biggest text size at which [text] fits in [w] × [h]. */
+    private fun fit(text: String, w: Float, h: Float): Float {
         val box = android.graphics.Rect()
-        val p = (h.toInt() * 2 downTo 6).firstNotNullOfOrNull { s ->
-            paint(rgb, s.toFloat()).takeIf { it.getTextBounds(text, 0, text.length, box); box.width() <= w - 2 && box.height() <= h - 4 }
-        } ?: paint(rgb, 6f).also { it.getTextBounds(text, 0, text.length, box) }
+        return (h.toInt() * 2 downTo 6).firstOrNull { s -> paint(0, s.toFloat()).let { it.getTextBounds(text, 0, text.length, box); box.width() <= w - 2 && box.height() <= h - 4 } }?.toFloat() ?: 6f
+    }
+
+    private fun centred(c: Canvas, text: String, rgb: Int, x: Float, y: Float, w: Float, h: Float, size: Float = fit(text, w, h)) {
+        val box = android.graphics.Rect()
+        val p = paint(rgb, size).also { it.getTextBounds(text, 0, text.length, box) }
         c.drawText(text, x + (w - box.width()) / 2 - box.left, y + (h - box.height()) / 2 - box.top, p)
     }
 

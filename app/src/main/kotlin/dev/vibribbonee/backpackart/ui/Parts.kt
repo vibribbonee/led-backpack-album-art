@@ -93,6 +93,7 @@ internal fun PanelPreview(p: PanelPicture?, progress: Float? = null, widest: Dp 
     }
 }
 
-internal fun bitmapOf(p: PanelPicture, frame: Int) = p.frames[frame].rgb.let { px ->
-    Bitmap.createBitmap(IntArray(px.size) { px[it] or (255 shl 24) }, p.width, p.height, Bitmap.Config.ARGB_8888)
-}
+internal fun bitmapOf(p: PanelPicture, frame: Int) = rgbBitmap(p.frames[frame].rgb, p.width, p.height)
+
+/** LED colours, 0xRRGGBB, as an opaque picture: the one way the app turns pixels into something to show. */
+internal fun rgbBitmap(px: IntArray, width: Int, height: Int): Bitmap = Bitmap.createBitmap(IntArray(px.size) { px[it] or (255 shl 24) }, width, height, Bitmap.Config.ARGB_8888)

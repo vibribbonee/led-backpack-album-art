@@ -63,7 +63,7 @@ internal fun LiveLight(canShow: Boolean, colours: @Composable (Int, (Int) -> Uni
         else Pin.Live(LiveGames.EFFECT, Setup(intro = false, colour = c, effect = e.ordinal), System.currentTimeMillis())
     )
     val frame by BackpackService.liveFrame.collectAsState()
-    val picture = remember(frame) { frame?.let { f -> Bitmap.createBitmap(IntArray(f.size) { f[it] or 0xFF000000.toInt() }, 64, 64, Bitmap.Config.ARGB_8888).asImageBitmap() } }
+    val picture = remember(frame) { frameImage(frame) }
     Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
         Box(Modifier.size(240.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black).pointerInput(running) {
             if (!running) return@pointerInput
