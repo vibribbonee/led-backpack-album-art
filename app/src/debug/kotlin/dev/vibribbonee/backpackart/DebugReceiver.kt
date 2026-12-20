@@ -54,7 +54,7 @@ class DebugReceiver : BroadcastReceiver() {
         // Arranges a file from the app's own folder in a few ways, as files/arranged.png.
         intent.getStringExtra("arrange")?.let { name ->
             val m = Media.open(context.contentResolver, Uri.fromFile(context.getFileStreamPath(name))) ?: run { Log.i("BackpackService", "Arrange: unreadable"); return }
-            val clip = m.part(intent.getIntExtra("from", 0).toLong(), intent.getIntExtra("long", 2000).toLong(), Pictures.VIDEO_STEP_MS)!!
+            val clip = m.part(intent.getIntExtra("from", 0).toLong(), intent.getIntExtra("long", 2000).toLong(), Pictures.step(intent.getIntExtra("long", 2000).toLong()))!!
             val size = Placement.Sizes(clip.frames[0].width, clip.frames[0].height, 64, 64)
             val ways = listOf(Placement.start(true, size), Placement.start(false, size), Placement(zoom = 2f).moved(1000f, 1000f, size), Placement().turned(size))
             val sheet = Bitmap.createBitmap(3 * 66, ways.size * 66, Bitmap.Config.ARGB_8888)

@@ -176,7 +176,7 @@ class Pictures(private val width: Int, private val height: Int, private val crop
     fun video(resolver: ContentResolver, uri: Uri): PanelPicture? = MediaMetadataRetriever().use { r ->
         resolver.openFileDescriptor(uri, "r")!!.use { r.setDataSource(it.fileDescriptor) }
         val length = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return null
-        frames(r, minOf(length, MAX_FRAMES * MIN_FRAME_MS.toLong()), MIN_FRAME_MS)
+        minOf(length, LONGEST_MS).let { frames(r, it, step(it)) }
     }
 
     /** A short loop out of a looping video in memory. Short, because it is sent while the song is already playing. */
@@ -228,11 +228,12 @@ class Pictures(private val width: Int, private val height: Int, private val crop
             .also { for (i in it.indices) it[i] = it[i] and 0xFFFFFF }
 
     companion object {
-        const val VIDEO_STEP_MS = MIN_FRAME_MS
         private const val COVER_FRAME_MS = 125
         private const val LONGEST_LOOP_MS = 30_000L
         /** About ten seconds, and a few hundred KB: what Bluetooth can move in a reasonable time. */
         private const val MAX_FRAMES = 120
-        const val LONGEST_MS = MAX_FRAMES * MIN_FRAME_MS.toLong()
+        const val LONGEST_MS = 15_000L
+        /** Time between frames for a clip of [long] ms: smooth when short, never more than [MAX_FRAMES] frames. */
+        fun step(long: Long) = maxOf(MIN_FRAME_MS, ((long / MAX_FRAMES + 9) / 10 * 10).toInt())
     }
 }

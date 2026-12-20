@@ -38,7 +38,7 @@ object Packets {
     }
 
     /** A command before it gets its sequence number. */
-    class Command(private val type: Int, private val payload: ByteArray) {
+    class Command(private val type: Int, internal val payload: ByteArray) {
         fun frame(sno: Int) = frame(sno, type, payload)
         /** Part of a picture: may arrive in any order, between the command that clears and the one that shows. */
         val isPicture get() = payload[0] == 0x09.toByte()
@@ -109,21 +109,28 @@ object Packets {
      * Saves [image] in the backpack as program [id] (1-based) and plays it. [key] lets us recognise it later.
      * @param stay show it for as long as possible, like a preview.
      */
-    fun store(id: Int, width: Int, height: Int, image: ByteArray, key: ByteArray?, stay: Boolean = false) = program(
-        id = id - 1, stored = true, width = width, height = height, image = image, key = key, stay = stay,
+    fun store(id: Int, width: Int, height: Int, image: ByteArray, key: ByteArray?, stay: Boolean = false, seconds: Int = 0) = program(
+        id = id - 1, stored = true, width = width, height = height, image = image, key = key, stay = stay, seconds = seconds,
     )
 
     /** Plays stored program [id] (1-based) until something else is shown. */
     fun showStored(id: Int) = Command(TYPE_SET, showLong(id - 1))
 
+    const val MIN_PLAY_SECONDS = 3
+
     /** 32767 is the longest time there is. */
     private fun showLong(id: Int) = bytes(0x18, 6, 2, id, 0, 1) + le16(0x7FFF)
 
     private fun program(
-        id: Int, stored: Boolean, width: Int, height: Int, image: ByteArray, key: ByteArray?, stay: Boolean = true,
+        id: Int, stored: Boolean, width: Int, height: Int, image: ByteArray, key: ByteArray?, stay: Boolean = true, seconds: Int = 0,
     ): List<Command> {
         val save = if (stored) 1 else 0
-        val playMode = if (stored) bytes(0x1C, 6, 0, 0, 1, 0, 3, 0) else bytes(0x1C, 4, 0, 2, 3, 0)
+        // 0x1C: background, then 0 = play so many times, 1 = play for so many seconds (LOY's least is 3), 2 = until told.
+        val playMode = when {
+            !stored -> bytes(0x1C, 4, 0, 2, 3, 0)
+            seconds >= MIN_PLAY_SECONDS -> bytes(0x1C, 6, 0, 1) + le16(seconds) + le16(seconds)
+            else -> bytes(0x1C, 6, 0, 0, 1, 0, 3, 0)
+        }
         val header = bytes(0x08, 2, 0, id, 0x09, 1, save, 0x0C, 1, id) + playMode +
             bytes(0x0D, 1, 0, 0x1D, 9) + le16(0) + le16(0) + le16(width) + le16(height) + bytes(0)
         val target = bytes(0x09, 1, save, 0x0C, 1, id, 0x0D, 1, 0, 0x0E, 1, 0)

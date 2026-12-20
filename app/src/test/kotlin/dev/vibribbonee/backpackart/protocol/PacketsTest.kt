@@ -80,6 +80,13 @@ class PacketsTest {
         assertEquals(Playback(0, 1, listOf(1, 5)), p)
     }
 
+    @Test fun `saved pictures play once or for so many seconds`() {
+        fun has(c: List<Packets.Command>, b: ByteArray) = c.any { cmd -> cmd.payload.toList().windowed(b.size).any { it == b.toList() } }
+        val f = Ystp.solid(64, 64, 0)
+        assertTrue(has(Packets.store(3, 64, 64, f, null), bytes(0x1C, 6, 0, 0, 1, 0, 3, 0)))
+        assertTrue(has(Packets.store(3, 64, 64, f, null, seconds = 10), bytes(0x1C, 6, 0, 1, 10, 0, 10, 0)))
+    }
+
     @Test fun `a solid picture fits in one packet`() {
         val f = Ystp.solid(64, 64, 0x112233)
         assertEquals(21 + 512, f.size)

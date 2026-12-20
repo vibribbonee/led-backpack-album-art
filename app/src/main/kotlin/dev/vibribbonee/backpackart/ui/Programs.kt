@@ -41,6 +41,8 @@ internal fun Programs(s: Settings, status: Status) {
     // Storage wears out with writes; only saving does that, never showing, drawing live or games.
     val store = remember { dev.vibribbonee.backpackart.SettingsStore.get(context) }
     Toggle(tr(R.string.spare_storage), tr(R.string.spare_storage_detail, s.storageWrites), s.spareStorage) { on -> store.update { it.copy(spareStorage = on) } }
+    Text(tr(R.string.each_plays))
+    Choice(PLAY_SECONDS.map { if (it == 0) tr(R.string.play_once) else "$it s" }, PLAY_SECONDS.indexOf(s.playSeconds).coerceAtLeast(0)) { i -> store.update { it.copy(playSeconds = PLAY_SECONDS[i]) } }
     var looping by remember { mutableStateOf<List<Int>?>(null) } // in the order they were chosen
     var about by remember { mutableStateOf<Program?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -68,7 +70,7 @@ internal fun Programs(s: Settings, status: Status) {
     }
 
     val all = status.programs
-    if (ready == null || backpack == null) return Hint(tr(R.string.connect_your_backpack_to_see_what_is_sav))
+    if (ready == null || backpack == null) return
     if (all == null) return Column { LinearProgressIndicator(Modifier.fillMaxWidth()); Hint(tr(R.string.asking_the_backpack)) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(tr(R.string.of_in_use, all.size, Packets.PROGRAMS), style = MaterialTheme.typography.titleMedium)
@@ -134,3 +136,6 @@ internal fun Programs(s: Settings, status: Status) {
         )
     }
 }
+
+/** Once through, or for so many seconds: for pictures saved from then on. */
+private val PLAY_SECONDS = listOf(0, 5, 10, 30)

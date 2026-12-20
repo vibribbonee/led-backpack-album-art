@@ -327,7 +327,7 @@ class BackpackService : Service() {
                 Action.DayBrightness -> byHand.value = null
                 Action.ListPrograms -> listPrograms()
                 is Action.SaveProgram -> {
-                    val n = director.saveProgram(a.picture, store.now.gamma)
+                    val n = director.saveProgram(a.picture, store.now.gamma, store.now.playSeconds)
                     _status.update { it.copy(progress = null, message = tr(R.string.saved_as_program, n)) }
                     redraw.value++
                     listPrograms()
@@ -335,7 +335,7 @@ class BackpackService : Service() {
                 is Action.SaveAll -> {
                     val slots = a.pictures.mapIndexed { i, p ->
                         _status.update { it.copy(progress = i.toFloat() / a.pictures.size) }
-                        director.saveProgram(p, store.now.gamma)
+                        director.saveProgram(p, store.now.gamma, store.now.playSeconds)
                     }
                     if (slots.isNotEmpty()) director.loop(slots)
                     _status.update { it.copy(progress = null, message = tr(R.string.saved_in_turn, slots.size)) }
@@ -343,7 +343,7 @@ class BackpackService : Service() {
                     listPrograms()
                 }
                 is Action.SaveProgramAt -> {
-                    director.saveProgramAt(a.picture, store.now.gamma, a.slot)
+                    director.saveProgramAt(a.picture, store.now.gamma, a.slot, store.now.playSeconds)
                     _status.update { it.copy(progress = null, message = tr(R.string.saved_as_program, a.slot)) }
                     redraw.value++
                 }

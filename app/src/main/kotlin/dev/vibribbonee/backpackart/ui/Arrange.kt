@@ -63,7 +63,7 @@ internal fun Arrange(uri: Uri, size: Pair<Int, Int>, s: Settings, failed: () -> 
         report(null); clip = null
         look = withContext(Dispatchers.IO) { m.at(start) } ?: return@LaunchedEffect fail()
         delay(400) // the slider may still be moving
-        clip = withContext(Dispatchers.IO) { m.part(start, long, Pictures.VIDEO_STEP_MS) } ?: return@LaunchedEffect fail()
+        clip = withContext(Dispatchers.IO) { m.part(start, long, Pictures.step(long)) } ?: return@LaunchedEffect fail()
     }
     val b = look
     val sizes = b?.let { Placement.Sizes(it.width, it.height, w, h) }

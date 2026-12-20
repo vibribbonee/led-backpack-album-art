@@ -251,7 +251,6 @@
     <string name="song">Song</string>
     <string name="program_downloaded">Program %1$s downloaded.</string>
     <string name="program_could_not_be_downloaded">Program %1$s could not be downloaded.</string>
-    <string name="connect_your_backpack_to_see_what_is_sav">Connect your backpack to see what\'s saved.</string>
     <string name="asking_the_backpack">Asking the backpack…</string>
     <string name="of_in_use">%1$s of %2$s in use</string>
     <string name="the_backpack_cannot_send_its_pictures_ba">Previews only for pictures saved here.</string>
@@ -766,4 +765,6 @@
     <string name="text_caption">Text</string>
     <string name="text_place_below">Below</string>
     <string name="text_place_over">Over</string>
+    <string name="each_plays">Each saved picture plays</string>
+    <string name="play_once">Once</string>
 </resources>

@@ -296,20 +296,20 @@ class Director(
     }
 
     /** Saves a picture as a program of its own, without showing it for longer than the backpack insists on. */
-    suspend fun saveProgram(p: PanelPicture, gamma: Float): Int = turn.withLock {
+    suspend fun saveProgram(p: PanelPicture, gamma: Float, seconds: Int = 0): Int = turn.withLock {
         val file = p.encode(gamma)
         val slot = (Packets.PROGRAMS downTo 1).firstOrNull { it !in storedKeys() } ?: throw BackpackException("The backpack has no free program left")
         forget()
-        store(slot, p, file, MARK + SAVED.toByte() + md5(file), stay = false)
+        store(slot, p, file, MARK + SAVED.toByte() + md5(file), stay = false, seconds = seconds)
         memory.update { it.copy(slotOnShow = slot - 1) }
         slot
     }
 
     /** Saves [p] as program [slot], whatever was there: for the fixed programs such as [Packets.SIGNALS]. */
-    suspend fun saveProgramAt(p: PanelPicture, gamma: Float, slot: Int) = turn.withLock {
+    suspend fun saveProgramAt(p: PanelPicture, gamma: Float, slot: Int, seconds: Int = 0) = turn.withLock {
         val file = p.encode(gamma)
         forget()
-        store(slot, p, file, MARK + SAVED.toByte() + md5(file), stay = false)
+        store(slot, p, file, MARK + SAVED.toByte() + md5(file), stay = false, seconds = seconds)
         memory.update { it.copy(slotOnShow = slot - 1) }
     }
 
@@ -351,8 +351,8 @@ class Director(
         return PanelPicture(p.width, p.height, p.frames.take(lo))
     }
 
-    private suspend fun store(slot: Int, p: PanelPicture, file: ByteArray, key: ByteArray, stay: Boolean) {
-        panel.send(Packets.store(slot, p.width, p.height, file, key, stay)) { f -> status.update { it.copy(progress = f) } }
+    private suspend fun store(slot: Int, p: PanelPicture, file: ByteArray, key: ByteArray, stay: Boolean, seconds: Int = 0) {
+        panel.send(Packets.store(slot, p.width, p.height, file, key, stay, seconds)) { f -> status.update { it.copy(progress = f) } }
         memory.update { it.copy(storageWrites = it.storageWrites + 1) }
         keys?.put(slot, key)
         keep(key.hex(), p)
