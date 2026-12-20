@@ -46,6 +46,16 @@ Program numbers are one lower on the wire than in the app.
 | Hello and login | get | `0A len password`, `1B 00`, `04 00`, `06 00` |
 | Brightness, 1 to 15 | set | `06 02 00 level` |
 | Power | set | `04 02 00 on`. **Seen:** the connection stays up |
+| Power-on state | set | `04 03 80 state remote`: state 0 off, 1 on, 2 as last time (LOY's order: close, open, last); remote 1 if the remote still works with the screen off. Read with `04 01 80`. LOY shows it when hello lists `power` |
+| Screen times | set | `04 len count 7F periods…`, 4 bytes a period: the screen switches on and off by itself. Layout of a period not read yet |
+| Bluetooth hidden | set | `34 02 00 on` (read `34 01 00`) |
+| Power model | set | `34 02 01 value` (read `34 01 01`); meaning not known |
+| Remote and wire pairing | set | `34 04 04 model(2) state`: model is the remote's (43708, 43707, 43711, 43967, 44223, 44479), state 0 unpairs (LOY's unpair button); 1 and 2 are probably pair and ask, a guess. The wired signal box pairs the same way. Read with `34 03 2+type model(2)` |
+| Remote keys | set | `34 len 02 model(2) count` then 4 bytes a key: index (+C0 for a long press), action, then for action 2 (play a program) the program number −1 and a byte with how it plays (+20 restart, +40 or +80 for a number of plays or of seconds, which is which not known, low 5 bits the number; 1F for always); other actions take a 2-byte parameter. LOY's actions include screen on/off, next/previous program, brightness up/down, loop on/off, voice on/off, volume, day and night mode |
+| Sync | set | `25 01 on`: several backpacks play in step (LOY's "sync play"; hello lists `SYNC`) |
+| Global animation | set | `38 04 flags value speed stay`: flags 1 value (0 none), 2 speed, 4 time each program stays; `38 01 00` turns it off. Not tried |
+| Channel colour | set | `39 len type colours…`. Not tried |
+| Sensor | set | `3E 02 type value`. Not tried |
 | Rotation | get, set | `2F 00`, `2F 01 quarters`. **Seen** |
 | Countdown | set | `33 05 01 00 h m s`. **Seen** |
 | Stopwatch | set | `33 02 02 00`. **Seen** |
