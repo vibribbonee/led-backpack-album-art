@@ -140,6 +140,7 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
     val context = LocalContext.current
     val library = remember { Library.get(context) }
     val files by library.files.collectAsState()
+    val favourites by library.favourites.collectAsState()
     var file by rememberSaveable { mutableStateOf<String?>(null) }
     var emoji by rememberSaveable { mutableStateOf(EMOJI[0]) }
     var effect by rememberSaveable { mutableStateOf(TextEffect.STILL) }
@@ -172,7 +173,10 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
             val on = f in picked
             fun pick() { picked = if (on) picked - f else picked + f }
             Box(Modifier.size(64.dp).border(if (on) 4.dp else 2.dp, if (on) MaterialTheme.colorScheme.tertiary else if (f == mine) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small)
-                .combinedClickable(onLongClick = ::pick) { if (picked.isEmpty()) file = f else pick() }.semantics { contentDescription = tr(R.string.your_picture) }) { PanelPreview(small, null, 64.dp) }
+                .combinedClickable(onLongClick = ::pick) { if (picked.isEmpty()) file = f else pick() }.semantics { contentDescription = tr(R.string.your_picture) }) {
+                PanelPreview(small, null, 64.dp)
+                if (f in favourites) Text("★", Modifier.align(Alignment.TopEnd).padding(2.dp), color = Color(0xFFFFC400), style = MaterialTheme.typography.labelLarge)
+            }
         }
         if (picked.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({
@@ -181,7 +185,11 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
             }, Modifier.weight(1f), enabled = canShow && status.progress == null) { Text(tr(R.string.save_all_in_turn, picked.size)) }
             OutlinedButton({ picked = emptyList() }) { Text(tr(R.string.cancel)) }
         }
-        if (mine != null) TextButton({ library.remove(mine); file = null }) { Text(tr(R.string.remove_this_one_from_the_library)) }
+        if (mine != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val fav = mine in favourites
+            FilterChip(fav, { library.favourite(mine, !fav) }, { Text(tr(R.string.favourite)) }, leadingIcon = { Text("★") })
+            TextButton({ library.remove(mine); file = null }) { Text(tr(R.string.remove_this_one_from_the_library)) }
+        }
     }
     Heading(tr(R.string.emoji))
     Tiles(EMOJI) { e ->
@@ -325,10 +333,18 @@ private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
 
 @Composable private fun SlowHint() = Hint(tr(R.string.moving_pictures_can_take_a_while_to_send))
 
+/** Frames an animation in Draw may have. */
+private const val MAX_FRAMES = 16
+
 @Composable
 private fun DrawTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>) {
     val (w, h) = size
-    var px by rememberSaveable(size) { mutableStateOf(IntArray(w * h)) }
+    // An animation is a few drawings in turn; one drawing is a still.
+    var frames by rememberSaveable(size, stateSaver = androidx.compose.runtime.saveable.listSaver<List<IntArray>, IntArray>({ it }, { it })) { mutableStateOf(listOf(IntArray(w * h))) }
+    var at by rememberSaveable(size) { mutableIntStateOf(0) }
+    var frameMs by rememberSaveable { mutableIntStateOf(200) }
+    val px = frames[at.coerceIn(frames.indices)]
+    fun set(p: IntArray) { frames = frames.toMutableList().also { it[at.coerceIn(frames.indices)] = p } }
     var undo by remember(size) { mutableStateOf(emptyList<IntArray>()) }
     var colour by rememberSaveable { mutableIntStateOf(0xFFFFFF) }
     var erase by rememberSaveable { mutableStateOf(false) }
@@ -336,16 +352,16 @@ private fun DrawTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     var mode by rememberSaveable { mutableStateOf(DrawMode.PEN) }
     var acrossX by rememberSaveable { mutableStateOf(false) }
     var acrossY by rememberSaveable { mutableStateOf(false) }
-    val picture = remember(px) { PanelPicture(w, h, listOf(GifEncoder.Frame(px, 0))) }
+    val picture = remember(frames, frameMs) { PanelPicture(w, h, frames.map { GifEncoder.Frame(it, if (frames.size > 1) frameMs else 0) }) }
     val pinned by BackpackService.pinned.collectAsState()
     var mine by remember { mutableStateOf<Pin?>(null) }
     // Once it is on the backpack, every stroke goes there too.
     LaunchedEffect(picture) { if (mine != null && pinned === mine) BackpackService.pin(Pin.Picture(picture).also { mine = it }) }
-    fun change(to: IntArray) { undo = (undo + px).takeLast(30); px = to }
+    fun change(to: IntArray) { undo = (undo + px).takeLast(30); set(to) }
 
     DrawPad(px, w, h, if (erase) 0 else colour, brush, mode, acrossX, acrossY, picked = { if (it != 0) colour = it; erase = it == 0; mode = DrawMode.PEN }) { change(it) }
     ScrollRow {
-        OutlinedButton({ px = undo.last(); undo = undo.dropLast(1) }, enabled = undo.isNotEmpty()) { Text(tr(R.string.undo)) }
+        OutlinedButton({ set(undo.last()); undo = undo.dropLast(1) }, enabled = undo.isNotEmpty()) { Text(tr(R.string.undo)) }
         OutlinedButton({ change(IntArray(w * h)) }) { Text(tr(R.string.clear)) }
         OutlinedButton({ change(IntArray(w * h) { if (px[it] == 0) colour else px[it] }) }) { Text(tr(R.string.fill_behind)) }
         OutlinedButton({ change(flipped(px, w, h, true)) }) { Text("⇆") }
@@ -361,6 +377,22 @@ private fun DrawTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
         FilterChip(mode == DrawMode.PICK, { mode = if (mode == DrawMode.PICK) DrawMode.PEN else DrawMode.PICK }, { Text(tr(R.string.draw_pick)) })
         FilterChip(acrossX, { acrossX = !acrossX }, { Text(tr(R.string.draw_mirror_x)) })
         FilterChip(acrossY, { acrossY = !acrossY }, { Text(tr(R.string.draw_mirror_y)) })
+    }
+    // Frames: tap one to draw on it, + adds a copy of this one after it.
+    Heading(tr(R.string.draw_frames))
+    ScrollRow {
+        frames.forEachIndexed { i, f ->
+            val small = remember(f) { PanelPicture(w, h, listOf(GifEncoder.Frame(f, 0))) }
+            Box(Modifier.border(2.dp, if (i == at) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small)
+                .selectable(i == at) { at = i; undo = emptyList() }.semantics { contentDescription = tr(R.string.draw_frame_n, i + 1) }) { PanelPreview(small, null, 44.dp) }
+        }
+        if (frames.size < MAX_FRAMES) OutlinedButton({ frames = frames.toMutableList().also { it.add(at + 1, px.copyOf()) }; at += 1; undo = emptyList() }) { Text("+") }
+        if (frames.size > 1) OutlinedButton({ frames = frames.toMutableList().also { it.removeAt(at) }; at = at.coerceAtMost(frames.size - 1); undo = emptyList() }) { Text(tr(R.string.draw_frame_delete)) }
+    }
+    if (frames.size > 1) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        listOf(400 to R.string.speed_slow, 200 to R.string.speed_normal, 100 to R.string.speed_fast).forEachIndexed { i, (ms, r) ->
+            SegmentedButton(frameMs == ms, { frameMs = ms }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(tr(r)) }
+        }
     }
     val shown = mine != null && pinned === mine
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

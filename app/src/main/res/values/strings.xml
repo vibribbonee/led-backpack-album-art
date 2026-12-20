@@ -733,4 +733,11 @@
     <string name="ride">Ride</string>
     <string name="ride_time">time</string>
     <string name="ride_speed_on_bag">Speed on the backpack</string>
+    <string name="draw_frames">Frames</string>
+    <string name="draw_frame_n">Frame %1$d</string>
+    <string name="draw_frame_delete">Delete</string>
+    <string name="speed_slow">Slow</string>
+    <string name="speed_normal">Normal</string>
+    <string name="speed_fast">Fast</string>
+    <string name="favourite">Favourite</string>
 </resources>
