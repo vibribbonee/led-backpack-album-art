@@ -173,8 +173,6 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
                 val context = LocalContext.current
                 val howTo by remember { dev.vibribbonee.backpackart.SettingsStore.get(context) }.flow.collectAsState()
                 StageLayer(game, stage, vsPhone, howTo.phoneHowTo)
-                // Against the phone, its win is your loss.
-                GameSounds { result -> vsPhone && result == 1 }
             }
         }
     }

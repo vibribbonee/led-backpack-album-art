@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) shared(intent)
         setContent {
             val dark = isSystemInDarkTheme()
-            MaterialTheme(if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)) { App(resumed.intValue) }
+            MaterialTheme(if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)) { dev.vibribbonee.backpackart.ui.WithTapSound { App(resumed.intValue) } }
         }
     }
 
