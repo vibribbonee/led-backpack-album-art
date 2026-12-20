@@ -194,6 +194,9 @@ class LoyLibrary(val guest: String) {
 
     companion object {
         const val BASE = "https://wxbtapp-cdn.popled.cn/"
+        /** LOY's user agreement and privacy policy, as LOY PLAY links them. */
+        const val TERMS = "https://app.popled.cn/loy/privacy/en-US/userPrivacy.html"
+        const val PRIVACY = "https://app.popled.cn/loy/privacy/en-US/index.html"
         private const val PUBLIC = "https://store-cdn.popled.cn/"
 
         internal fun sign(fields: Map<String, String>, key: String) =

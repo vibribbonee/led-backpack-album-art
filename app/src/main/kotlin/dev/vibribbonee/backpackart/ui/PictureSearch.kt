@@ -120,10 +120,7 @@ internal fun PictureSearchCard(s: Settings, store: SettingsStore, close: () -> U
             when {
                 q.source == Source.KLIPY && needsKey -> KeySetup(R.string.search_klipy_key, "https://partner.klipy.com/") { k -> store.update { it.copy(klipyKey = k) } }
                 q.source == Source.GIPHY && needsKey -> KeySetup(R.string.giphy_key_explained, "https://developers.giphy.com/dashboard/") { k -> store.update { it.copy(giphyKey = k) } }
-                q.source == Source.LOY && loy == null -> {
-                    Text(tr(R.string.search_loy_explained))
-                    Button({ store.update { it.copy(loyGuest = "bpa" + List(16) { "0123456789abcdef"[Random.nextInt(16)] }.joinToString("")) } }, Modifier.fillMaxWidth()) { Text(tr(R.string.search_loy_use)) }
-                }
+                q.source == Source.LOY && loy == null -> LoyConsent(store)
                 else -> {
                     OutlinedTextField(
                         q.words, { q.words = it.take(60) }, Modifier.fillMaxWidth(), singleLine = true,
@@ -260,4 +257,19 @@ private fun KeySetup(explained: Int, page: String, use: (String) -> Unit) {
     OutlinedButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) } }, Modifier.fillMaxWidth()) { Text(tr(R.string.search_get_key)) }
     OutlinedTextField(key, { key = it.trim().take(80) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr(R.string.search_api_key)) })
     Button({ use(key) }, Modifier.fillMaxWidth(), enabled = key.length >= 16) { Text(tr(R.string.giphy_use_key)) }
+}
+
+/**
+ * The one way into LOY's servers, for everything that uses them: their terms, and where the servers are. Accepting
+ * makes the guest name that every LOY request goes under; "Stop using LOY" clears it.
+ */
+@Composable
+internal fun LoyConsent(store: SettingsStore) {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    Text(tr(R.string.search_loy_explained))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton({ links.openUri(LoyLibrary.TERMS) }) { Text(tr(R.string.loy_terms)) }
+        TextButton({ links.openUri(LoyLibrary.PRIVACY) }) { Text(tr(R.string.loy_privacy)) }
+    }
+    Button({ store.update { it.copy(loyGuest = "bpa" + List(16) { "0123456789abcdef"[Random.nextInt(16)] }.joinToString("")) } }, Modifier.fillMaxWidth()) { Text(tr(R.string.search_loy_use)) }
 }

@@ -608,8 +608,10 @@
     <string name="search_key_refused">Key refused. Check it or paste it again.</string>
     <string name="search_unreachable">Could not reach the library. Try again later.</string>
     <string name="search_klipy_key">KLIPY needs your own free partner key. Only search words go to KLIPY.</string>
-    <string name="search_loy_explained">Uses a made-up guest account on LOY\'s server, as LOY SPACE does. May stop working.</string>
-    <string name="search_loy_use">Use LOY\'s library</string>
+    <string name="search_loy_explained">LOY\'s servers are in China. Using them means accepting LOY\'s terms. We sign in as a made-up guest, as LOY SPACE does. May stop working.</string>
+    <string name="search_loy_use">Accept and use LOY</string>
+    <string name="loy_terms">User agreement</string>
+    <string name="loy_privacy">Privacy policy</string>
     <string name="search_loy_stop">Stop using LOY</string>
     <string name="search_moving">Moving</string>
     <string name="search_still">Still</string>
