@@ -66,11 +66,8 @@ internal fun DefaultPicture(settings: Settings, status: Status, store: SettingsS
             if (settings.backpacks) Heading(tr(R.string.backpack))
         }
         if (!settings.backpacks) return@Column
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            val now = if (settings.clockWhenIdle) 2 else if (settings.blankWhenIdle) 1 else 0
-            listOf(tr(R.string.picture), tr(R.string.dark), tr(R.string.clock)).forEachIndexed { i, name ->
-                SegmentedButton(now == i, { store.update { it.copy(blankWhenIdle = i == 1, clockWhenIdle = i == 2) } }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(name) }
-            }
+        Choice(listOf(tr(R.string.picture), tr(R.string.dark), tr(R.string.clock)), if (settings.clockWhenIdle) 2 else if (settings.blankWhenIdle) 1 else 0) { i ->
+            store.update { it.copy(blankWhenIdle = i == 1, clockWhenIdle = i == 2) }
         }
         if (settings.clockWhenIdle) return@Column ClockLook(settings, store)
         Hint(

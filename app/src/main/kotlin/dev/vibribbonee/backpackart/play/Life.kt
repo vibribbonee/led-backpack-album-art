@@ -48,7 +48,7 @@ class Life(random: Random, private val colour: Int, now: Long, /** LEDs per cell
 
     override fun phone(): Screen { phoneScreen.clear(); draw(phoneScreen); return phoneScreen }
 
-    private fun dim(c: Int) = (c shr 16 and 255) / 5 shl 16 or ((c shr 8 and 255) / 5 shl 8) or ((c and 255) / 5)
+    private fun dim(c: Int) = dev.vibribbonee.backpackart.image.Rgb.dim(c, 0.2f)
 
     companion object {
         /** One generation: alive with three neighbours, or two if it was alive already. */

@@ -46,13 +46,7 @@ internal fun PictureLook(saved: Settings, status: Status, track: Track?, store: 
         Toggle(tr(R.string.fill_the_panel), tr(R.string.cuts_off_the_edges_of_covers_that_are_no), s.crop) { draft = draft.copy(crop = it) }
         Column {
             Text(tr(R.string.picture_style))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Scaling.entries.forEachIndexed { i, style ->
-                    SegmentedButton(s.scaling == style, { draft = draft.copy(scaling = style) }, SegmentedButtonDefaults.itemShape(i, Scaling.entries.size)) {
-                        Text(when (style) { Scaling.SMOOTH -> tr(R.string.smooth); Scaling.SHARP -> tr(R.string.sharp); Scaling.PIXEL -> tr(R.string.pixel) })
-                    }
-                }
-            }
+            Choice(listOf(tr(R.string.smooth), tr(R.string.sharp), tr(R.string.pixel)), s.scaling.ordinal, Modifier.fillMaxWidth().padding(vertical = 4.dp)) { draft = draft.copy(scaling = Scaling.entries[it]) }
             Text(
                 when (s.scaling) {
                     Scaling.SMOOTH -> tr(R.string.soft_and_even_good_for_photos)

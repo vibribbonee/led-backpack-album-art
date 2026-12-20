@@ -307,10 +307,7 @@ class TileHop(random: Random, private val players: Int, now: Long) : LiveGame(ra
         s.fill(0, 63, ((end - now) * 64 / GAME_MS).toInt().coerceIn(0, 64), 1, Colours.GREY)
     }
 
-    private fun shade(c: Int, level: Int): Int {
-        val k = when (level) { 1 -> 3; 2 -> 2; else -> 1 }
-        return (c shr 16 and 255) / k shl 16 or ((c shr 8 and 255) / k shl 8) or ((c and 255) / k)
-    }
+    private fun shade(c: Int, level: Int) = dev.vibribbonee.backpackart.image.Rgb.dim(c, when (level) { 1 -> 1f / 3; 2 -> 0.5f; else -> 1f })
 
     companion object {
         const val N = 16; const val CELL = 4
@@ -320,7 +317,8 @@ class TileHop(random: Random, private val players: Int, now: Long) : LiveGame(ra
 }
 
 /** Colours for drawing together: the players' four first, then the rest. Black rubs out. */
-val CANVAS_COLOURS = intArrayOf(Colours.RED, Colours.BLUE, Colours.GREEN, Colours.YELLOW, Colours.WHITE, 0xFF7000, 0xA020F0, 0x00D0D0, 0xFF60A0, Colours.BLACK)
+/** The pens, and black to rub out. */
+val CANVAS_COLOURS = Colours.PENS + Colours.BLACK
 
 /**
  * One canvas for everyone: each phone draws in the colour it picked. In [place] mode, as on r/place, each player may

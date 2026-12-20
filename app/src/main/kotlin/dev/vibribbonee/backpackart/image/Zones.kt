@@ -25,7 +25,7 @@ object Zones {
         merge(front, back, front.width, front.height) { a, b ->
             IntArray(a.size) { i ->
                 if (a[i] and 0xFFFFFF != 0) a[i]
-                else { val c = b[i]; ((c shr 16 and 255) * shade).toInt() shl 16 or (((c shr 8 and 255) * shade).toInt() shl 8) or ((c and 255) * shade).toInt() }
+                else Rgb.dim(b[i], shade)
             }
         }
 

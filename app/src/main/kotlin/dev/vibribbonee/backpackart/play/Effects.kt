@@ -80,11 +80,7 @@ internal class Plasma(random: Random, now: Long) : Stepped(random, now, 70) {
             s.pixels[y * 64 + x] = hue(band / bands.toFloat())
         }
     }
-    private fun hue(h: Float): Int {
-        val k = h * 6; val i = k.toInt() % 6; val f = k - k.toInt()
-        val (r, g, b) = when (i) { 0 -> Triple(1f, f, 0f); 1 -> Triple(1 - f, 1f, 0f); 2 -> Triple(0f, 1f, f); 3 -> Triple(0f, 1 - f, 1f); 4 -> Triple(f, 0f, 1f); else -> Triple(1f, 0f, 1 - f) }
-        return ((r * 255).toInt() shl 16) or ((g * 255).toInt() shl 8) or (b * 255).toInt()
-    }
+    private fun hue(h: Float) = dev.vibribbonee.backpackart.image.Rgb.hue(h)
 }
 
 /** Rain: drops fall with a short trail and splash on the ground. A tap is a cloudburst there. */
@@ -207,7 +203,7 @@ internal class LavaLamp(random: Random, colour: Int, now: Long) : Stepped(random
     private val c = shades(colour, 4).let { intArrayOf(dim(it[0]), it[1], it[2], it[3]) }
     private var t = 0f
 
-    private fun dim(v: Int) = (v shr 16 and 255) / 3 shl 16 or ((v shr 8 and 255) / 3 shl 8) or ((v and 255) / 3)
+    private fun dim(v: Int) = dev.vibribbonee.backpackart.image.Rgb.dim(v, 1f / 3)
 
     override fun step() {
         t += 0.05f

@@ -79,7 +79,7 @@ class Simon(random: Random, private val tricky: Boolean, now: Long, private val 
         if (phase == Phase.PRESS && lit < 0) s.fill(29, 29, 6, 6, Colours.WHITE)
     }
 
-    private fun dim(c: Int) = (c shr 16 and 0xFF) / 6 shl 16 or ((c shr 8 and 0xFF) / 6 shl 8) or ((c and 0xFF) / 6)
+    private fun dim(c: Int) = dev.vibribbonee.backpackart.image.Rgb.dim(c, 1f / 6)
 }
 
 /** Point the phone to move the sight, tap to shoot. One minute. */

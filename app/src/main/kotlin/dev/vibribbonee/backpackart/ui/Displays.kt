@@ -69,8 +69,8 @@ private fun Paired(what: String, warning: String?, other: () -> Unit, forget: ()
 internal fun SupportedPanels() = Hint(tr(R.string.for_panels_that_normally_use, PanelKind.entries.joinToString(tr(R.string.list_or)) { it.app }))
 
 @Composable
-internal fun Choice(names: List<String>, now: Int, choose: (Int) -> Unit) = SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-    names.forEachIndexed { i, name -> SegmentedButton(now == i, { choose(i) }, SegmentedButtonDefaults.itemShape(i, names.size)) { Text(name) } }
+internal fun Choice(names: List<String>, now: Int, modifier: Modifier = Modifier.fillMaxWidth(), choose: (Int) -> Unit) = SingleChoiceSegmentedButtonRow(modifier) {
+    names.forEachIndexed { i, name -> SegmentedButton(now == i, { choose(i) }, SegmentedButtonDefaults.itemShape(i, names.size), icon = {}) { Text(name, maxLines = 1) } }
 }
 
 @Composable

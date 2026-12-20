@@ -90,9 +90,9 @@ data class TapGrid(val cols: Int, val rows: Int, val cellW: Int, val cellH: Int 
 }
 
 enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16: String, val intro: List<String>, val canVsPhone: Boolean = false, val hasTricks: Boolean = false, /** Whether [hasTricks] starts on. */ val tricksOn: Boolean = true, val grid: TapGrid? = null, val canPass: Boolean = false, /** Each player needs a phone of their own: see party mode. */ val party: Boolean = false, /** How many can share one phone. */ val seats: Int = 2, /** The fewest that can play it on one phone. */ val minSeats: Int = 2, /** Shown elsewhere, not in the games list. */ val hidden: Boolean = false, val make: (Random, Setup, Long) -> LiveGame) {
-    REACTION(Controls.HALVES, "REACTION", listOf("TAP YOUR HALF", "ON GREEN", "TOO EARLY LOSES"), hasTricks = true, seats = 4, make = { r, s, t -> ReactionDuel(r, s.tricky, t, s.seats) }),
-    QUICK_DRAW(Controls.HALVES, "QUICK DRAW", listOf("BOTH THUMBS", "DOWN. LIFT ON", "DRAW!"), hasTricks = true, seats = 4, make = { r, s, t -> QuickDraw(r, s.tricky, t, s.seats) }),
-    TUG_OF_WAR(Controls.HALVES, "TUG OF WAR", listOf("TAP YOUR HALF", "FAST TO PULL", "THE ROPE"), seats = 4, make = { r, s, t -> TugOfWar(r, t, s.seats) }),
+    REACTION(Controls.HALVES, "REACTION", listOf("TAP YOUR HALF", "ON GREEN", "TOO EARLY LOSES"), canVsPhone = true, hasTricks = true, seats = 4, make = { r, s, t -> ReactionDuel(r, s.tricky, t, if (s.vsPhone) 2 else s.seats, bot = s.vsPhone) }),
+    QUICK_DRAW(Controls.HALVES, "QUICK DRAW", listOf("BOTH THUMBS", "DOWN. LIFT ON", "DRAW!"), canVsPhone = true, hasTricks = true, seats = 4, make = { r, s, t -> QuickDraw(r, s.tricky, t, if (s.vsPhone) 2 else s.seats, bot = s.vsPhone) }),
+    TUG_OF_WAR(Controls.HALVES, "TUG OF WAR", listOf("TAP YOUR HALF", "FAST TO PULL", "THE ROPE"), canVsPhone = true, seats = 4, make = { r, s, t -> TugOfWar(r, t, if (s.vsPhone) 2 else s.seats, bot = s.vsPhone) }),
     CYCLES(Controls.STEER, "LIGHT CYCLES", listOf("TAP OR SWIPE", "WHERE TO GO", "AVOID THE WALLS"), canVsPhone = true, seats = 4, make = { r, s, t -> LightCycles(r, s.seats, if (s.vsPhone) 1 else s.seats, t) }),
     TIC_TAC_TOE(Controls.TOUCH, "TIC TAC TOE", listOf("TAP A SQUARE", "THREE IN A ROW", "WINS"), canVsPhone = true, grid = TapGrid(3, 3, 21), make = { r, s, _ -> TicTacToe(r, s.vsPhone) }),
     FOUR_IN_A_ROW(Controls.TOUCH, "FOUR IN A ROW", listOf("TAP A COLUMN", "FOUR IN A LINE", "WINS"), canVsPhone = true, grid = TapGrid(7, 1, 9, 64), make = { r, s, _ -> FourInARow(r, s.vsPhone) }),
@@ -119,7 +119,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     COLOUR_HUNT(Controls.PHOTO, "COLOUR HUNT", listOf("FIND THIS COLOUR", "AND TAKE A", "PHOTO OF IT"), party = true, make = { r, s, t -> ColourHunt(r, s.players, t) }),
     EVENING(Controls.HALVES, "GAME NIGHT", listOf("A FEW GAMES", "IN A ROW", "3 STARS WINS"), hasTricks = true, seats = 4, make = { r, s, t -> Evening(r, s, t) }),
     SPOT_THE_DIFFERENCE(Controls.CROWD, "SPOT THE DIFF", listOf("THE PHONE HAS", "FIVE CHANGES", "TAP THEM"), make = { r, _, t -> SpotTheDifference(r, t) }),
-    MEMORY(Controls.CROWD, "MEMORY PAIRS", listOf("TURN CARDS ON", "THE PHONE, LOOK", "UP TO SEE THEM"), make = { r, _, _ -> MemoryPairs(r) }),
+    MEMORY(Controls.CROWD, "MEMORY PAIRS", listOf("TURN CARDS ON", "THE PHONE, LOOK", "UP TO SEE THEM"), seats = 4, minSeats = 1, make = { r, s, _ -> MemoryPairs(r, s.seats) }),
     SLIDING_PUZZLE(Controls.CROWD, "SLIDING PUZZLE", listOf("SLIDE THE TILES", "TO MAKE THE", "PICTURE"), make = { r, _, _ -> SlidingPuzzle(r) }),
     /** A live light effect from the Light page; not in the games list. */
     EFFECT(Controls.CROWD, "LIGHT", listOf("", "", ""), hidden = true, make = { r, s, t -> Effect.entries[s.effect.coerceIn(0, Effect.entries.size - 1)].make(r, s.colour, t) }),

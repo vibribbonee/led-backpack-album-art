@@ -116,7 +116,10 @@ class SpotTheDifference(random: Random, now: Long) : LiveGame(random) {
 }
 
 /** Memory pairs: the cards lie on the phone, but a turned card shows only on the backpack. Find all eight pairs. */
-class MemoryPairs(random: Random) : LiveGame(random) {
+class MemoryPairs(random: Random, players: Int = 1) : LiveGame(random) {
+    /** With friends, the phone goes round: a pair found plays again, a miss passes it on. */
+    private val turns = Turns(players.coerceIn(1, 4))
+    val pairs = IntArray(turns.players)
     private val cards = (0 until PAIRS).flatMap { listOf(it, it) }.shuffled(random)
     private val kinds = (0 until Creatures.KINDS).shuffled(random).take(PAIRS)
     private val matched = BooleanArray(cards.size)
@@ -129,8 +132,10 @@ class MemoryPairs(random: Random) : LiveGame(random) {
     /** The pair of [i], for tests. */
     internal fun partner(i: Int) = cards.indices.first { it != i && cards[it] == cards[i] }
 
-    override fun result() = if (matched.all { it }) -1 else null
-    override fun feedback(player: Int) = if (player == 0) Feedback(moves, if (result() != null) News.WON else News.NONE) else null
+    override fun result() = if (!matched.all { it }) null else if (turns.players == 1) -1 else leader(pairs)
+    override fun feedback(player: Int) = if (turns.players == 1) (if (player == 0) Feedback(moves, if (result() != null) News.WON else News.NONE) else null)
+        else if (player >= turns.players) null
+        else Feedback(pairs[player], when { result() != null -> if (result() == player) News.WON else News.LOST; turns.turn == player -> News.READY; else -> News.NONE })
 
     override fun tick(now: Long) {
         this.now = now
@@ -145,13 +150,13 @@ class MemoryPairs(random: Random) : LiveGame(random) {
         open += i
         if (open.size == 2) {
             moves++
-            if (cards[open[0]] == cards[open[1]]) { matched[open[0]] = true; matched[open[1]] = true; open.clear() }
-            else closeAt = now + SHOW_MS
+            if (cards[open[0]] == cards[open[1]]) { matched[open[0]] = true; matched[open[1]] = true; open.clear(); pairs[turns.turn]++ }
+            else { closeAt = now + SHOW_MS; turns.made++ }
         }
     }
 
     override fun phone(): Screen {
-        val s = phoneScreen; s.clear(0x101018)
+        val s = phoneScreen; s.clear(turns.colour(turns.turn)?.let { dev.vibribbonee.backpackart.image.Rgb.dim(it, 0.2f) } ?: 0x101018)
         for (i in cards.indices) {
             val x = (i % 4) * CELL; val y = (i / 4) * CELL
             when {
@@ -164,6 +169,7 @@ class MemoryPairs(random: Random) : LiveGame(random) {
     }
 
     override fun draw(s: Screen) {
+        if (result() != null && turns.players > 1) { val w = result()!!; if (w < 0) { s.clear(); s.centred("A DRAW", 26, Colours.WHITE, 2) } else s.wins(w); return }
         if (result() != null) { s.centred("ALL PAIRS", 16, Colours.YELLOW); s.centred("$moves", 26, Colours.WHITE, 3); s.centred("MOVES", 46, Colours.GREY); return }
         for ((k, i) in open.withIndex()) {
             val x = 2 + k * 31
@@ -171,9 +177,18 @@ class MemoryPairs(random: Random) : LiveGame(random) {
             paint(s, Creatures.big(kinds[cards[i]]), x, 10, Face.BIG)
         }
         if (open.isEmpty()) s.centred("TAP A CARD", 22, Colours.GREY)
+        if (turns.players > 1) {
+            // Each player's pairs along the bottom, whose turn it is underlined.
+            for (p in 0 until turns.players) {
+                val x = 2 + p * 16
+                s.text("${pairs[p]}", x, 56, Colours.PLAYER[p])
+                if (p == turns.turn) s.fill(x, 62, 7, 1, Colours.PLAYER[p])
+            }
+            return
+        }
         s.text("$moves", 2, 57, Colours.WHITE)
-        val pairs = matched.count { it } / 2
-        s.text("$pairs/$PAIRS", 62 - s.textWidth("$pairs/$PAIRS"), 57, Colours.YELLOW)
+        val found = matched.count { it } / 2
+        s.text("$found/$PAIRS", 62 - s.textWidth("$found/$PAIRS"), 57, Colours.YELLOW)
     }
 
     private fun paint(s: Screen, px: IntArray, x0: Int, y0: Int, side: Int = Face.SMALL) {

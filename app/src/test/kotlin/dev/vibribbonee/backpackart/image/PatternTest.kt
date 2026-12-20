@@ -22,6 +22,6 @@ class PatternTest {
     }
 
     @Test fun `goes round the colour wheel`() {
-        assertEquals(listOf(0xFF0000, 0x00FF00, 0x0000FF, 0xFF0000), listOf(0f, 1 / 3f, 2 / 3f, 1f).map { c -> Pattern.hue(c).let { rgb -> listOf(16, 8, 0).fold(0) { a, s -> a or ((if ((rgb shr s and 255) > 250) 255 else if ((rgb shr s and 255) < 5) 0 else 128) shl s) } } })
+        assertEquals(listOf(0xFF0000, 0x00FF00, 0x0000FF, 0xFF0000), listOf(0f, 1 / 3f, 2 / 3f, 1f).map { c -> dev.vibribbonee.backpackart.image.Rgb.hue(c).let { rgb -> listOf(16, 8, 0).fold(0) { a, s -> a or ((if ((rgb shr s and 255) > 250) 255 else if ((rgb shr s and 255) < 5) 0 else 128) shl s) } } })
     }
 }

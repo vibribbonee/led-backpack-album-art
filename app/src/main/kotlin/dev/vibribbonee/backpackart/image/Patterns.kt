@@ -108,15 +108,8 @@ enum class Pattern(@StringRes private val res: Int, val takesColour: Boolean) {
         private fun wave(turns: Float) = sin(turns * 2 * PI).toFloat()
         // Fewer different colours make a much smaller file.
         private fun steps(v: Float, n: Int) = (v * n).roundToInt() / n.toFloat()
-        internal fun dim(rgb: Int, by: Float): Int = by.coerceIn(0f, 1f).let { b ->
-            ((rgb shr 16 and 255) * b).toInt() shl 16 or (((rgb shr 8 and 255) * b).toInt() shl 8) or ((rgb and 255) * b).toInt()
-        }
-        /** Full colours round the wheel, once per 1. */
-        internal fun hue(turns: Float): Int {
-            val h = ((turns % 1 + 1) % 1) * 6
-            fun part(at: Float) = (abs((h - at + 6) % 6 - 3) - 1).coerceIn(0f, 1f)
-            return (part(0f) * 255).toInt() shl 16 or ((part(2f) * 255).toInt() shl 8) or (part(4f) * 255).toInt()
-        }
+        private fun dim(rgb: Int, by: Float) = Rgb.dim(rgb, by)
+        private fun hue(turns: Float) = Rgb.hue(turns)
         private fun flame(v: Float): Int = v.coerceIn(0f, 1f).let { f ->
             ((f * 3).coerceAtMost(1f) * 255).toInt() shl 16 or (((f * 2.2f - 0.6f).coerceIn(0f, 1f) * 210).toInt() shl 8) or ((f * 4 - 3).coerceIn(0f, 1f) * 120).toInt()
         }

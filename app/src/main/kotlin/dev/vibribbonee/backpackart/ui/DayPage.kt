@@ -75,13 +75,7 @@ internal fun DayPage(s: Settings, store: SettingsStore) {
         }
         DayCurve(today, now) { set(it) }
         Hint(tr(R.string.drag_a_point_to_change_it_tap_an_empty_s))
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            DayShape.entries.forEachIndexed { i, shape ->
-                SegmentedButton(s.day.shape == shape, { set(s.day.copy(shape = shape)) }, SegmentedButtonDefaults.itemShape(i, DayShape.entries.size)) {
-                    Text(when (shape) { DayShape.SMOOTH -> tr(R.string.smooth); DayShape.STRAIGHT -> tr(R.string.straight); DayShape.STEPS -> tr(R.string.steps) })
-                }
-            }
-        }
+        Choice(listOf(tr(R.string.smooth), tr(R.string.straight), tr(R.string.steps)), s.day.shape.ordinal) { set(s.day.copy(shape = DayShape.entries[it])) }
         Column {
             Heading(tr(R.string.time_points))
             for (p in today.points) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

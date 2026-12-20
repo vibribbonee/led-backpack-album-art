@@ -103,10 +103,8 @@ internal fun BatteryPage() {
         mah.toIntOrNull()?.takeIf { it in 1000..200_000 }?.let { n -> tracker.change { it.copy(mah = n) } }
     }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.size_in_mah)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
     Text(tr(R.string.your_phone_charges_from_it_too))
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        for ((i, o) in listOf(tr(R.string.ask_me) to null, tr(R.string.always) to true, tr(R.string.never) to false).withIndex())
-            SegmentedButton(b.phoneToo == o.second, { tracker.change { it.copy(phoneToo = o.second) } }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(o.first) }
-    }
+    val options = listOf(null, true, false)
+    Choice(listOf(tr(R.string.ask_me), tr(R.string.always), tr(R.string.never)), options.indexOf(b.phoneToo)) { i -> tracker.change { it.copy(phoneToo = options[i]) } }
     Hint(tr(R.string.the_app_then_takes_off_what_your_phone_t))
     Toggle(tr(R.string.warn_me_when_it_gets_low), tr(R.string.a_notification_at_20_and_at), b.warn) { on -> tracker.change { it.copy(warn = on) } }
     if (b.learned > 0) TextButton({ tracker.change { it.copy(scale = 1f, learned = 0) } }) { Text(tr(R.string.forget_what_was_learned)) }

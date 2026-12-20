@@ -106,7 +106,8 @@ internal fun LiveLight(canShow: Boolean, colours: @Composable (Int, (Int) -> Uni
     if (effect == null || effect.takesColour) colours(colour) { colour = it; if (running) start(c = it) }
     if (effect == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(tr(R.string.life_cell_size), Modifier.weight(1f))
-        SingleChoiceSegmentedButtonRow { listOf(1, 2, 4).forEachIndexed { i, n -> SegmentedButton(scale == n, { scale = n; if (running) start(n = n) }, SegmentedButtonDefaults.itemShape(i, 3)) { Text("$n") } } }
+        val sizes = listOf(1, 2, 4)
+        Choice(sizes.map { "$it" }, sizes.indexOf(scale), Modifier) { scale = sizes[it]; if (running) start(n = sizes[it]) }
     }
     // The liquid follows the phone while this page is open.
     if (running && effect?.tilts == true && live?.game == LiveGames.EFFECT) { Sensing(Sensor.TYPE_GRAVITY); Sensing(Sensor.TYPE_LINEAR_ACCELERATION) }

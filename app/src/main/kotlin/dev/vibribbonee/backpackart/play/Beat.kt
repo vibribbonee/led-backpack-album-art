@@ -74,7 +74,7 @@ class RhythmTaps(random: Random, now: Long, players: Int = 2) : LiveGame(random)
         s.fill(0, 63, ((GAME_MS - (now - start)).coerceAtLeast(0) * 64 / GAME_MS).toInt(), 1, Colours.YELLOW)
     }
 
-    private fun dim(c: Int) = ((c shr 16 and 0xFF) / 4 shl 16) or ((c shr 8 and 0xFF) / 4 shl 8) or ((c and 0xFF) / 4)
+    private fun dim(c: Int) = dev.vibribbonee.backpackart.image.Rgb.dim(c, 0.25f)
 
     companion object {
         const val GAME_MS = 45_000L

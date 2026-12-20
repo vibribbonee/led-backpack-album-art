@@ -96,25 +96,21 @@ private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boo
     if (g == LiveGames.LOOKOUT) FacePicker(faces) { faces = it }
     if (g == LiveGames.LIFE) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(tr(R.string.life_cell_size), Modifier.weight(1f))
-        SingleChoiceSegmentedButtonRow { listOf(1, 2, 4).forEachIndexed { i, n -> SegmentedButton(lifeScale == n, { lifeScale = n; if (playing) start() }, SegmentedButtonDefaults.itemShape(i, 3)) { Text("$n") } } }
+        val sizes = listOf(1, 2, 4)
+        Choice(sizes.map { "$it" }, sizes.indexOf(lifeScale), Modifier) { lifeScale = sizes[it]; if (playing) start() }
     }
     if (g.seats > g.minSeats) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(tr(if (g.minSeats == 1 && g != LiveGames.RHYTHM) R.string.live_players_turns else R.string.live_players_here), Modifier.weight(1f))
         val counts = (g.minSeats..g.seats).toList()
-        SingleChoiceSegmentedButtonRow { counts.forEachIndexed { i, n -> SegmentedButton(seats == n, { seats = n; if (playing) start(n = n) }, SegmentedButtonDefaults.itemShape(i, counts.size)) { Text("$n") } } }
+        Choice(counts.map { "$it" }, counts.indexOf(seats), Modifier) { seats = counts[it]; if (playing) start(n = counts[it]) }
     }
-    if (g.canVsPhone) SwitchRow(tr(R.string.live_vs_phone), vsPhone) { setVs(it); if (playing) start(vs = it) }
-    if (g.hasTricks) SwitchRow(tr(when (g) { LiveGames.SIMON -> R.string.live_simon_hard; LiveGames.MAZE -> R.string.live_maze_hard; LiveGames.CANVAS -> R.string.live_canvas_place; else -> R.string.live_fake_outs }), tricky) { setTricky(it); if (playing) start(tr = it) }
+    if (g.canVsPhone) Toggle(tr(R.string.live_vs_phone), null, vsPhone) { setVs(it); if (playing) start(vs = it) }
+    if (g.hasTricks) Toggle(tr(when (g) { LiveGames.SIMON -> R.string.live_simon_hard; LiveGames.MAZE -> R.string.live_maze_hard; LiveGames.CANVAS -> R.string.live_canvas_place; else -> R.string.live_fake_outs }), null, tricky) { setTricky(it); if (playing) start(tr = it) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ start() }, Modifier.weight(1f), enabled = ready || playing) { Text(if (playing) tr(R.string.start_over) else tr(R.string.game_play)) }
         if (playing) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
     }
     if (playing) LiveScreen(g, live!!.setup.vsPhone, { start() }, { BackpackService.pin(null) }, live.setup.seats)
-}
-
-@Composable
-private fun SwitchRow(label: String, on: Boolean, change: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Text(label, Modifier.weight(1f)); Switch(on, change)
 }
 
 /** A D-pad on the left and, for Tetris, the round turn button on the right, as on LOY PLAY's gamepad. */

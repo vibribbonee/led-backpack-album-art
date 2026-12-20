@@ -34,7 +34,12 @@ private fun early(score: IntArray, who: Int): Int {
  * Tap your half when the circle turns green. With tricks on it may first turn another colour, or blink: tapping then
  * gives the point away. Tapping too early does too.
  */
-class ReactionDuel(random: Random, private val tricky: Boolean, now: Long, players: Int = 2) : LiveGame(random) {
+/** How fast the phone reacts as an opponent: like a quick person, beatable. */
+private const val BOT_MIN_MS = 260L
+private const val BOT_SPREAD_MS = 220L
+
+class ReactionDuel(random: Random, private val tricky: Boolean, now: Long, players: Int = 2, /** Player 1 is the phone. */ private val bot: Boolean = false) : LiveGame(random) {
+    private var botAt = Long.MAX_VALUE
     override fun result() = score.indexOfFirst { it >= FIRST_TO }.takeIf { it >= 0 }
     val score = IntArray(players.coerceIn(2, 4))
     private var phase = Phase.WAIT
@@ -49,11 +54,13 @@ class ReactionDuel(random: Random, private val tricky: Boolean, now: Long, playe
     private fun next(now: Long) { phase = Phase.WAIT; colour = Colours.GREY; until = now + 1500 + random.nextLong(3000) }
 
     override fun tick(now: Long) {
+        if (bot && now >= botAt) { botAt = Long.MAX_VALUE; input(Input.Down(1), now) }
         if (score.any { it >= FIRST_TO } || now < until) return
         when (phase) {
             Phase.WAIT -> if (tricky && random.nextInt(3) == 0) {
                 phase = Phase.FAKE; colour = listOf(Colours.RED, Colours.BLUE, Colours.YELLOW, Colours.WHITE).random(random); until = now + 700
-            } else { phase = Phase.GO; colour = Colours.GREEN; until = now + 3000 }
+                if (bot && random.nextInt(8) == 0) botAt = now + 250 + random.nextLong(200) // fooled now and then
+            } else { phase = Phase.GO; colour = Colours.GREEN; until = now + 3000; if (bot) botAt = now + BOT_MIN_MS + random.nextLong(BOT_SPREAD_MS) }
             Phase.FAKE -> { phase = Phase.WAIT; colour = Colours.GREY; until = now + 600 + random.nextLong(1500) }
             Phase.GO -> next(now) // nobody tapped
             Phase.POINT -> next(now)
@@ -65,6 +72,7 @@ class ReactionDuel(random: Random, private val tricky: Boolean, now: Long, playe
         if (phase == Phase.GO) { lastPoint = e.player; fault = -1; score[lastPoint]++ }
         else { fault = e.player; lastPoint = early(score, e.player) }
         phase = Phase.POINT; colour = if (lastPoint >= 0) Colours.PLAYER[lastPoint] else Colours.DIM; until = now + 1500
+        botAt = Long.MAX_VALUE
     }
 
     override fun draw(s: Screen) {
@@ -80,7 +88,8 @@ class ReactionDuel(random: Random, private val tricky: Boolean, now: Long, playe
  * Both keep a thumb down. "Draw!" comes after a while: the first to lift wins the round. Lifting before, or on a
  * fake-out with tricks on, loses it. A round starts when both thumbs are down.
  */
-class QuickDraw(random: Random, private val tricky: Boolean, now: Long, players: Int = 2) : LiveGame(random) {
+class QuickDraw(random: Random, private val tricky: Boolean, now: Long, players: Int = 2, /** Player 1 is the phone. */ private val bot: Boolean = false) : LiveGame(random) {
+    private var botAt = Long.MAX_VALUE
     override fun result() = score.indexOfFirst { it >= FIRST_TO }.takeIf { it >= 0 }
     val score = IntArray(players.coerceIn(2, 4))
     private val down = BooleanArray(score.size)
@@ -96,12 +105,13 @@ class QuickDraw(random: Random, private val tricky: Boolean, now: Long, players:
     }
 
     override fun tick(now: Long) {
+        if (bot) { if (phase == Phase.HOLD && !down[1]) down[1] = true; if (now >= botAt) { botAt = Long.MAX_VALUE; input(Input.Up(1), now) } }
         if (score.any { it >= FIRST_TO }) return
         when (phase) {
             Phase.HOLD -> if (down.all { it }) { phase = Phase.READY; until = now + 2000 + random.nextLong(4000) }
             Phase.READY -> if (now >= until) {
-                if (tricky && random.nextInt(3) == 0) { phase = Phase.FAKE; word = listOf("DRAT", "DRAG", "DROP", "WAIT").random(random); until = now + 900 }
-                else { phase = Phase.DRAW; word = "DRAW!" }
+                if (tricky && random.nextInt(3) == 0) { phase = Phase.FAKE; word = listOf("DRAT", "DRAG", "DROP", "WAIT").random(random); until = now + 900; if (bot && random.nextInt(8) == 0) botAt = now + 300 }
+                else { phase = Phase.DRAW; word = "DRAW!"; if (bot) botAt = now + BOT_MIN_MS + random.nextLong(BOT_SPREAD_MS) }
             }
             Phase.FAKE -> if (now >= until) { phase = Phase.READY; until = now + 800 + random.nextLong(2500) }
             Phase.DRAW -> {}
@@ -120,7 +130,7 @@ class QuickDraw(random: Random, private val tricky: Boolean, now: Long, players:
                     Phase.READY, Phase.FAKE -> { fault = e.player; roundWinner = early(score, e.player) }
                     else -> return
                 }
-                phase = Phase.POINT; until = now + 2000
+                phase = Phase.POINT; until = now + 2000; botAt = Long.MAX_VALUE
             }
             else -> {}
         }
@@ -142,7 +152,8 @@ class QuickDraw(random: Random, private val tricky: Boolean, now: Long, players:
 }
 
 /** Tap your half as fast as you can: every tap pulls the line your way. With four, red and green pull against blue and yellow. */
-class TugOfWar(random: Random, now: Long, players: Int = 2) : LiveGame(random) {
+class TugOfWar(random: Random, now: Long, players: Int = 2, /** Player 1 is the phone, pulling about 7 times a second. */ private val bot: Boolean = false) : LiveGame(random) {
+    private var botAt = now + 3000
     private val win = WIN * ((players.coerceIn(2, 4) + 1) / 2)
     override fun result() = winner.takeIf { it >= 0 }
     var rope = 0; private set
@@ -150,7 +161,10 @@ class TugOfWar(random: Random, now: Long, players: Int = 2) : LiveGame(random) {
     private val start = now + 3000
     private var now = now
 
-    override fun tick(now: Long) { this.now = now }
+    override fun tick(now: Long) {
+        this.now = now
+        if (bot && now >= botAt && winner < 0) { input(Input.Down(1), now); botAt = now + 110 + random.nextLong(80) }
+    }
     override fun feedback(player: Int) = Feedback(if (player % 2 == 0) -rope else rope, when {
         winner >= 0 -> if (winner == player % 2) News.WON else News.LOST
         now < start -> News.READY

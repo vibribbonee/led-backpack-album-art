@@ -77,7 +77,7 @@ object GifEncoder {
  * The colours as they are when there are 256 or fewer (text, drawings, pixel art); otherwise a median-cut palette
  * over every frame, on 5-bit channels.
  */
-internal class Palette private constructor(
+class Palette private constructor(
     val colors: List<Int>,
     private val lookup: ByteArray,
     private val exact: Map<Int, Int>? = null,
@@ -107,6 +107,14 @@ internal class Palette private constructor(
 
         fun of(frames: List<GifEncoder.Frame>): Palette = exact(frames) ?: cut(frames)
 
+        /** [px] in at most [colours] colours, by the same median cut. */
+        fun reduce(px: IntArray, colours: Int): IntArray {
+            val frames = listOf(GifEncoder.Frame(px, 0))
+            if (px.distinctBy { it and 0xFFFFFF }.size <= colours) return px
+            val p = cut(frames, colours)
+            return IntArray(px.size) { p.colors[p.index(px[it])] }
+        }
+
         private fun exact(frames: List<GifEncoder.Frame>): Palette? {
             val seen = LinkedHashMap<Int, Int>()
             for (f in frames) for (c in f.rgb) {
@@ -116,7 +124,7 @@ internal class Palette private constructor(
             return Palette(seen.keys.toList(), ByteArray(0), seen)
         }
 
-        private fun cut(frames: List<GifEncoder.Frame>): Palette {
+        private fun cut(frames: List<GifEncoder.Frame>, most: Int = 256): Palette {
             val n = IntArray(32768); val r = LongArray(32768); val g = LongArray(32768); val b = LongArray(32768)
             for (f in frames) for (c in f.rgb) {
                 val k = bucket(c); n[k]++
@@ -125,7 +133,7 @@ internal class Palette private constructor(
             val used = (0 until 32768).filter { n[it] > 0 }
                 .map { Entry(it, n[it], (r[it] / n[it]).toInt(), (g[it] / n[it]).toInt(), (b[it] / n[it]).toInt()) }
             val boxes = arrayListOf(Box(used))
-            while (boxes.size < 256) {
+            while (boxes.size < most) {
                 val box = boxes.filter { it.e.size > 1 && it.span > 0 }.maxByOrNull { it.span * Math.sqrt(it.weight.toDouble()) } ?: break
                 boxes.remove(box)
                 val sorted = box.e.sortedBy { it.channel(box.widest) }

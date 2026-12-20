@@ -54,7 +54,8 @@ import java.time.LocalDateTime
 
 /** Dark, so the letters stand out and the battery lasts. */
 private val BACKGROUNDS = listOf(tr(R.string.black) to 0x000000, tr(R.string.red) to 0x400000, tr(R.string.orange) to 0x401800, tr(R.string.green) to 0x003010, tr(R.string.blue) to 0x001048, tr(R.string.pink) to 0x300020)
-private val COLOURS = listOf(tr(R.string.white) to 0xFFFFFF, tr(R.string.red) to 0xFF2020, tr(R.string.orange) to 0xFF8000, tr(R.string.yellow) to 0xFFE000, tr(R.string.green) to 0x20E040, tr(R.string.blue) to 0x2070FF, tr(R.string.pink) to 0xFF40B0)
+private val COLOURS get() = listOf(R.string.white, R.string.red, R.string.orange, R.string.yellow, R.string.green, R.string.blue, R.string.purple, R.string.cyan, R.string.pink)
+    .mapIndexed { i, r -> tr(r) to dev.vibribbonee.backpackart.play.Colours.PENS[i] }
 
 /** The things in the Make tab, each with a symbol and a line about it. */
 internal enum class MakeTool(@StringRes private val res: Int, val symbol: String, @StringRes private val about: Int) {
@@ -145,14 +146,21 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
     var emoji by rememberSaveable { mutableStateOf(EMOJI[0]) }
     var effect by rememberSaveable { mutableStateOf(TextEffect.STILL) }
     var below by rememberSaveable { mutableStateOf("") }
+    // The text below the picture, or over it with the picture dimmed behind.
+    var over by rememberSaveable { mutableStateOf(false) }
     val mine = file
     // Several picked with a long press, to save on the backpack in one go.
     var picked by remember { mutableStateOf(listOf<String>()) }
-    val p by produceState<PanelPicture?>(null, mine, emoji, effect, size, below) {
+    val p by produceState<PanelPicture?>(null, mine, emoji, effect, size, below, over) {
         delay(150)
         value = withContext(Dispatchers.Default) {
             // With text below, the picture shrinks to the space above it.
             val caption = below.trim()
+            if (over && caption.isNotEmpty()) {
+                val picture = if (mine != null) library.read(mine, size.first, size.second) else emoji.ifBlank { null }?.let { TextPicture.draw(it.trim(), 0xFFFFFF, effect, size.first, size.second) }
+                val letters = TextPicture.draw(caption, 0xFFFFFF, if (caption.length > 8) TextEffect.SCROLL else TextEffect.STILL, size.first, size.second)
+                return@withContext picture?.let { dev.vibribbonee.backpackart.image.Zones.over(letters, it) }
+            }
             val side = if (caption.isEmpty()) size.second else size.second - dev.vibribbonee.backpackart.image.Zones.STRIP
             val w = if (caption.isEmpty()) size.first else minOf(size.first, side)
             val picture = if (mine != null) library.read(mine, w, side)
@@ -211,7 +219,10 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
     }
     OutlinedTextField(emoji, { emoji = it.take(24); file = null }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.or_type_any_emoji)) }, singleLine = true)
     if (mine == null) Effects(listOf(TextEffect.STILL, TextEffect.PULSE, TextEffect.WAVE, TextEffect.BLINK, TextEffect.SCROLL), effect) { effect = it }
-    OutlinedTextField(below, { below = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.text_below)) }, singleLine = true)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(below, { below = it.take(60) }, Modifier.weight(1f), label = { Text(tr(R.string.text_caption)) }, singleLine = true)
+        Choice(listOf(tr(R.string.text_place_below), tr(R.string.text_place_over)), if (over) 1 else 0, Modifier.width(150.dp)) { over = it == 1 }
+    }
 }
 
 private val EMOJI = "❤️ 💙 💜 🖤 😀 😎 🥰 😂 😭 😴 🤖 👾 👻 💀 🎃 🐱 🐶 🦊 🐸 🐝 🦋 🌈 🌸 🌻 🍀 🌙 ⭐ ⚡ 🔥 ❄️ 🎵 🎧 🎮 🍕 🍓 ☕ 🚀 🚲 👋 👍 ✌️ 🤘 ⚠️ 🛑 ⬅️ ➡️".split(' ')
@@ -295,10 +306,8 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
         if (f == dev.vibribbonee.backpackart.image.TextFont.PIXEL) androidx.compose.ui.text.font.FontFamily.Monospace else androidx.compose.ui.text.font.FontFamily(f.typeface)
     }) { font = it }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (effect != TextEffect.SCROLL) SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-            val all = dev.vibribbonee.backpackart.image.TextAlign.entries
-            all.forEachIndexed { i, a -> SegmentedButton(align == a, { align = a }, SegmentedButtonDefaults.itemShape(i, all.size), icon = {}) { Text(a.title, maxLines = 1) } }
-        }
+        val all = dev.vibribbonee.backpackart.image.TextAlign.entries
+        if (effect != TextEffect.SCROLL) Choice(all.map { it.title }, all.indexOf(align), Modifier.weight(1f)) { align = all[it] }
         FilterChip(sideways, { sideways = !sideways }, { Text(tr(R.string.text_sideways)) })
     }
     Heading(tr(R.string.text_background))
@@ -414,11 +423,8 @@ private fun DrawTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
         if (frames.size < MAX_FRAMES) OutlinedButton({ frames = frames.toMutableList().also { it.add(at + 1, px.copyOf()) }; at += 1; undo = emptyList() }) { Text("+") }
         if (frames.size > 1) OutlinedButton({ frames = frames.toMutableList().also { it.removeAt(at) }; at = at.coerceAtMost(frames.size - 1); undo = emptyList() }) { Text(tr(R.string.draw_frame_delete)) }
     }
-    if (frames.size > 1) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        listOf(400 to R.string.speed_slow, 200 to R.string.speed_normal, 100 to R.string.speed_fast).forEachIndexed { i, (ms, r) ->
-            SegmentedButton(frameMs == ms, { frameMs = ms }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(tr(r)) }
-        }
-    }
+    val speeds = listOf(400, 200, 100)
+    if (frames.size > 1) Choice(listOf(tr(R.string.speed_slow), tr(R.string.speed_normal), tr(R.string.speed_fast)), speeds.indexOf(frameMs)) { frameMs = speeds[it] }
     val shown = mine != null && pinned === mine
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ BackpackService.pin(Pin.Picture(picture).also { mine = it }) }, Modifier.weight(1f), enabled = canShow && !shown) { Text(if (shown) tr(R.string.follows_your_drawing) else tr(R.string.show_now)) }
@@ -533,10 +539,7 @@ private fun RideCard() {
     var tick by remember { mutableIntStateOf(0) } // redraws as fixes come
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { riding = it }
     fun allowed() = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr(R.string.ride), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        Switch(riding, { on -> if (!on) riding = false else if (allowed()) riding = true else ask.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) })
-    }
+    Toggle(tr(R.string.ride), null, riding) { on -> if (!on) riding = false else if (allowed()) riding = true else ask.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }
     if (riding) {
         DisposableEffect(Unit) {
             val r = dev.vibribbonee.backpackart.play.Ride(System.currentTimeMillis()).also { ride = it }
@@ -561,10 +564,7 @@ private fun RideCard() {
             RideFigure("%.1f".format(dist), if (miles) "mi" else "km")
             RideFigure("%d:%02d".format(sec / 60, sec % 60), tr(R.string.ride_time))
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr(R.string.ride_speed_on_bag), Modifier.weight(1f))
-            Switch(onBag, { onBag = it })
-        }
+        Toggle(tr(R.string.ride_speed_on_bag), null, onBag) { onBag = it }
     }
 }
 
@@ -629,7 +629,7 @@ private fun Side(name: String, score: Int, rgb: Int, set0: (Int) -> Unit, colour
 @Composable
 internal fun Colours(chosen: Int?, all: List<Pair<String, Int>> = COLOURS, choose: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
     for ((name, rgb) in all) Box(
-        Modifier.size(40.dp).clip(CircleShape)
+        Modifier.size(36.dp).clip(CircleShape)
             .border(3.dp, if (rgb == chosen) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
             .selectable(rgb == chosen) { choose(rgb) }.semantics { contentDescription = name }.padding(6.dp)
             .background(Color(0xFF000000 or rgb.toLong()), CircleShape)
@@ -667,9 +667,7 @@ private fun ChanceTool(s: Settings, status: Status, canShow: Boolean, size: Pair
     var last by remember { mutableStateOf<Outcome?>(null) }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     PanelPreview(remember(last, s.gamma) { last?.picture?.asSeen(s.gamma) }, status.progress, 240.dp)
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        Chance.entries.forEachIndexed { i, c -> SegmentedButton(kind == c, { kind = c; last = null }, SegmentedButtonDefaults.itemShape(i, Chance.entries.size)) { Text(c.title()) } }
-    }
+    Choice(Chance.entries.map { it.title() }, kind.ordinal) { kind = Chance.entries[it]; last = null }
     if (kind == Chance.BALL) Hint(tr(R.string.chance_ball_hint))
     var choices by rememberSaveable { mutableStateOf("") }
     if (kind == Chance.WHEEL) OutlinedTextField(choices, { choices = it.take(200) }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.chance_choices)) }, placeholder = { Text("1, 2, 3, 4, 5, 6") })

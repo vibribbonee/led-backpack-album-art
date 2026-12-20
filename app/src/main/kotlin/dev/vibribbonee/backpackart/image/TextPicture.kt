@@ -58,7 +58,7 @@ object TextPicture {
         fun loop(n: Int, ms: Int, frame: (Int) -> IntArray) = PanelPicture(width, height, (0 until n).map { GifEncoder.Frame(frame(it), ms) })
         return when (effect) {
             TextEffect.BLINK -> loop(2, 500) { if (it == 0) px else IntArray(px.size) }
-            TextEffect.PULSE -> loop(20, 80) { i -> val l = 0.15f + 0.85f * (1 + cos(i / 20f * 2 * PI).toFloat()) / 2; IntArray(px.size) { Pattern.dim(px[it], l) } }
+            TextEffect.PULSE -> loop(20, 80) { i -> val l = 0.15f + 0.85f * (1 + cos(i / 20f * 2 * PI).toFloat()) / 2; IntArray(px.size) { Rgb.dim(px[it], l) } }
             TextEffect.WAVE -> loop(20, 80) { i ->
                 IntArray(px.size) { at ->
                     val x = at % width
@@ -68,7 +68,7 @@ object TextPicture {
             }
             // The letters are drawn in white, so their brightness says how much of the colour to use.
             TextEffect.RAINBOW -> still(text, 0xFFFFFF, width, height).frames[0].rgb.let { mask ->
-                loop(24, 80) { i -> IntArray(mask.size) { at -> Pattern.dim(Pattern.hue(((at % width + at / width) * 16 / (width + height)) / 16f - i / 24f), (mask[at] and 255) / 255f) } }
+                loop(24, 80) { i -> IntArray(mask.size) { at -> Rgb.dim(Rgb.hue(((at % width + at / width) * 16 / (width + height)) / 16f - i / 24f), (mask[at] and 255) / 255f) } }
             }
             TextEffect.TYPE -> {
                 val ends = text.codePoints().toArray().runningFold(0) { at, c -> at + Character.charCount(c) }
@@ -152,7 +152,7 @@ object TextPicture {
             GifEncoder.Frame(IntArray(f.rgb.size) { i ->
                 val c = f.rgb[i]
                 val light = maxOf(c shr 16 and 255, c shr 8 and 255, c and 255)
-                if (light == 0) 0 else Pattern.dim(Pattern.hue(hueAt(i)), light / 255f)
+                if (light == 0) 0 else Rgb.dim(Rgb.hue(hueAt(i)), light / 255f)
             }, f.delayMs)
         })
     }

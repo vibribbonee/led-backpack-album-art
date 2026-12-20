@@ -14,5 +14,5 @@ object Faces {
     fun score(left: Int, right: Int, leftRgb: Int, rightRgb: Int, width: Int, height: Int) =
         TextPicture.halves(left.toString(), right.toString(), leftRgb, rightRgb, width, height)
 
-    private fun dim(rgb: Int) = (rgb shr 1) and 0x7F7F7F
+    private fun dim(rgb: Int) = Rgb.dim(rgb, 0.5f)
 }

@@ -416,13 +416,16 @@ class BackpackService : Service() {
             launch {
                 var before: IntArray? = null
                 var entered = false
+                var failed = 0
                 _liveFrame.collect { frame ->
                     if (frame == null) return@collect
                     if (link.state.value !is LinkState.Ready) { entered = false; before = null; return@collect }
                     try {
                         if (!entered) { link.request(Packets.liveDrawing()); entered = true; before = null }
                         val ok = link.burst(dev.vibribbonee.backpackart.play.LiveDiff.commands(before, frame))
-                        before = if (ok) frame else null
+                        // After a slow burst, carry on from the last whole frame: starting the screen over is even
+                        // more to send, and could go round for ever. Only after a few in a row start afresh.
+                        if (ok) { before = frame; failed = 0 } else if (++failed >= 3) { before = null; failed = 0 }
                         if (!ok) delay(500) // let it catch up rather than pile more on
                     } catch (e: CancellationException) { throw e } catch (_: Exception) { entered = false; before = null }
                 }

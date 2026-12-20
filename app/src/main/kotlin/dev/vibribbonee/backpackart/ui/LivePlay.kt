@@ -200,7 +200,7 @@ internal fun GameControls(
         // Board games go round one phone; party tap games are on everyone's.
         Controls.TOUCH -> if (!guest || game.party) { val f by frames.collectAsState(null); Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass, player, f, send) } else HostPlays()
         // A joined phone in a duel is the second player, one big button.
-        Controls.HALVES -> if (!guest) Halves(seats) else if (player == 1) HoldPad(m, colour) { down -> send(if (down) Input.Down(player) else Input.Up(player)) } else HostPlays()
+        Controls.HALVES -> if (!guest) Halves(if (vsPhone) 1 else seats) else if (player == 1) HoldPad(m, colour) { down -> send(if (down) Input.Down(player) else Input.Up(player)) } else HostPlays()
         Controls.CROWD -> {
             // The host's phone, or a joined one when the game gives each player a picture of their own.
             val f by (if (guest) dev.vibribbonee.backpackart.party.PartyGuest.phone else BackpackService.livePhone).collectAsState()
@@ -259,9 +259,9 @@ internal fun OverBanner(stage: Stage, text: String) {
 private fun Halves(seats: Int) = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     val news by BackpackService.liveFeedback.collectAsState()
     // Players sit round the phone: the far side's buttons are upside down. Two: 1 over 0. Three: 1 and 2 over 0. Four: 1 and 2 over 0 and 3.
-    val rows = when (seats) { 2 -> listOf(listOf(1), listOf(0)); 3 -> listOf(listOf(1, 2), listOf(0)); else -> listOf(listOf(1, 2), listOf(0, 3)) }
+    val rows = when (seats) { 1 -> listOf(listOf(0)); 2 -> listOf(listOf(1), listOf(0)); 3 -> listOf(listOf(1, 2), listOf(0)); else -> listOf(listOf(1, 2), listOf(0, 3)) }
     for ((r, row) in rows.withIndex()) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (p in row) Hold(p, news.getOrNull(p), Modifier.weight(1f).fillMaxHeight(), flipped = r == 0)
+        for (p in row) Hold(p, news.getOrNull(p), Modifier.weight(1f).fillMaxHeight(), flipped = r == 0 && rows.size > 1)
     }
 }
 
@@ -387,15 +387,13 @@ private fun Grid(g: TapGrid, canPass: Boolean, player: Int, frame: IntArray?, se
         val w = minOf(maxWidth, maxHeight * ratio)
         // The board as the backpack shows it, so you see where you tap; the cells lie on top.
         Box(Modifier.width(w).aspectRatio(ratio).background(Color(0xFF1A1A20))) {
-          val px = frame
-          if (px != null && px.size == 64 * 64) androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
-              val cols = g.cols * g.cellW; val rows = g.rows * g.cellH
-              val lw = size.width / cols; val lh = size.height / rows
-              for (y in 0 until minOf(rows, 64)) for (x in 0 until minOf(cols, 64)) {
-                  val c = px[y * 64 + x] and 0xFFFFFF
-                  if (c != 0) drawRect(Color(0xFF000000.toInt() or c), androidx.compose.ui.geometry.Offset(x * lw, y * lh), androidx.compose.ui.geometry.Size(lw + 0.5f, lh + 0.5f))
-              }
+          val px = frame?.takeIf { it.size == 64 * 64 }
+          val board = remember(px, g) {
+              val cols = minOf(64, g.cols * g.cellW); val rows = minOf(64, g.rows * g.cellH)
+              px?.let { f -> frameImage(IntArray(cols * rows) { f[it / cols * 64 + it % cols] }, cols, rows) }
           }
+          if (board != null) androidx.compose.foundation.Image(board, null, Modifier.matchParentSize(),
+              contentScale = androidx.compose.ui.layout.ContentScale.FillBounds, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
           Column(Modifier.matchParentSize()) {
             for (r in 0 until g.rows) Row(Modifier.weight(1f).fillMaxWidth()) {
                 for (c in 0 until g.cols) {

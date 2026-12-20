@@ -54,10 +54,7 @@ internal fun PartyCard(ready: Boolean) {
     var joining by remember { mutableStateOf(false) }
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(R.string.party_let_join), Modifier.weight(1f))
-                Switch(open, { if (it) runCatching { PartyHost.start(context) } else PartyHost.stop() }, enabled = ready || open)
-            }
+            Toggle(tr(R.string.party_let_join), null, open, enabled = ready || open) { if (it) runCatching { PartyHost.start(context) } else PartyHost.stop() }
             if (open) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     for (p in 0..PartyHost.MAX_GUESTS) {
@@ -187,16 +184,13 @@ private fun MirrorSwitch() {
     // The guest's own picture when the game gives one (each their own sea), else the host's backpack.
     if (on) LaunchedEffect(Unit) { kotlinx.coroutines.flow.combine(PartyGuest.frame, PartyGuest.own) { f, o -> o ?: f }.collect { MirrorSource.frame = it } }
     DisposableEffect(Unit) { onDispose { if ((BackpackService.pinned.value as? Pin.Live)?.game == LiveGames.MIRROR) BackpackService.pin(null) } }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr(R.string.party_mirror), Modifier.weight(1f))
-        Switch(on, { BackpackService.pin(if (it) Pin.Live(LiveGames.MIRROR, dev.vibribbonee.backpackart.play.Setup(intro = false), System.currentTimeMillis()) else null) })
-    }
+    Toggle(tr(R.string.party_mirror), null, on) { BackpackService.pin(if (it) Pin.Live(LiveGames.MIRROR, dev.vibribbonee.backpackart.play.Setup(intro = false), System.currentTimeMillis()) else null) }
 }
 
 /** Draw together: every LED the finger crosses goes out as a touch. The colours along the bottom pick [player]'s ink. */
 @Composable
 internal fun CanvasPad(player: Int, frame: IntArray?, place: Boolean, send: (Input) -> Unit) = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    var picked by remember(player) { mutableIntStateOf(player.coerceIn(0, 3)) }
+    var picked by remember(player) { mutableIntStateOf(dev.vibribbonee.backpackart.play.Colours.PLAYER_PEN[player.coerceIn(0, 3)]) }
     val image = remember(frame) { frameImage(frame) }
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         LedCanvas(64, 64, image, Modifier.size(minOf(maxWidth, maxHeight)), ghost = GHOST,

@@ -137,7 +137,7 @@ class PartyTest {
 
     @Test fun canvasDrawsInEachPlayersColour() {
         val g = Canvas(Random(1), false, 0)
-        g.input(Input.Touch(1, 2, 0), 0); g.input(Input.Button(1, 4), 0); g.input(Input.Touch(5, 5, 1), 0)
+        g.input(Input.Touch(1, 2, 0), 0); g.input(Input.Button(1, 0), 0); g.input(Input.Touch(5, 5, 1), 0)
         assertEquals(CANVAS_COLOURS[0], g.pixels[2 * 64 + 1]); assertEquals(Colours.WHITE, g.pixels[5 * 64 + 5])
     }
 

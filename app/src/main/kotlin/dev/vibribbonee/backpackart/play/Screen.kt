@@ -70,4 +70,8 @@ object Colours {
     const val GREY = 0x404040
     const val DIM = 0x181818
     val PLAYER = intArrayOf(RED, BLUE, GREEN, YELLOW)
+    /** The colours to draw and write with, everywhere in the app. */
+    val PENS = intArrayOf(WHITE, 0xFF2020, 0xFF8000, 0xFFE000, 0x20E040, 0x2070FF, 0xA020F0, 0x00D0D0, 0xFF40B0)
+    /** Each player's own pen to start with: theirs among [PENS]. */
+    val PLAYER_PEN = intArrayOf(1, 5, 4, 3)
 }

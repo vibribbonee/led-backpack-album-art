@@ -60,17 +60,13 @@ internal fun Panel(status: Status) {
     ready.rotation?.let { now ->
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(tr(R.string.rotation))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                for (i in 0..3) SegmentedButton(now == i, { BackpackService.perform(Action.Rotate(i)) }, SegmentedButtonDefaults.itemShape(i, 4)) { Text("${i * 90}°") }
-            }
+            Choice((0..3).map { "${it * 90}°" }, now) { BackpackService.perform(Action.Rotate(it)) }
         }
     }
     ready.powerOn?.let { (now, _) ->
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(tr(R.string.power_on_state))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(R.string.off, R.string.on, R.string.power_on_last).forEachIndexed { i, r -> SegmentedButton(now == i, { BackpackService.perform(Action.PowerOn(i)) }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(tr(r)) } }
-            }
+            Choice(listOf(tr(R.string.off), tr(R.string.on), tr(R.string.power_on_last)), now) { BackpackService.perform(Action.PowerOn(it)) }
         }
     }
     // Version and options as the backpack reports them; LOY shows remote keys, car signals, clock and voice pages by these.

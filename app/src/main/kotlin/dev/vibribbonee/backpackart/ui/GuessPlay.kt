@@ -161,5 +161,6 @@ internal fun faceOf(b: Bitmap): Face {
     val side = minOf(b.width, b.height)
     val square = Bitmap.createBitmap(b, (b.width - side) / 2, (b.height - side) / 2, side, side)
     fun at(n: Int): IntArray { val s = Bitmap.createScaledBitmap(square, n, n, true); return IntArray(n * n) { s.getPixel(it % n, it / n) and 0xFFFFFF } }
-    return Face(at(Face.SMALL), at(Face.BIG))
+    // Few colours: the backpack draws live pictures one colour at a time, and a photo has hundreds.
+    return Face(at(Face.SMALL), dev.vibribbonee.backpackart.image.Palette.reduce(at(Face.BIG), 12))
 }
