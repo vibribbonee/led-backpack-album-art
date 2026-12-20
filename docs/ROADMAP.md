@@ -26,7 +26,7 @@ Everything is drawn on the phone and sent as a picture, so these mostly need a s
 - Remote: pair (long-press a key), choose what each key does (a picture, a number of plays or seconds, brightness, next, screen, day/night). The owner's backpack came without one
 - Signal wires: pair the wired box ("connect the line and press the brake"); our signs already go to programs 67–71
 - Draw: zoom (mirror, flip, boxes and colour picker are done)
-- Combination: up to 8 zones with templates (we have picture with text below)
+- Combination: more layouts and text zones (we have picture with text below, halves and quarters)
 - Text templates with moving letters (LOY PLAY "Text animation")
 - Play groups and energy saving (LOY PLAY play mode); sync play across backpacks
 - Hide the backpack from Bluetooth scans

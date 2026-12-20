@@ -157,8 +157,8 @@ private fun MusicAccess() {
     val context = LocalContext.current
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr(R.string.allow_access_to_the_current_song), style = MaterialTheme.typography.titleSmall)
-            Text(tr(R.string.android_shares_the_song_and_its_cover_on))
+            Text(tr(R.string.allow_access_to_the_current_song), style = MaterialTheme.typography.titleMedium)
+            Text(tr(R.string.android_shares_the_song_and_its_cover_on), style = MaterialTheme.typography.bodyMedium)
             Button({ openMusicAccess(context) }) { Text(tr(R.string.open_settings)) }
         }
     }

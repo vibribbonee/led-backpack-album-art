@@ -185,6 +185,19 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
             }, Modifier.weight(1f), enabled = canShow && status.progress == null) { Text(tr(R.string.save_all_in_turn, picked.size)) }
             OutlinedButton({ picked = emptyList() }) { Text(tr(R.string.cancel)) }
         }
+        // Two side by side, or up to four in quarters: one new picture in the library.
+        val scope = rememberCoroutineScope()
+        if (picked.size in 2..4) OutlinedButton({
+            val chosen = picked; picked = emptyList()
+            scope.launch {
+                val made = withContext(Dispatchers.Default) {
+                    val cells = dev.vibribbonee.backpackart.image.Zones.cells(chosen.size, size.first, size.second)
+                    val parts = chosen.mapIndexedNotNull { i, f -> library.read(f, cells[i][2], cells[i][3]) }
+                    parts.takeIf { it.size == chosen.size }?.let { dev.vibribbonee.backpackart.image.Zones.grid(it, size.first, size.second) }
+                }
+                if (made != null) { library.add(made); file = library.files.value.firstOrNull { it !in favourites } }
+            }
+        }, Modifier.fillMaxWidth()) { Text(tr(R.string.put_together, picked.size)) }
         if (mine != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val fav = mine in favourites
             FilterChip(fav, { library.favourite(mine, !fav) }, { Text(tr(R.string.favourite)) }, leadingIcon = { Text("★") })
@@ -357,7 +370,8 @@ private fun DrawTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     var mine by remember { mutableStateOf<Pin?>(null) }
     // Once it is on the backpack, every stroke goes there too.
     LaunchedEffect(picture) { if (mine != null && pinned === mine) BackpackService.pin(Pin.Picture(picture).also { mine = it }) }
-    fun change(to: IntArray) { undo = (undo + px).takeLast(30); set(to) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    fun change(to: IntArray) { undo = (undo + px).takeLast(30); set(to); haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick) }
 
     DrawPad(px, w, h, if (erase) 0 else colour, brush, mode, acrossX, acrossY, picked = { if (it != 0) colour = it; erase = it == 0; mode = DrawMode.PEN }) { change(it) }
     ScrollRow {
@@ -439,6 +453,8 @@ private fun TimerTool(status: Status) {
     val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(200) } }
     fun text(ms: Long) = (ms.coerceAtLeast(0) / 1000).let { if (it >= 3600) "%d:%02d:%02d".format(it / 3600, it / 60 % 60, it % 60) else "%d:%02d".format(it / 60, it % 60) }
     val on = pinned
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    fun tap() = haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
     if (on is Pin.Countdown || on is Pin.Stopwatch) {
         Text(if (on is Pin.Countdown) text(on.end - now + 999) else text(now - (on as Pin.Stopwatch).start), style = MaterialTheme.typography.displayMedium)
         Hint(tr(R.string.the_backpack_counts_by_itself_a_lost_con))
@@ -451,9 +467,9 @@ private fun TimerTool(status: Status) {
             OutlinedTextField(value, { v -> set(v.filter { it in '0'..'9' }.take(if (label == tr(R.string.minutes)) 4 else 2)) }, Modifier.weight(1f), label = { Text(label) }, singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
     }
-    Button({ BackpackService.pin(Pin.Countdown(System.currentTimeMillis() + total * 1000L)) }, Modifier.fillMaxWidth(), enabled = ready && total in 1..359_999) { Text(tr(R.string.start_countdown)) }
+    Button({ tap(); BackpackService.pin(Pin.Countdown(System.currentTimeMillis() + total * 1000L)) }, Modifier.fillMaxWidth(), enabled = ready && total in 1..359_999) { Text(tr(R.string.start_countdown)) }
     Heading(tr(R.string.stopwatch))
-    Button({ BackpackService.pin(Pin.Stopwatch(System.currentTimeMillis())) }, Modifier.fillMaxWidth(), enabled = ready) { Text(if (on is Pin.Stopwatch) tr(R.string.start_over) else tr(R.string.start_stopwatch)) }
+    Button({ tap(); BackpackService.pin(Pin.Stopwatch(System.currentTimeMillis())) }, Modifier.fillMaxWidth(), enabled = ready) { Text(if (on is Pin.Stopwatch) tr(R.string.start_over) else tr(R.string.start_stopwatch)) }
 }
 
 /** Bike signs: turn arrows, hazards and a brake light held down, live from the phone. */
@@ -587,7 +603,9 @@ private fun ScoreTool(s: Settings, canShow: Boolean, size: Pair<Int, Int>) {
 }
 
 @Composable
-private fun Side(name: String, score: Int, rgb: Int, set: (Int) -> Unit, colour: (Int) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Side(name: String, score: Int, rgb: Int, set0: (Int) -> Unit, colour: (Int) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val set = { v: Int -> haptic.performHapticFeedback(if (v > score) androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm else androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); set0(v) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         FilledTonalButton({ set(score - 1) }, enabled = score > 0, modifier = Modifier.semantics { contentDescription = tr(R.string.minus_one, name) }) { Text("−") }

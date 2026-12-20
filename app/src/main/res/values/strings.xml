@@ -648,7 +648,8 @@
     <string name="play_on_one_phone">Up to %1$d on one phone</string>
     <string name="play_vs_phone_or_two">Against the phone, or two</string>
     <string name="play_two_on_one_phone">Two on one phone</string>
-    <string name="play_toy">Play around</string>
+    <string name="play_sand">Pour and mix</string>
+    <string name="play_life">Watch it grow</string>
     <string name="play_one_player">One player</string>
     <string name="play_on_the_backpack">Runs on the backpack itself</string>
     <string name="tab_now">Now</string>
@@ -752,4 +753,5 @@
     <string name="flash_hint">The app\'s icon for 3 s. Never the message.</string>
     <string name="flash_add">Choose apps</string>
     <string name="done">Done</string>
+    <string name="put_together">Put %1$d together</string>
 </resources>

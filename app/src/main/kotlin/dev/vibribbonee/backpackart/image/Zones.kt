@@ -29,8 +29,35 @@ object Zones {
             }
         }
 
-    /** Frames at every moment either picture changes, long enough for the longer to go round once. */
-    private fun merge(a: PanelPicture, b: PanelPicture, width: Int, height: Int, paint: (IntArray, IntArray) -> IntArray): PanelPicture {
+    /** Where each of up to four pictures goes in [grid]: two side by side, three or four in quarters. */
+    fun cells(count: Int, width: Int, height: Int): List<IntArray> =
+        if (count <= 2) listOf(intArrayOf(0, 0, width / 2, height), intArrayOf(width / 2, 0, width - width / 2, height)).take(count.coerceAtLeast(1))
+        else listOf(intArrayOf(0, 0, width / 2, height / 2), intArrayOf(width / 2, 0, width - width / 2, height / 2),
+            intArrayOf(0, height / 2, width / 2, height - height / 2), intArrayOf(width / 2, height / 2, width - width / 2, height - height / 2)).take(count)
+
+    /** [parts] made to [cells]' sizes, each moving in its own time, as one picture. */
+    fun grid(parts: List<PanelPicture>, width: Int, height: Int): PanelPicture {
+        val at = cells(parts.size, width, height)
+        return mergeAll(parts, width, height) { frames ->
+            val px = IntArray(width * height)
+            frames.forEachIndexed { i, f ->
+                val (cx, cy, cw, ch) = at[i]; val p = parts[i]
+                // Centred in its cell when it is smaller.
+                val ox = cx + (cw - p.width) / 2; val oy = cy + (ch - p.height) / 2
+                for (y in 0 until p.height) for (x in 0 until p.width) {
+                    val xx = ox + x; val yy = oy + y
+                    if (xx in cx until cx + cw && yy in cy until cy + ch) px[yy * width + xx] = f[y * p.width + x]
+                }
+            }
+            px
+        }
+    }
+
+    private fun merge(a: PanelPicture, b: PanelPicture, width: Int, height: Int, paint: (IntArray, IntArray) -> IntArray) =
+        mergeAll(listOf(a, b), width, height) { paint(it[0], it[1]) }
+
+    /** Frames at every moment any picture changes, long enough for the longest to go round once. */
+    private fun mergeAll(pictures: List<PanelPicture>, width: Int, height: Int, paint: (List<IntArray>) -> IntArray): PanelPicture {
         fun at(p: PanelPicture, t: Long): IntArray {
             val total = p.frames.sumOf { it.delayMs.toLong() }.coerceAtLeast(1)
             var left = t % total
@@ -44,10 +71,10 @@ object Zones {
             while (t < until) for (f in p.frames) { list += t; t += f.delayMs; if (t >= until) break }
             return list
         }
-        val until = maxOf(length(a), length(b))
-        val times = (changes(a, until) + changes(b, until) + 0L).distinct().sorted().take(MAX_FRAMES)
+        val until = pictures.maxOf { length(it) }
+        val times = (pictures.flatMap { changes(it, until) } + 0L).distinct().sorted().take(MAX_FRAMES)
         return PanelPicture(width, height, times.mapIndexed { i, t ->
-            GifEncoder.Frame(paint(at(a, t), at(b, t)), ((times.getOrElse(i + 1) { if (until > t) until else t + 1000 }) - t).toInt().coerceAtLeast(20))
+            GifEncoder.Frame(paint(pictures.map { at(it, t) }), ((times.getOrElse(i + 1) { if (until > t) until else t + 1000 }) - t).toInt().coerceAtLeast(20))
         })
     }
 }

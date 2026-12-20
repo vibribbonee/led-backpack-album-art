@@ -38,7 +38,10 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Shows a QR code: a link, any text, or a Wi-Fi login guests can scan.
 - Draw with mirroring left-right and top-bottom, boxes, a colour picker, and flips, and make animations frame by frame.
 - Ride mode in Bike signs: speed, distance and time from the phone's location (asked only when you switch it on), and your speed on the backpack if you like.
-- Star favourite pictures in the library: they come first there and on the widget.
+- Star favourite pictures in the library: they come first there and on the widget. Put 2–4 together on one screen.
+- Pick several search results at once.
+- Brightness that follows sunrise and sunset.
+- Notification flashes: a chosen app's icon for 3 s, never the message.
 - Save the backpack's password to a file you choose, and unlock from it.
 - Backpacks that support it can choose what the screen does when switched on: off, on, or as before.
 - Bike signs: turn arrows, hazards, a reverse light and a brake light you hold, with a rear light in between. Backpacks with a signal-wire input (they say `car_linkage`) can keep these signs as the programs the wires switch to.

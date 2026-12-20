@@ -77,11 +77,13 @@ private fun LiveGames.symbol() = when (this) {
 
 private fun LiveGames.players() = when {
     party -> tr(R.string.play_everyones_phone)
+    this == LiveGames.RHYTHM -> tr(R.string.play_on_one_phone, seats)
+    this == LiveGames.SAND -> tr(R.string.play_sand)
+    this == LiveGames.LIFE -> tr(R.string.play_life)
     minSeats == 1 && seats > 1 -> tr(R.string.play_alone_or_turns, seats)
     seats > 2 -> tr(R.string.play_on_one_phone, seats)
     canVsPhone -> tr(R.string.play_vs_phone_or_two)
     shelf() == Shelf.FACE -> tr(R.string.play_two_on_one_phone)
-    shelf() == Shelf.TOYS -> tr(R.string.play_toy)
     else -> tr(R.string.play_one_player)
 }
 
@@ -89,9 +91,10 @@ private fun LiveGames.players() = when {
 @Composable
 internal fun PlayHub(status: Status, open: (GameChoice) -> Unit) {
     val pinned by BackpackService.pinned.collectAsState()
-    PartyCard(status.link is dev.vibribbonee.backpackart.ble.LinkState.Ready)
     for (shelf in Shelf.entries) {
         Heading(tr(shelf.res))
+        // Joining phones belongs with the games that need them.
+        if (shelf == Shelf.PARTY) PartyCard(status.link is dev.vibribbonee.backpackart.ble.LinkState.Ready)
         if (shelf == Shelf.BACKPACK) {
             TileGrid(Games.entries) { g, m ->
                 HubTile(if (g == Games.TETRIS) "🧱" else "🐍", g.title(), tr(R.string.play_on_the_backpack), m, on = (pinned as? dev.vibribbonee.backpackart.Pin.Game)?.game == g) { open(GameChoice.Own(g)) }
