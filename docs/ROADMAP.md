@@ -22,11 +22,9 @@ The owner wants this app to replace LOY SPACE and LOY PLAY completely, so this l
 Everything is drawn on the phone and sent as a picture, so these mostly need a screen each. From reading every page of LOY SPACE 1.2.19 and LOY PLAY 1.7.15 (December 2026); the bytes are in PROTOCOL.md.
 
 - A visualiser that follows the music. The backpack accepts levels and draws them itself (`ani_num` type 4). Levels can come from the phone's own sound, or the microphone for songs playing nearby; a BPM alone does not say when the beat falls
-- Screen on/off times (LOY PLAY "Power settings"; power-on state is done)
 - Remote: pair (long-press a key), choose what each key does (a picture, a number of plays or seconds, brightness, next, screen, day/night). The owner's backpack came without one
 - Signal wires: pair the wired box ("connect the line and press the brake"); our signs already go to programs 67–71
-- Draw: zoom (mirror, flip, boxes and colour picker are done)
-- Combination: more layouts and text zones (we have picture with text below, halves and quarters)
+- Combination: more layouts and text zones (we have picture with text below or over, halves and quarters)
 - Text templates with moving letters (LOY PLAY "Text animation")
 - Play groups and energy saving (LOY PLAY play mode); sync play across backpacks
 - Hide the backpack from Bluetooth scans
@@ -34,3 +32,5 @@ Everything is drawn on the phone and sent as a picture, so these mostly need a s
 Not to copy: their account, comments, follows, chat, uploads and reports; password recovery through their server; firmware updates; formatting; voice programs (this backpack has none).
 
 Firmware updates are out of scope: a mistake could brick the backpack.
+
+Left out on purpose: screen on/off times (LOY PLAY "Power settings"). The owner did not need them; day brightness covers most of it. The bytes are in PROTOCOL.md if wanted later.
