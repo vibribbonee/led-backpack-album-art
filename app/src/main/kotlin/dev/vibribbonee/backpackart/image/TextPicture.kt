@@ -21,6 +21,27 @@ import kotlin.math.sin
 /** What text does. All but [STILL] are short loops. */
 enum class TextEffect(@StringRes private val res: Int) { STILL(R.string.effect_still), SCROLL(R.string.effect_scroll), BLINK(R.string.effect_blink), PULSE(R.string.effect_pulse), WAVE(R.string.effect_wave), TYPE(R.string.effect_type), RAINBOW(R.string.pattern_rainbow), RISE(R.string.effect_rise), WORDS(R.string.effect_words), SNOW(R.string.effect_snow), BUBBLES(R.string.effect_bubbles); val title get() = tr(res) }
 
+/** Typefaces the phone already has, and the games' own 3×5 pixel letters (capitals only). */
+enum class TextFont(@StringRes private val res: Int) {
+    BOLD(R.string.font_bold), BLACK(R.string.font_black), NARROW(R.string.font_narrow), SERIF(R.string.font_serif),
+    MONO(R.string.font_mono), SCRIPT(R.string.font_script), CASUAL(R.string.font_casual), PIXEL(R.string.font_pixel);
+    val title get() = tr(res)
+    val typeface: Typeface get() = when (this) {
+        BLACK -> Typeface.create("sans-serif-black", Typeface.NORMAL)
+        NARROW -> Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        SERIF -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        MONO -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        SCRIPT -> Typeface.create("cursive", Typeface.BOLD)
+        CASUAL -> Typeface.create("casual", Typeface.BOLD)
+        else -> Typeface.DEFAULT_BOLD
+    }
+}
+
+enum class TextAlign(@StringRes private val res: Int) { LEFT(R.string.align_left), CENTRE(R.string.align_centre), RIGHT(R.string.align_right); val title get() = tr(res) }
+
+/** Many colours over the letters, as in LOY's "colourful colours" and gradient fills. */
+enum class TextFill(@StringRes private val res: Int) { ONE(R.string.fill_one), ROWS(R.string.fill_rows), COLUMNS(R.string.fill_columns), GRADIENT(R.string.fill_gradient); val title get() = tr(res) }
+
 /** Draws text for the panel. The backpack itself has no fonts. */
 object TextPicture {
     private const val STEP_MS = 80
@@ -29,8 +50,9 @@ object TextPicture {
     fun draw(text: String, rgb: Int, scroll: Boolean, width: Int, height: Int): PanelPicture =
         if (scroll) moving(text.replace('\n', ' '), rgb, width, height) else still(text, rgb, width, height)
 
-    fun draw(text: String, rgb: Int, effect: TextEffect, width: Int, height: Int): PanelPicture {
-        if (effect == TextEffect.SCROLL) return draw(text, rgb, true, width, height)
+    fun draw(text: String, rgb: Int, effect: TextEffect, width: Int, height: Int, font: TextFont = TextFont.BOLD, align: TextAlign = TextAlign.CENTRE): PanelPicture {
+        if (effect == TextEffect.SCROLL) return moving(text.replace('\n', ' '), rgb, width, height, font)
+        fun still(text: String, rgb: Int, width: Int, height: Int, until: Int = text.length) = still(text, rgb, width, height, until, font, align)
         val still = still(text, rgb, width, height)
         val px = still.frames[0].rgb
         fun loop(n: Int, ms: Int, frame: (Int) -> IntArray) = PanelPicture(width, height, (0 until n).map { GifEncoder.Frame(frame(it), ms) })
@@ -104,19 +126,39 @@ object TextPicture {
         if (background == 0) p else PanelPicture(p.width, p.height, p.frames.map { f -> GifEncoder.Frame(IntArray(f.rgb.size) { i -> if (f.rgb[i] and 0xFFFFFF == 0) background else f.rgb[i] }, f.delayMs) })
 
     // Without smoothing, small letters stay readable on so few pixels.
-    private fun paint(rgb: Int, size: Float) = TextPaint().apply {
-        color = Color.BLACK or rgb; textSize = size; typeface = Typeface.DEFAULT_BOLD; isAntiAlias = size >= 16
+    private fun paint(rgb: Int, size: Float, font: TextFont = TextFont.BOLD) = TextPaint().apply {
+        color = Color.BLACK or rgb; textSize = size; typeface = font.typeface; isAntiAlias = size >= 16
+    }
+
+    /** Colours spread over the letters by [fill], each LED keeping its brightness. */
+    fun fill(p: PanelPicture, fill: TextFill): PanelPicture {
+        if (fill == TextFill.ONE) return p
+        val w = p.width; val h = p.height
+        fun hueAt(i: Int) = when (fill) {
+            TextFill.ROWS -> (i / w / 8 % 7) / 7f
+            TextFill.COLUMNS -> (i % w / 8 % 7) / 7f
+            else -> (i % w + i / w).toFloat() / (w + h)
+        }
+        return PanelPicture(w, h, p.frames.map { f ->
+            GifEncoder.Frame(IntArray(f.rgb.size) { i ->
+                val c = f.rgb[i]
+                val light = maxOf(c shr 16 and 255, c shr 8 and 255, c and 255)
+                if (light == 0) 0 else Pattern.dim(Pattern.hue(hueAt(i)), light / 255f)
+            }, f.delayMs)
+        })
     }
 
     /** As large as fits, without breaking words unless it has to. */
-    private fun still(text: String, rgb: Int, width: Int, height: Int, until: Int = text.length): PanelPicture {
+    private fun still(text: String, rgb: Int, width: Int, height: Int, until: Int = text.length, font: TextFont = TextFont.BOLD, align: TextAlign = TextAlign.CENTRE): PanelPicture {
+        if (font == TextFont.PIXEL) return pixelStill(text, rgb, width, height, until, align)
         // Letters after [until] take their place but stay invisible, so the others do not move.
         val words = if (until == text.length) text else SpannableString(text).apply { setSpan(ForegroundColorSpan(Color.TRANSPARENT), until, text.length, 0) }
-        fun layout(size: Int) = paint(rgb, size.toFloat()).let { p ->
-            StaticLayout.Builder.obtain(words, 0, text.length, p, width).setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build()
+        val side = when (align) { TextAlign.LEFT -> Layout.Alignment.ALIGN_NORMAL; TextAlign.RIGHT -> Layout.Alignment.ALIGN_OPPOSITE; else -> Layout.Alignment.ALIGN_CENTER }
+        fun layout(size: Int) = paint(rgb, size.toFloat(), font).let { p ->
+            StaticLayout.Builder.obtain(words, 0, text.length, p, width).setAlignment(side).setIncludePad(false).build()
         }
         val size = (height downTo 8).firstOrNull { s ->
-            val p = paint(rgb, s.toFloat())
+            val p = paint(rgb, s.toFloat(), font)
             text.split(Regex("\\s+")).all { p.measureText(it) <= width } && layout(s).height <= height
         } ?: 8
         return PanelPicture(width, height, listOf(GifEncoder.Frame(pixels(width, height) { c ->
@@ -155,8 +197,45 @@ object TextPicture {
         c.drawText(text, x + (w - box.width()) / 2 - box.left, y + (h - box.height()) / 2 - box.top, p)
     }
 
-    private fun moving(text: String, rgb: Int, width: Int, height: Int): PanelPicture {
-        val p = paint(rgb, height * 0.6f)
+    /** The pixel letters, as big as fits: words wrap, and lines are 6 LEDs apart per size step. */
+    private fun pixelStill(text: String, rgb: Int, width: Int, height: Int, until: Int, align: TextAlign): PanelPicture {
+        val words = text.uppercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        fun wrap(scale: Int): List<String>? {
+            val lines = mutableListOf<String>()
+            for (w in words) {
+                if ((w.length * 4 - 1) * scale > width) return null
+                val joined = lines.lastOrNull()?.let { "$it $w" }
+                if (joined != null && (joined.length * 4 - 1) * scale <= width) lines[lines.size - 1] = joined else lines += w
+            }
+            return lines.takeIf { it.size * 6 * scale - scale <= height }
+        }
+        val scale = (8 downTo 1).firstOrNull { wrap(it) != null } ?: 1
+        val lines = wrap(scale) ?: words
+        val s = dev.vibribbonee.backpackart.play.Screen(width, height)
+        var top = (height - (lines.size * 6 * scale - scale)) / 2
+        var shown = until
+        for (l in lines) {
+            val w = (l.length * 4 - 1) * scale
+            val left = when (align) { TextAlign.LEFT -> 0; TextAlign.RIGHT -> width - w; else -> (width - w) / 2 }
+            l.forEachIndexed { k, c -> if (shown-- > 0) s.text(c.toString(), left + k * 4 * scale, top, rgb, scale) }
+            shown-- // the space between lines
+            top += 6 * scale
+        }
+        return PanelPicture(width, height, listOf(GifEncoder.Frame(s.pixels.copyOf(), 0)))
+    }
+
+    private fun moving(text: String, rgb: Int, width: Int, height: Int, font: TextFont = TextFont.BOLD): PanelPicture {
+        if (font == TextFont.PIXEL) {
+            val scale = maxOf(1, height * 6 / 10 / 5)
+            val t = text.uppercase(); val textW = (t.length * 4 - 1) * scale
+            val way = width + textW
+            val step = maxOf(scale, ceil(way / MAX_FRAMES.toFloat()).toInt())
+            return PanelPicture(width, height, (0 until way step step).map { x ->
+                val s = dev.vibribbonee.backpackart.play.Screen(width, height); s.text(t, width - x, (height - 5 * scale) / 2, rgb, scale)
+                GifEncoder.Frame(s.pixels.copyOf(), STEP_MS)
+            })
+        }
+        val p = paint(rgb, height * 0.6f, font)
         val way = width + ceil(p.measureText(text)).toInt()
         val step = maxOf(2, ceil(way / MAX_FRAMES.toFloat()).toInt())
         val y = height / 2f - (p.ascent() + p.descent()) / 2

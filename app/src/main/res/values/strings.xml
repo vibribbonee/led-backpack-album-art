@@ -696,4 +696,20 @@
     <string name="black">Black</string>
     <string name="widget_name">Backpack pictures</string>
     <string name="widget_about">Your newest library pictures, one tap to show</string>
+    <string name="font_bold">Bold</string>
+    <string name="font_black">Black</string>
+    <string name="font_narrow">Narrow</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_mono">Mono</string>
+    <string name="font_script">Script</string>
+    <string name="font_casual">Casual</string>
+    <string name="font_pixel">Pixel</string>
+    <string name="align_left">Left</string>
+    <string name="align_centre">Centre</string>
+    <string name="align_right">Right</string>
+    <string name="fill_one">One colour</string>
+    <string name="fill_rows">Rows</string>
+    <string name="fill_columns">Columns</string>
+    <string name="fill_gradient">Gradient</string>
+    <string name="text_font">Font</string>
 </resources>

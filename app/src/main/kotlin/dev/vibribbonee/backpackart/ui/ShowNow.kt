@@ -190,8 +190,12 @@ private fun <T> Tiles(all: List<T>, tile: @Composable (T) -> Unit) =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Effects(all: List<TextEffect>, chosen: TextEffect, choose: (TextEffect) -> Unit) =
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (e in all) FilterChip(chosen == e, { choose(e) }, { Text(e.title) }) }
+private fun Effects(all: List<TextEffect>, chosen: TextEffect, choose: (TextEffect) -> Unit) = Chips(all, chosen, { it.title }, choose = choose)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> Chips(all: List<T>, chosen: T, title: (T) -> String, family: ((T) -> androidx.compose.ui.text.font.FontFamily)? = null, choose: (T) -> Unit) =
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (e in all) FilterChip(chosen == e, { choose(e) }, { Text(title(e), fontFamily = family?.invoke(e)) }) }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -223,15 +227,30 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     var colour by rememberSaveable { mutableIntStateOf(0xFFFFFF) }
     var effect by rememberSaveable { mutableStateOf(TextEffect.STILL) }
     var background by rememberSaveable { mutableIntStateOf(0) }
-    val words by produceState<PanelPicture?>(null, text, colour, effect, size, background) {
+    var font by rememberSaveable { mutableStateOf(dev.vibribbonee.backpackart.image.TextFont.BOLD) }
+    var align by rememberSaveable { mutableStateOf(dev.vibribbonee.backpackart.image.TextAlign.CENTRE) }
+    var fill by rememberSaveable { mutableStateOf(dev.vibribbonee.backpackart.image.TextFill.ONE) }
+    val words by produceState<PanelPicture?>(null, text, colour, effect, size, background, font, align, fill) {
         delay(150) // not for every letter
-        value = if (text.isBlank()) null else withContext(Dispatchers.Default) { TextPicture.behind(TextPicture.draw(text.trim(), colour, effect, size.first, size.second), background) }
+        value = if (text.isBlank()) null else withContext(Dispatchers.Default) {
+            TextPicture.behind(TextPicture.fill(TextPicture.draw(text.trim(), colour, effect, size.first, size.second, font, align), fill), background)
+        }
     }
     // The text field right under the preview, so you see what you type; the buttons come after the choices.
     PanelPreview(remember(words, s.gamma) { words?.asSeen(s.gamma) }, status.progress, 240.dp)
     OutlinedTextField(text, { text = it.take(100) }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.text)) })
-    if (effect != TextEffect.RAINBOW) Colours(colour) { colour = it }
+    if (effect != TextEffect.RAINBOW && fill == dev.vibribbonee.backpackart.image.TextFill.ONE) Colours(colour) { colour = it }
+    if (effect != TextEffect.RAINBOW) Chips(dev.vibribbonee.backpackart.image.TextFill.entries, fill, { it.title }) { fill = it }
     Effects(TextEffect.entries, effect) { effect = it }
+    Heading(tr(R.string.text_font))
+    // Each name in its own letters; the pixel one in plain capitals.
+    Chips(dev.vibribbonee.backpackart.image.TextFont.entries, font, { it.title }, { f ->
+        if (f == dev.vibribbonee.backpackart.image.TextFont.PIXEL) androidx.compose.ui.text.font.FontFamily.Monospace else androidx.compose.ui.text.font.FontFamily(f.typeface)
+    }) { font = it }
+    if (effect != TextEffect.SCROLL) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        val all = dev.vibribbonee.backpackart.image.TextAlign.entries
+        all.forEachIndexed { i, a -> SegmentedButton(align == a, { align = a }, SegmentedButtonDefaults.itemShape(i, all.size)) { Text(a.title) } }
+    }
     Heading(tr(R.string.text_background))
     Colours(background, BACKGROUNDS) { background = it }
     if (effect != TextEffect.STILL) SlowHint()

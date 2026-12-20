@@ -12,13 +12,14 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Returns to the backpack's normal picture when the music stops, or goes dark or shows the time if you prefer.
 - Saves your own image, GIF or short video on the backpack as that normal picture.
 - Your own GIF, picture or video for a song or a whole album, from a file or a link.
-- Shows text, a picture, a GIF, a video, your own drawing, an emoji, a light pattern, a clock, a scoreboard, a countdown or a stopwatch right away, without a song. Text can scroll, rise, blink, pulse, wave, type itself, go through the rainbow, or have snow or bubbles behind it.
+- Shows text, a picture, a GIF, a video, your own drawing, an emoji, a light pattern, a clock, a scoreboard, a countdown or a stopwatch right away, without a song. Text can scroll, rise, blink, pulse, wave, type itself, come word by word, go through the rainbow, or have snow or bubbles behind it, in eight fonts (one of them pixel letters), aligned left, centre or right, in one colour, colourful rows or columns, or a gradient, on a dark background colour.
 - Three picture styles: sharp (the default), smooth, and pixel for pixel art. Contrast is adjustable, with a preview.
 - Can follow songs playing around you (Pixel phones with Now Playing) and what is being cast on your Wi-Fi. Both are new, off by default and not yet tried with a real song or Cast device.
 - Searches GIPHY for a GIF to show, with your own free GIPHY key. Off until you paste one; only your search words go to GIPHY.
 - Plays Tetris and Snake on the backpack, with your phone as the gamepad.
 - Has games of its own that the phone draws on the backpack:
   - For two to four people on one phone: reaction duel, quick draw, tug of war, and Game night, which plays them in a row for stars.
+  - Sea battle across two phones in party mode, each on its own backpack too.
   - Board games against a friend or the phone: tic-tac-toe, four in a row, Reversi, checkers, 9×9 Go, and dots and boxes.
   - Light cycles for 2 to 4 riders, or against the phone.
   - Code breaker and a five-letter word guess, alone or up to 4 taking turns on one secret.
@@ -39,6 +40,7 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Fortune ball, coin, dice, slots and a wheel with your own choices.
 - Share a picture or video from any app to show it on the backpack.
 - A picture or emoji with a line of text below it.
+- A home-screen widget with your newest library pictures: one tap shows one.
 - Party mode: friends join with the app, or from any browser by scanning a QR code, on the same Wi-Fi or your phone's hotspot. A friend with a backpack of their own can show the game on it too.
 - Optionally looks for missing covers online (Deezer, TheAudioDB, MusicBrainz) and animated ones (Apple Music, no account needed; many albums have none). Last.fm is an extra source for animated covers if you have an API key from a paid Last.fm Pro account. All off by default.
 - Sets the brightness, or lets it follow a curve through the day that you draw yourself. Moving the slider holds until the next time point.
