@@ -50,10 +50,33 @@ internal fun nowMinute(): Int = produceState(minuteNow()) { while (true) { value
 internal fun DayPage(s: Settings, store: SettingsStore) {
     val now = nowMinute()
     var editing by remember { mutableStateOf<DayPoint?>(null) }
-    fun set(d: DayBrightness) = store.update { it.copy(day = d) }
+    // Changing a point by hand stops following the sun.
+    fun set(d: DayBrightness) = store.update { it.copy(day = d, daySun = false) }
+    val today = s.dayToday()
+    val context = LocalContext.current
+    fun sunOn() {
+        @android.annotation.SuppressLint("MissingPermission")
+        val l = context.getSystemService(android.location.LocationManager::class.java).let { lm ->
+            listOf(android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.PASSIVE_PROVIDER, android.location.LocationManager.GPS_PROVIDER)
+                .firstNotNullOfOrNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+        }
+        // Rounded to about 10 km: plenty for the sun, and no more than that is kept.
+        val at = l?.let { "%.1f,%.1f".format(java.util.Locale.ROOT, it.latitude, it.longitude) } ?: s.sunAt
+        store.update { it.copy(daySun = at.isNotEmpty(), sunAt = at) }
+        if (at.isEmpty()) android.widget.Toast.makeText(context, tr(R.string.sun_no_place), android.widget.Toast.LENGTH_SHORT).show()
+    }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { if (it) sunOn() }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Toggle(tr(R.string.follow_the_time_of_day), tr(R.string.the_slider_on_the_home_screen_still_work), s.dayOn) { on -> store.update { it.copy(dayOn = on) } }
-        DayCurve(s.day, now, ::set)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr(R.string.sun_follow), Modifier.weight(1f))
+            Switch(s.daySun, { on ->
+                if (!on) store.update { it.copy(daySun = false) }
+                else if (context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) sunOn()
+                else ask.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            })
+        }
+        DayCurve(today, now) { set(it) }
         Hint(tr(R.string.drag_a_point_to_change_it_tap_an_empty_s))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             DayShape.entries.forEachIndexed { i, shape ->
@@ -64,13 +87,13 @@ internal fun DayPage(s: Settings, store: SettingsStore) {
         }
         Column {
             Heading(tr(R.string.time_points))
-            for (p in s.day.points) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            for (p in today.points) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ editing = p }, contentPadding = PaddingValues(0.dp)) { Text(timeText(p.minute)) }
                 var level by remember(p) { mutableFloatStateOf(p.level.toFloat()) }
                 Slider(level, { level = it }, Modifier.weight(1f).padding(horizontal = 8.dp), valueRange = 0f..15f, steps = 14,
-                    onValueChangeFinished = { set(s.day.with(p.copy(level = level.roundToInt()))) })
+                    onValueChangeFinished = { set(today.with(p.copy(level = level.roundToInt()))) })
                 Text(levelText(level.roundToInt()), Modifier.width(40.dp))
-                TextButton({ set(s.day.copy(points = s.day.points - p)) }, enabled = s.day.points.size > 1) { Text(tr(R.string.remove)) }
+                TextButton({ set(today.copy(points = today.points - p)) }, enabled = today.points.size > 1) { Text(tr(R.string.remove)) }
             }
             TextButton({ editing = DayPoint(-1, s.day.levelAt(now)) }, enabled = s.day.points.size < DayBrightness.MAX_POINTS) { Text(tr(R.string.add_a_time)) }
         }
@@ -84,7 +107,7 @@ internal fun DayPage(s: Settings, store: SettingsStore) {
     editing?.let { p ->
         PickTime(if (p.minute < 0) now else p.minute, { editing = null }) { minute ->
             editing = null
-            set((if (p.minute < 0) s.day else s.day.copy(points = s.day.points - p)).with(p.copy(minute = minute)))
+            set((if (p.minute < 0) today else today.copy(points = today.points - p)).with(p.copy(minute = minute)))
         }
     }
 }

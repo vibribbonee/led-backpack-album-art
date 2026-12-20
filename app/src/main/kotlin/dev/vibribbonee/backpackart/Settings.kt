@@ -73,6 +73,9 @@ data class Settings(
     /** Let the brightness follow [day]. */
     val dayOn: Boolean = false,
     val day: DayBrightness = DayBrightness(DayBrightness.DAYLIGHT),
+    /** Move [day]'s points with sunrise and sunset each day, at [sunAt] ("lat,lon", rounded). */
+    val daySun: Boolean = false,
+    val sunAt: String = "",
     /** The same for an LED panel. Most people only have a backpack. */
     val panels: Boolean = false,
     /** Address of an LED panel that shows covers too. */
@@ -83,6 +86,15 @@ data class Settings(
     /** Quarter turns clockwise. */
     val matrixTurns: Int = 0,
 ) {
+    /** Today's brightness curve: [day], or with [daySun] its points moved to today's sun. */
+    fun dayToday(date: java.time.LocalDate = java.time.LocalDate.now(), zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): DayBrightness {
+        if (!daySun) return day
+        val (lat, lon) = sunAt.split(',').mapNotNull { it.toDoubleOrNull() }.takeIf { it.size == 2 } ?: return day
+        val offset = zone.rules.getOffset(date.atStartOfDay(zone).toInstant()).totalSeconds / 60
+        val (rise, set) = DayBrightness.sun(date.dayOfYear, lat, lon, offset) ?: return day
+        return day.copy(points = DayBrightness.withSun(rise, set))
+    }
+
     /** The LED panel to connect to, if it is in use. */
     val activeMatrix get() = matrix.takeIf { panels }
     val activeBackpack get() = address.takeIf { backpacks }
@@ -145,6 +157,8 @@ class SettingsStore private constructor(context: Context) : Memory {
                 DayBrightness.parse(prefs.getString("dayPoints", null)) ?: d.day.points,
                 DayShape.entries.firstOrNull { it.name == prefs.getString("dayShape", null) } ?: d.day.shape,
             ),
+            daySun = prefs.getBoolean("daySun", d.daySun),
+            sunAt = prefs.getString("sunAt", d.sunAt) ?: d.sunAt,
             autoContrast = prefs.getBoolean("autoContrast", d.autoContrast),
             // Until 0.9.0 a chosen panel had a second switch of its own.
             panels = prefs.getBoolean("panels", prefs.contains("matrix")) && prefs.getBoolean("matrixOn", true),
@@ -175,6 +189,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             putBoolean("clockWhenIdle", s.clockWhenIdle); putInt("clockColour", s.clockColour); putBoolean("clockDate", s.clockDate)
             putBoolean("smoothCovers", s.smoothCovers); putBoolean("dayOn", s.dayOn)
             putString("dayPoints", s.day.text()); putString("dayShape", s.day.shape.name)
+            putBoolean("daySun", s.daySun); putString("sunAt", s.sunAt)
             putBoolean("panels", s.panels); putBoolean("backpacks", s.backpacks)
             putString("matrix", s.matrix); remove("matrixOn"); putInt("matrixBrightness", s.matrixBrightness)
             putString("matrixIdle", s.matrixIdle.name); putInt("matrixTurns", s.matrixTurns)

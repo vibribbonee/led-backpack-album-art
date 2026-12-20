@@ -1,6 +1,10 @@
 package dev.vibribbonee.backpackart
 
+import kotlin.math.acos
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.tan
 
 /** A moment of the day, in minutes after midnight, and the brightness from then on. Level 0 is a dark panel. */
 data class DayPoint(val minute: Int, val level: Int)
@@ -53,6 +57,29 @@ data class DayBrightness(val points: List<DayPoint>, val shape: DayShape = DaySh
         val DAYLIGHT = of(6 to 2, 9 to 12, 16 to 12, 19 to 5, 22 to 2)
         val EVENING = of(7 to 8, 18 to 8, 21 to 3)
         val NIGHT_OFF = of(7 to 5, 9 to 10, 18 to 8, 22 to 2, 23 to 0)
+
+        /**
+         * Sunrise and sunset in local minutes on [dayOfYear] at [lat], [lon] (NOAA's short formula, within a few
+         * minutes). Null in polar day or night.
+         */
+        fun sun(dayOfYear: Int, lat: Double, lon: Double, offsetMinutes: Int): Pair<Int, Int>? {
+            val g = 2 * Math.PI / 365 * (dayOfYear - 1)
+            val eq = 229.18 * (0.000075 + 0.001868 * cos(g) - 0.032077 * sin(g) - 0.014615 * cos(2 * g) - 0.040849 * sin(2 * g))
+            val decl = 0.006918 - 0.399912 * cos(g) + 0.070257 * sin(g) - 0.006758 * cos(2 * g) + 0.000907 * sin(2 * g) - 0.002697 * cos(3 * g) + 0.00148 * sin(3 * g)
+            val la = Math.toRadians(lat)
+            val c = cos(Math.toRadians(90.833)) / (cos(la) * cos(decl)) - tan(la) * tan(decl)
+            if (c < -1 || c > 1) return null
+            val ha = Math.toDegrees(acos(c))
+            val rise = 720 - 4 * (lon + ha) - eq + offsetMinutes
+            val set = 720 - 4 * (lon - ha) - eq + offsetMinutes
+            return rise.roundToInt().mod(DAY) to set.roundToInt().mod(DAY)
+        }
+
+        /** Points that follow the sun: dim before sunrise, bright from an hour after, dimmer from an hour before sunset. */
+        fun withSun(rise: Int, set: Int): List<DayPoint> {
+            val p = listOf(rise - 30 to 2, rise + 60 to 12, set - 60 to 12, set + 30 to 5, set + 150 to 2)
+            return p.map { (m, l) -> DayPoint(m.mod(DAY) / 5 * 5, l) }.distinctBy { it.minute }.sortedBy { it.minute }
+        }
 
         fun parse(text: String?) = text?.split(',')?.mapNotNull { t ->
             val (m, l) = t.split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return@mapNotNull null

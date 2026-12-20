@@ -274,12 +274,13 @@ class BackpackService : Service() {
 
     private suspend fun manageBrightness() {
         val ready = link.state.map { (it as? LinkState.Ready)?.brightness }.distinctUntilChanged()
-        combine(store.flow.map { s -> s.day.takeIf { s.dayOn } }.distinctUntilChanged(), ready, byHand, due) { day, level, hand, _ -> Triple(day, level, hand) }
-            .collectLatest { (day, current, hand) ->
+        combine(store.flow.map { s -> s.takeIf { s.dayOn } }.distinctUntilChanged { a, b -> a?.day == b?.day && a?.daySun == b?.daySun && a?.sunAt == b?.sunAt && (a == null) == (b == null) }, ready, byHand, due) { day, level, hand, _ -> Triple(day, level, hand) }
+            .collectLatest { (daySettings, current, hand) ->
                 val alarms = getSystemService(AlarmManager::class.java)
-                if (day == null) { dark.value = false; dayLevel.value = null; byHand.value = null; _status.update { it.copy(handUntil = null) }; return@collectLatest alarms.cancel(wake()) }
+                if (daySettings == null) { dark.value = false; dayLevel.value = null; byHand.value = null; _status.update { it.copy(handUntil = null) }; return@collectLatest alarms.cancel(wake()) }
                 while (true) {
                     val now = LocalTime.now(); val minute = now.hour * 60 + now.minute
+                    val day = daySettings.dayToday()
                     val held = hand?.takeIf { System.currentTimeMillis() < it.until }
                     _status.update { it.copy(handUntil = held?.until) }
                     val level = held?.level ?: day.levelAt(minute)
@@ -305,7 +306,7 @@ class BackpackService : Service() {
         val s = store.now
         if (!s.dayOn) return link.setBrightness(level)
         val now = LocalTime.now()
-        val wait = s.day.untilPoint(now.hour * 60 + now.minute) * 60_000L - now.second * 1000
+        val wait = s.dayToday().untilPoint(now.hour * 60 + now.minute) * 60_000L - now.second * 1000
         byHand.value = ByHand(level, System.currentTimeMillis() + wait)
     }
 

@@ -746,4 +746,6 @@
     <string name="live_rhythm_hint">Tap as each note hits the line</string>
     <string name="live_chairs">Musical chairs</string>
     <string name="live_chairs_hint">When it stops, tap a lit chair</string>
+    <string name="sun_follow">With sunrise and sunset</string>
+    <string name="sun_no_place">Location unknown</string>
 </resources>

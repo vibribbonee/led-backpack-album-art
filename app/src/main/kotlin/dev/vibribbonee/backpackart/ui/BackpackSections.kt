@@ -37,7 +37,7 @@ internal fun Brightness(ready: LinkState.Ready, s: Settings, status: Status) {
         }
         if (s.dayOn) {
             val until = status.handUntil
-            if (until == null) Hint(if (s.day.levelAt(nowMinute()) == 0) tr(R.string.dark_at_this_time_of_day_move_the_slider) else tr(R.string.follows_the_time_of_day))
+            if (until == null) Hint(if (s.dayToday().levelAt(nowMinute()) == 0) tr(R.string.dark_at_this_time_of_day_move_the_slider) else tr(R.string.follows_the_time_of_day))
             else Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { Hint(tr(R.string.set_by_you_until, timeText(java.time.Instant.ofEpochMilli(until).atZone(java.time.ZoneId.systemDefault()).let { it.hour * 60 + it.minute }))) }
                 TextButton({ BackpackService.perform(Action.DayBrightness) }) { Text(tr(R.string.follow_the_day)) }
