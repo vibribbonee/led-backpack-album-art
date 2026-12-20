@@ -70,9 +70,9 @@ private fun LiveGames.symbol() = when (this) {
     LiveGames.TARGETS -> "🎯"; LiveGames.MAZE -> "🌀"; LiveGames.REVERSI -> "⚫"; LiveGames.CHECKERS -> "🏁"; LiveGames.GO -> "⚪"
     LiveGames.DOTS_AND_BOXES -> "🔲"; LiveGames.SHOOTING_RANGE -> "🔫"; LiveGames.SHAKE_RACE -> "📳"; LiveGames.RAISE_DRAW -> "🙋"
     LiveGames.CANVAS -> "🖍️"; LiveGames.TILE_HOP -> "🟦"; LiveGames.CODE_BREAKER -> "🔐"; LiveGames.WORD_GUESS -> "🔤"
-    LiveGames.HANGMAN -> "🪓"; LiveGames.LOOKOUT -> "🔍"; LiveGames.COLOUR_HUNT -> "📷"; LiveGames.EVENING -> "🌙"
+    LiveGames.HANGMAN -> "❓"; LiveGames.LOOKOUT -> "🔍"; LiveGames.COLOUR_HUNT -> "📷"; LiveGames.EVENING -> "🌙"
     LiveGames.SPOT_THE_DIFFERENCE -> "👀"; LiveGames.MEMORY -> "🃏"; LiveGames.SLIDING_PUZZLE -> "🧩"; LiveGames.EFFECT -> "✨"; LiveGames.SIGNS -> "🚲"; LiveGames.WHACK -> "🔨"; LiveGames.RHYTHM -> "🥁"; LiveGames.CHAIRS -> "🪑"; LiveGames.MIRROR -> "🪞"
-    LiveGames.LIFE -> "🦠"; LiveGames.EIGHTS -> "🎴"; LiveGames.SEA_BATTLE -> "🚢"; LiveGames.SAND -> "⏳"
+    LiveGames.LIFE -> "🦠"; LiveGames.EIGHTS -> "🎴"; LiveGames.SEA_BATTLE -> "🚢"; LiveGames.SAND -> "🏖️"
 }
 
 private fun LiveGames.players() = when {

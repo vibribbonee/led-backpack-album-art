@@ -32,6 +32,7 @@ import dev.vibribbonee.backpackart.ui.DefaultPicture
 import dev.vibribbonee.backpackart.ui.Home
 import dev.vibribbonee.backpackart.ui.Displays
 import dev.vibribbonee.backpackart.ui.MusicApps
+import dev.vibribbonee.backpackart.ui.FlashApps
 import dev.vibribbonee.backpackart.ui.OnlineCovers
 import dev.vibribbonee.backpackart.ui.OwnCoverPage
 import dev.vibribbonee.backpackart.ui.Page
@@ -181,6 +182,7 @@ private fun App(resumed: Int) {
                     Page.DAY -> DayPage(settings, store)
                     Page.LOOK -> PictureLook(settings, status, track, store)
                     Page.APPS -> MusicApps(settings, store)
+                    Page.FLASH -> FlashApps(settings, store)
                     Page.IDLE -> DefaultPicture(settings, status, store)
                     Page.ONLINE -> OnlineCovers(settings, status, store)
                     Page.ABOUT -> About()

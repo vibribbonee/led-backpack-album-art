@@ -38,7 +38,7 @@ internal fun PowerAsk() {
                 PowerQuestion.CHARGED -> tr(R.string.did_you_charge_the_power_bank)
                 PowerQuestion.GONE -> tr(R.string.did_the_power_bank_run_empty)
                 PowerQuestion.PHONE -> tr(R.string.is_your_phone_charging_from_the_backpack)
-            }, style = MaterialTheme.typography.titleSmall)
+            }, style = MaterialTheme.typography.titleMedium)
             when (q) {
                 PowerQuestion.CHARGED -> {
                     Text(tr(R.string.your_answer_keeps_the_estimate_right))

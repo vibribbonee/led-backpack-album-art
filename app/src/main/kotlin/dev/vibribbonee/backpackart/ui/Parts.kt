@@ -50,7 +50,7 @@ internal fun Toggle(title: String, detail: String?, on: Boolean, enabled: Boolea
     Row(Modifier.fillMaxWidth().clickable(enabled) { change(!on) }, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(title)
-            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (detail != null) Text(detail.removeSuffix("."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(on, change, enabled = enabled)
     }

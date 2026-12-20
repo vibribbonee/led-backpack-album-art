@@ -58,10 +58,10 @@ private val COLOURS = listOf(tr(R.string.white) to 0xFFFFFF, tr(R.string.red) to
 
 /** The things in the Make tab, each with a symbol and a line about it. */
 internal enum class MakeTool(@StringRes private val res: Int, val symbol: String, @StringRes private val about: Int) {
-    SAVED(R.string.saved_on_the_backpack, "💾", R.string.make_saved), FILE(R.string.picture, "🖼️", R.string.make_picture), LIBRARY(R.string.library, "😀", R.string.make_library),
-    TEXT(R.string.text, "🔤", R.string.make_text), DRAW(R.string.draw, "✏️", R.string.make_draw), LIGHT(R.string.light, "✨", R.string.make_light), CLOCK(R.string.clock, "🕒", R.string.make_clock),
-    SIGNS(R.string.signs, "🚲", R.string.make_signs), SCORE(R.string.scoreboard, "🔢", R.string.make_score), TIMER(R.string.timer, "⏱️", R.string.make_timer), FUN(R.string.chance, "🎲", R.string.make_chance),
-    QR(R.string.qr_code, "🔳", R.string.make_qr);
+    FILE(R.string.picture, "🖼️", R.string.make_picture), TEXT(R.string.text, "🔤", R.string.make_text), DRAW(R.string.draw, "✏️", R.string.make_draw),
+    LIBRARY(R.string.library, "📚", R.string.make_library), LIGHT(R.string.light, "✨", R.string.make_light), CLOCK(R.string.clock, "🕒", R.string.make_clock),
+    SIGNS(R.string.signs, "🚲", R.string.make_signs), SCORE(R.string.scoreboard, "🔢", R.string.make_score), TIMER(R.string.timer, "⏱️", R.string.make_timer),
+    FUN(R.string.chance, "🎲", R.string.make_chance), QR(R.string.qr_code, "🔳", R.string.make_qr), SAVED(R.string.saved_on_the_backpack, "💾", R.string.make_saved);
     val title get() = tr(res)
     val detail get() = tr(about)
 }
@@ -294,10 +294,12 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     Chips(dev.vibribbonee.backpackart.image.TextFont.entries, font, { it.title }, { f ->
         if (f == dev.vibribbonee.backpackart.image.TextFont.PIXEL) androidx.compose.ui.text.font.FontFamily.Monospace else androidx.compose.ui.text.font.FontFamily(f.typeface)
     }) { font = it }
-    FilterChip(sideways, { sideways = !sideways }, { Text(tr(R.string.text_sideways)) })
-    if (effect != TextEffect.SCROLL) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        val all = dev.vibribbonee.backpackart.image.TextAlign.entries
-        all.forEachIndexed { i, a -> SegmentedButton(align == a, { align = a }, SegmentedButtonDefaults.itemShape(i, all.size)) { Text(a.title) } }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (effect != TextEffect.SCROLL) SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+            val all = dev.vibribbonee.backpackart.image.TextAlign.entries
+            all.forEachIndexed { i, a -> SegmentedButton(align == a, { align = a }, SegmentedButtonDefaults.itemShape(i, all.size), icon = {}) { Text(a.title, maxLines = 1) } }
+        }
+        FilterChip(sideways, { sideways = !sideways }, { Text(tr(R.string.text_sideways)) })
     }
     Heading(tr(R.string.text_background))
     Colours(if (moving < 0) background else null, BACKGROUNDS) { background = it; moving = -1 }
@@ -322,13 +324,6 @@ private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     val incoming by Shared.incoming.collectAsState()
     LaunchedEffect(incoming) { incoming?.let { uri = it; made = null; unreadable = false; searching = false; Shared.incoming.value = null } }
     val file = uri
-    if (file == null) PanelPreview(null, null, 240.dp)
-    else Arrange(file, size, s, { uri = null; unreadable = true }) { made = it }
-    status.progress?.let { LinearProgressIndicator({ it }, Modifier.fillMaxWidth()) }
-    val pinned by BackpackService.pinned.collectAsState()
-    val p = made?.picture
-    Buttons(p, status, canShow, p != null && (pinned as? Pin.Picture)?.picture === p, keep = true)
-    OutlinedButton({ open.launch(PICTURE_TYPES) }, Modifier.fillMaxWidth()) { Text(if (file == null) tr(R.string.pick_image_gif_or_video) else tr(R.string.pick_another_one)) }
     // The camera app takes it; a small picture is plenty for 64 LEDs, and needs no camera permission here.
     val context = LocalContext.current
     val snap = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { b ->
@@ -337,10 +332,26 @@ private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
         f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         uri = android.net.Uri.fromFile(f).buildUpon().appendQueryParameter("t", "${System.currentTimeMillis()}").build(); made = null; unreadable = false
     }
-    OutlinedButton({ runCatching { snap.launch(null) }.onFailure { unreadable = true } }, Modifier.fillMaxWidth()) { Text(tr(R.string.take_photo)) }
+    // Where it comes from, first: nothing below works without one.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val first = file == null && !searching
+        @Composable fun Source(label: String, go: () -> Unit) =
+            if (first) Button(go, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(label, maxLines = 1) }
+            else OutlinedButton(go, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(label, maxLines = 1) }
+        Source(tr(R.string.source_file)) { open.launch(PICTURE_TYPES) }
+        Source(tr(R.string.source_photo)) { runCatching { snap.launch(null) }.onFailure { unreadable = true } }
+        Source(tr(R.string.source_search)) { searching = !searching }
+    }
     if (searching) PictureSearchCard(s, store, size, { searching = false }) { found -> uri = found; made = null; unreadable = false; searching = false }
-    else OutlinedButton({ searching = true }, Modifier.fillMaxWidth()) { Text(tr(R.string.search_giphy)) }
     if (unreadable) Hint(tr(R.string.that_file_could_not_be_read_try_another))
+    if (file != null) {
+        Arrange(file, size, s, { uri = null; unreadable = true }) { made = it }
+        status.progress?.let { LinearProgressIndicator({ it }, Modifier.fillMaxWidth()) }
+        val pinned by BackpackService.pinned.collectAsState()
+        val p = made?.picture
+        Buttons(p, status, canShow, p != null && (pinned as? Pin.Picture)?.picture === p, keep = true)
+    }
+    val p = made?.picture
     if (p?.animated == true) SlowHint()
 }
 

@@ -54,7 +54,6 @@ internal fun PartyCard(ready: Boolean) {
     var joining by remember { mutableStateOf(false) }
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr(R.string.party_title), style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr(R.string.party_let_join), Modifier.weight(1f))
                 Switch(open, { if (it) runCatching { PartyHost.start(context) } else PartyHost.stop() }, enabled = ready || open)

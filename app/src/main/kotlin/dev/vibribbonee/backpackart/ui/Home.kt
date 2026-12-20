@@ -28,7 +28,7 @@ import dev.vibribbonee.backpackart.Updater
 import dev.vibribbonee.backpackart.ble.LinkState
 
 internal enum class Page(@StringRes private val res: Int) {
-    SHOW(R.string.page_show_something_now), OWN(R.string.page_your_own_covers), DAY(R.string.page_brightness_through_the_day), LOOK(R.string.page_picture_look), APPS(R.string.page_music_sources), IDLE(R.string.page_when_nothing_is_playing), ONLINE(R.string.page_online_covers), DISPLAYS(R.string.page_displays), ABOUT(R.string.page_about_and_updates), BATTERY(R.string.page_power_bank);
+    SHOW(R.string.page_show_something_now), OWN(R.string.page_your_own_covers), DAY(R.string.page_brightness_through_the_day), LOOK(R.string.page_picture_look), APPS(R.string.page_music_sources), IDLE(R.string.page_when_nothing_is_playing), ONLINE(R.string.page_online_covers), DISPLAYS(R.string.page_displays), ABOUT(R.string.page_about_and_updates), BATTERY(R.string.page_power_bank), FLASH(R.string.flash_heading);
 
     val title get() = tr(res)
 }
@@ -101,6 +101,7 @@ internal fun ColumnScope.SettingsHub(s: Settings, status: Status, open: (Page) -
     Group(tr(R.string.display)) {
         PageRow(Page.DISPLAYS.title, listOfNotNull(tr(R.string.backpack).takeIf { s.activeBackpack != null }, tr(R.string.led_panel).takeIf { s.activeMatrix != null }).joinToString(tr(R.string.list_and)).ifEmpty { tr(R.string.none_chosen_yet) }) { open(Page.DISPLAYS) }
         PageRow(Page.DAY.title, if (s.dayOn) tr(R.string.on_time_points, s.day.points.size) else tr(R.string.off)) { open(Page.DAY) }
+        PageRow(Page.FLASH.title, if (s.flashApps.isEmpty()) tr(R.string.off) else tr(R.string.flash_apps_n, s.flashApps.size)) { open(Page.FLASH) }
         if (s.activeBackpack != null) {
             val tracker = remember { BatteryTracker.get(context) }
             val battery by tracker.battery.collectAsState()
@@ -164,7 +165,7 @@ private fun MusicAccess() {
     }
 }
 
-private fun openMusicAccess(context: Context) = context.startActivity(Intent(ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+internal fun openMusicAccess(context: Context) = context.startActivity(Intent(ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
     .putExtra(EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, NowPlayingListener.component(context).flattenToString()))
 
 /** Only while songs playing nearby are on and Android keeps them from us. */
@@ -175,7 +176,7 @@ internal fun NearbyHidden(s: Settings) {
     if (!s.nearby || !hidden) return
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr(R.string.songs_playing_nearby_cannot_be_seen), style = MaterialTheme.typography.titleSmall)
+            Text(tr(R.string.songs_playing_nearby_cannot_be_seen), style = MaterialTheme.typography.titleMedium)
             Text(tr(R.string.android_hides_silent_notifications_from))
             Button({ openMusicAccess(context) }) { Text(tr(R.string.open_settings)) }
         }

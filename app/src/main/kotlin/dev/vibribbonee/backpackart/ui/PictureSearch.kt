@@ -111,11 +111,11 @@ internal fun PictureSearchCard(s: Settings, store: SettingsStore, size: Pair<Int
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(R.string.search_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(tr(R.string.search_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 TextButton(close) { Text(tr(R.string.close)) }
             }
             if (!s.pictureSearch) {
-                Text(tr(R.string.search_explained))
+                Hint(tr(R.string.search_explained))
                 Button({ store.update { it.copy(pictureSearch = true) } }, Modifier.fillMaxWidth()) { Text(tr(R.string.search_turn_on)) }
                 return@Column
             }
@@ -288,7 +288,7 @@ private fun KeySetup(explained: Int, page: String, use: (String) -> Unit) {
 @Composable
 internal fun LoyConsent(store: SettingsStore) {
     val links = androidx.compose.ui.platform.LocalUriHandler.current
-    Text(tr(R.string.search_loy_explained))
+    Hint(tr(R.string.search_loy_explained))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton({ links.openUri(LoyLibrary.TERMS) }) { Text(tr(R.string.loy_terms)) }
         TextButton({ links.openUri(LoyLibrary.PRIVACY) }) { Text(tr(R.string.loy_privacy)) }

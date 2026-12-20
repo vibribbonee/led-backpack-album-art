@@ -89,6 +89,7 @@ private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boo
     var faces by remember { mutableStateOf(live?.setup?.faces ?: emptyList()) }
     fun start(vs: Boolean = vsPhone, tr: Boolean = tricky, n: Int = seats) = BackpackService.pin(Pin.Live(g, Setup(vs, tr, needsIntro(context, g), players = if (g.party || g == LiveGames.EIGHTS || g == LiveGames.SEA_BATTLE) dev.vibribbonee.backpackart.party.PartyHost.players else 1, seats = n.coerceAtMost(g.seats),
         word = word.takeIf { g == LiveGames.HANGMAN && it.length >= 2 }, faces = if (g == LiveGames.LOOKOUT) faces else emptyList(), scale = lifeScale), System.currentTimeMillis()))
+    if (!ready && !playing) Hint(tr(R.string.live_without_backpack))
     Hint(g.hint())
     if (g.party) Hint(tr(R.string.party_game_hint))
     if (g == LiveGames.HANGMAN) SecretWord(word) { word = it }
@@ -98,7 +99,7 @@ private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boo
         SingleChoiceSegmentedButtonRow { listOf(1, 2, 4).forEachIndexed { i, n -> SegmentedButton(lifeScale == n, { lifeScale = n; if (playing) start() }, SegmentedButtonDefaults.itemShape(i, 3)) { Text("$n") } } }
     }
     if (g.seats > g.minSeats) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr(if (g.minSeats == 1) R.string.live_players_turns else R.string.live_players_here), Modifier.weight(1f))
+        Text(tr(if (g.minSeats == 1 && g != LiveGames.RHYTHM) R.string.live_players_turns else R.string.live_players_here), Modifier.weight(1f))
         val counts = (g.minSeats..g.seats).toList()
         SingleChoiceSegmentedButtonRow { counts.forEachIndexed { i, n -> SegmentedButton(seats == n, { seats = n; if (playing) start(n = n) }, SegmentedButtonDefaults.itemShape(i, counts.size)) { Text("$n") } } }
     }
@@ -109,7 +110,6 @@ private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boo
         if (playing) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
     }
     if (playing) LiveScreen(g, live!!.setup.vsPhone, { start() }, { BackpackService.pin(null) }, live.setup.seats)
-    if (!ready) Hint(tr(R.string.live_without_backpack))
 }
 
 @Composable

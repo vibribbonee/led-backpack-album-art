@@ -73,7 +73,7 @@ internal fun DefaultPicture(settings: Settings, status: Status, store: SettingsS
             }
         }
         if (settings.clockWhenIdle) return@Column ClockLook(settings, store)
-        Text(
+        Hint(
             when {
                 failed -> tr(R.string.that_file_could_not_be_read_try_another)
                 settings.blankWhenIdle -> tr(R.string.the_backpack_stays_on_and_lights_up_with)
@@ -82,7 +82,7 @@ internal fun DefaultPicture(settings: Settings, status: Status, store: SettingsS
             },
         )
         if (!settings.blankWhenIdle) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ open.launch(PICTURE_TYPES) }, enabled = ready != null) { Text(tr(R.string.pick_image_gif_or_video)) }
+            OutlinedButton({ open.launch(PICTURE_TYPES) }, enabled = ready != null) { Text(tr(R.string.idle_own_picture)) }
             if (settings.defaultSlot != null) TextButton({ BackpackService.perform(Action.UseNormal) }, enabled = ready != null) { Text(tr(R.string.remove)) }
         }
     }

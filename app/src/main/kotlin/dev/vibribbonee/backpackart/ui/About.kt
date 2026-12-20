@@ -18,7 +18,7 @@ internal fun NewVersion(updater: Updater, status: UpdateStatus) {
     val release = status.newer ?: return
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr(R.string.version_is_available, release.version), style = MaterialTheme.typography.titleSmall)
+            Text(tr(R.string.version_is_available, release.version), style = MaterialTheme.typography.titleMedium)
             if (release.notes.isNotEmpty()) Hint(release.notes)
             val progress = status.progress
             if (progress != null) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())

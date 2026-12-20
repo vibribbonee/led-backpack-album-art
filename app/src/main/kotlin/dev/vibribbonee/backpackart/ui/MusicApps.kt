@@ -19,7 +19,7 @@ internal fun NewApp(app: String, store: SettingsStore) {
     val label = remember(app) { NowPlayingListener.label(context, app) } ?: return
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr(R.string.show_covers_from, label), style = MaterialTheme.typography.titleSmall)
+            Text(tr(R.string.show_covers_from, label), style = MaterialTheme.typography.titleMedium)
             Text(tr(R.string.it_is_playing_now_you_can_change_this_la))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ store.update { it.answer(app, true) } }) { Text(tr(R.string.show)) }
@@ -55,8 +55,16 @@ internal fun MusicApps(s: Settings, store: SettingsStore) {
         NearbyHidden(s)
         Toggle(tr(R.string.casting_on_your_wi_fi), tr(R.string.shows_what_google_cast_speakers_and_tvs), s.cast) { on -> store.update { it.copy(cast = on) } }
 
-        Spacer(Modifier.height(8.dp))
-        Heading(tr(R.string.flash_heading))
+    }
+}
+
+/** Apps whose notifications flash their icon on the backpack. */
+@Composable
+internal fun FlashApps(s: Settings, store: SettingsStore) {
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val allowed by NowPlayingListener.connected.collectAsState()
+        if (!allowed) OutlinedButton({ openMusicAccess(context) }, Modifier.fillMaxWidth()) { Text(tr(R.string.flash_needs_access)) }
         Hint(tr(R.string.flash_hint))
         val chosen = remember(s.flashApps) { s.flashApps.mapNotNull { id -> NowPlayingListener.label(context, id)?.let { id to it } }.sortedBy { it.second.lowercase() } }
         for ((id, label) in chosen) key(id) {

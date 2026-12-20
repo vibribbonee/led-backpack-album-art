@@ -68,13 +68,10 @@ internal fun DayPage(s: Settings, store: SettingsStore) {
     val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { if (it) sunOn() }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Toggle(tr(R.string.follow_the_time_of_day), tr(R.string.the_slider_on_the_home_screen_still_work), s.dayOn) { on -> store.update { it.copy(dayOn = on) } }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr(R.string.sun_follow), Modifier.weight(1f))
-            Switch(s.daySun, { on ->
-                if (!on) store.update { it.copy(daySun = false) }
-                else if (context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) sunOn()
-                else ask.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
-            })
+        if (s.dayOn) Toggle(tr(R.string.sun_follow), tr(R.string.sun_follow_detail), s.daySun) { on ->
+            if (!on) store.update { it.copy(daySun = false) }
+            else if (context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) sunOn()
+            else ask.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
         }
         DayCurve(today, now) { set(it) }
         Hint(tr(R.string.drag_a_point_to_change_it_tap_an_empty_s))
