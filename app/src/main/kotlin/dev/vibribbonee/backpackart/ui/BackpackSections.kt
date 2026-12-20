@@ -77,12 +77,23 @@ internal fun Panel(status: Status) {
     if (ready.about.isNotEmpty()) Hint(tr(R.string.backpack_about, ready.about.joinToString(" · ")))
 }
 
+/** The six digits in a saved password file, or null. */
+internal fun passwordIn(text: String): String? = Regex("(?<![0-9])[0-9]{6}(?![0-9])").find(text)?.value
+
 @Composable
 internal fun Password(s: Settings, status: Status, store: SettingsStore) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // A copy of the password where the user wants it: a file they pick, kept out of this app.
+    val saveFile = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write("Backpack password: ${s.password}\n".toByteArray()) } }
+    }
     val ready = status.link as? LinkState.Ready
     val locked = status.link == LinkState.PasswordNeeded || status.link == LinkState.PasswordWrong
     if (!locked && ready?.canHavePassword != true) return
     var typed by remember(locked) { mutableStateOf("") }
+    val openFile = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching { context.contentResolver.openInputStream(uri)?.use { String(it.readBytes().take(4096).toByteArray()) } }.getOrNull()?.let(::passwordIn)?.let { typed = it }
+    }
     var confirm by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
     var changing by remember { mutableStateOf(false) }
@@ -98,6 +109,7 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
                 Text(if (locked) tr(R.string.unlock) else if (changing) tr(R.string.change_password) else tr(R.string.set_password))
             }
             if (changing) TextButton({ changing = false; typed = "" }) { Text(tr(R.string.cancel)) }
+            if (locked) TextButton({ openFile.launch(arrayOf("text/plain", "*/*")) }) { Text(tr(R.string.password_from_file)) }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (visible) s.password else "••••••", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
@@ -107,6 +119,7 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
                 OutlinedButton({ changing = true }, Modifier.weight(1f)) { Text(tr(R.string.password_change), maxLines = 1) }
                 OutlinedButton({ BackpackService.perform(Action.RemovePassword) }, Modifier.weight(1f)) { Text(tr(R.string.password_remove), maxLines = 1) }
             }
+            TextButton({ saveFile.launch("backpack-password.txt") }) { Text(tr(R.string.password_to_file)) }
         }
     }
     if (confirm) AlertDialog(

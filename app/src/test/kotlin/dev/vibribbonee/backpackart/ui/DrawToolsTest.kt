@@ -25,3 +25,12 @@ class DrawToolsTest {
         assertEquals(listOf(4, 5, 6, 1, 2, 3), flipped(px, 3, 2, false).toList())
     }
 }
+
+class PasswordFileTest {
+    @Test fun readsTheSixDigits() {
+        assertEquals("123456", passwordIn("Backpack password: 123456\n"))
+        assertEquals("000042", passwordIn("000042"))
+        assertEquals(null, passwordIn("1234567"))
+        assertEquals(null, passwordIn("no digits"))
+    }
+}

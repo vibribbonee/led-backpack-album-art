@@ -726,4 +726,6 @@
     <string name="draw_pick">Pick colour</string>
     <string name="draw_mirror_x">Mirror ⇆</string>
     <string name="draw_mirror_y">Mirror ⇅</string>
+    <string name="password_to_file">Save to a file</string>
+    <string name="password_from_file">From a file</string>
 </resources>
