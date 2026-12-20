@@ -109,6 +109,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     WORD_GUESS(Controls.LETTERS, "WORD GUESS", listOf("GUESS THE FIVE", "LETTER WORD", "IN SIX TRIES"), seats = 4, minSeats = 1, make = { r, s, t -> WordGuess(r, t, s.seats) }),
     HANGMAN(Controls.LETTERS, "HANGMAN", listOf("GUESS LETTERS", "BEFORE THE", "DRAWING IS DONE"), make = { r, s, _ -> Hangman(r, s.word) }),
     LOOKOUT(Controls.CROWD, "LOOKOUT", listOf("FIND THIS ONE", "IN THE CROWD", "ON YOUR PHONE"), make = { r, s, t -> Lookout(r, s.faces, t) }),
+    WHACK(Controls.TOUCH, "WHACK A MOLE", listOf("TAP THE HOLE", "ON YOUR PHONE", "GOLD 3, BOMB -1"), grid = TapGrid(3, 3, Whack.CELL, Whack.ROW), party = true, make = { r, s, t -> Whack(r, s.players, t) }),
     COLOUR_HUNT(Controls.PHOTO, "COLOUR HUNT", listOf("FIND THIS COLOUR", "AND TAKE A", "PHOTO OF IT"), party = true, make = { r, s, t -> ColourHunt(r, s.players, t) }),
     EVENING(Controls.HALVES, "GAME NIGHT", listOf("A FEW GAMES", "IN A ROW", "3 STARS WINS"), hasTricks = true, seats = 4, make = { r, s, t -> Evening(r, s, t) }),
     SPOT_THE_DIFFERENCE(Controls.CROWD, "SPOT THE DIFF", listOf("THE PHONE HAS", "FIVE CHANGES", "TAP THEM"), make = { r, _, t -> SpotTheDifference(r, t) }),
@@ -129,5 +130,5 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     }),
     ;
     /** Played against the clock, so all start together after a countdown. Board games start at once. */
-    val countdown get() = controls != Controls.TOUCH && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS && this != MEMORY && this != SLIDING_PUZZLE && this != LIFE && this != EFFECT && this != SIGNS && this != SAND && this != SEA_BATTLE
+    val countdown get() = (controls != Controls.TOUCH || this == WHACK) && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS && this != MEMORY && this != SLIDING_PUZZLE && this != LIFE && this != EFFECT && this != SIGNS && this != SAND && this != SEA_BATTLE
 }

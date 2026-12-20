@@ -5,7 +5,7 @@ import dev.vibribbonee.backpackart.play.Screen
 import kotlin.random.Random
 
 /** A fortune ball, a coin, a die and a slot machine: a short animation that ends on the answer, which then stays. */
-enum class Chance { BALL, COIN, DIE, SLOTS }
+enum class Chance { BALL, COIN, DIE, SLOTS, WHEEL }
 
 /** One go of [Chance]: the answer, and the picture that leads up to it. */
 class Outcome(val answer: String, val picture: PanelPicture)
@@ -19,11 +19,46 @@ object ChancePicture {
     /** The last frame stays this long, the most a GIF allows; then the animation plays once more. */
     private const val HOLD_MS = 655_000
 
-    fun roll(kind: Chance, random: Random, w: Int = 64, h: Int = 64): Outcome = when (kind) {
+    /** [choices] are for the wheel: up to [MAX_CHOICES], 1 to 6 when none. */
+    fun roll(kind: Chance, random: Random, w: Int = 64, h: Int = 64, choices: List<String> = emptyList()): Outcome = when (kind) {
         Chance.BALL -> ball(random, w, h)
         Chance.COIN -> coin(random, w, h)
         Chance.DIE -> die(random, w, h)
         Chance.SLOTS -> slots(random, w, h)
+        Chance.WHEEL -> wheel(random, w, h, choices)
+    }
+
+    const val MAX_CHOICES = 8
+    private val WEDGES = intArrayOf(0xE03030, 0x3070F0, 0x30C050, 0xF0C020, 0xA050E0, 0xF08020, 0x20C0C0, 0xF060A0)
+
+    /** A wheel of coloured wedges that spins, slows down and stops with one under the pointer on top. */
+    private fun wheel(random: Random, w: Int, h: Int, given: List<String>): Outcome {
+        val choices = given.map { it.trim().uppercase().take(15) }.filter { it.isNotEmpty() }.take(MAX_CHOICES).ifEmpty { (1..6).map { "$it" } }
+        val n = choices.size.coerceAtLeast(2)
+        val pick = random.nextInt(choices.size)
+        val cx = w / 2; val cy = h / 2 - 5; val r = minOf(w, h) / 2 - 9
+        val wedge = 2 * Math.PI / n
+        // Where it stops: the picked wedge's middle under the pointer, after a few turns.
+        val end = 3 * 2 * Math.PI + (pick + 0.5) * wedge + random.nextDouble(-0.35, 0.35) * wedge
+        fun draw(s: Screen, turn: Double, label: String?) {
+            for (y in cy - r..cy + r) for (x in cx - r..cx + r) {
+                val dx = x - cx; val dy = y - cy
+                if (dx * dx + dy * dy > r * r) continue
+                // The angle from the top, clockwise, turned back by how far the wheel went.
+                val a = (Math.atan2(dx.toDouble(), -dy.toDouble()) + turn).mod(2 * Math.PI)
+                s.set(x, y, WEDGES[(a / wedge).toInt().coerceIn(0, n - 1) % WEDGES.size])
+            }
+            s.disc(cx, cy, 2, Colours.WHITE)
+            for (k in 0..3) s.fill(cx - 3 + k, cy - r - 4 + k, 7 - 2 * k, 1, Colours.WHITE) // the pointer
+            if (label != null) s.centred(label, h - 8, Colours.WHITE)
+        }
+        val steps = 26
+        val list = (0..steps).map { i ->
+            val t = i.toDouble() / steps
+            val turn = end * (1 - (1 - t) * (1 - t) * (1 - t)) // fast first, easing out
+            (40 + i * i / 3) to { s: Screen -> draw(s, turn, null) }
+        } + listOf(HOLD_MS to { s: Screen -> draw(s, end, choices[pick]) })
+        return Outcome(choices[pick], frames(w, h, list))
     }
 
     private fun frames(w: Int, h: Int, list: List<Pair<Int, (Screen) -> Unit>>) =

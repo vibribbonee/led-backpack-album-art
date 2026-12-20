@@ -95,6 +95,7 @@ internal fun LiveGames.title() = tr(when (this) {
     LiveGames.SEA_BATTLE -> R.string.sea_battle
     LiveGames.EFFECT -> R.string.light
     LiveGames.SIGNS -> R.string.signs
+    LiveGames.WHACK -> R.string.live_whack
     LiveGames.SPOT_THE_DIFFERENCE -> R.string.live_spot
     LiveGames.MEMORY -> R.string.live_memory
     LiveGames.SLIDING_PUZZLE -> R.string.live_sliding
@@ -132,6 +133,7 @@ internal fun LiveGames.hint() = tr(when (this) {
     LiveGames.SEA_BATTLE -> R.string.live_sea_battle_hint
     LiveGames.EFFECT -> R.string.effects_live_hint
     LiveGames.SIGNS -> R.string.signs_hint
+    LiveGames.WHACK -> R.string.live_whack_hint
     LiveGames.SPOT_THE_DIFFERENCE -> R.string.live_spot_hint
     LiveGames.MEMORY -> R.string.live_memory_hint
     LiveGames.SLIDING_PUZZLE -> R.string.live_sliding_hint
@@ -189,12 +191,13 @@ internal fun GameControls(
             val f by frames.collectAsState(null); val fb by feedback.collectAsState(null)
             CanvasPad(player, f, fb?.news == News.READY || fb?.news == News.HOLD, send)
         }
+        // Board games go round one phone; party tap games are on everyone's.
+        Controls.TOUCH -> if (!guest || game.party) Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass, player, send) else HostPlays()
         // A joined phone in a duel is the second player, one big button.
         Controls.HALVES -> if (!guest) Halves(seats) else if (player == 1) HoldPad(m, colour) { down -> send(if (down) Input.Down(player) else Input.Up(player)) } else HostPlays()
         else -> if (guest) HostPlays() else when (game.controls) {
             Controls.STEER -> Steer(if (vsPhone) 1 else seats)
             Controls.COLOURS -> ColourPad(edit = game == LiveGames.CODE_BREAKER)
-            Controls.TOUCH -> Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass)
             Controls.LETTERS -> Keyboard(0, enter = game == LiveGames.WORD_GUESS, send = send)
             Controls.CROWD -> Crowd(send)
             Controls.SAND -> { val f by frames.collectAsState(null); SandPad(f, send) }
@@ -367,7 +370,7 @@ private fun ColourPad(edit: Boolean) = Column(Modifier.fillMaxSize(), verticalAr
 
 /** The board's cells as buttons, laid out as on the backpack. */
 @Composable
-private fun Grid(g: TapGrid, canPass: Boolean) = Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun Grid(g: TapGrid, canPass: Boolean, player: Int, send: (Input) -> Unit) = Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     val haptic = LocalHapticFeedback.current
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         val ratio = (g.cols * g.cellW).toFloat() / (g.rows * g.cellH)
@@ -385,7 +388,7 @@ private fun Grid(g: TapGrid, canPass: Boolean) = Column(Modifier.fillMaxSize(), 
                         Modifier.weight(1f).fillMaxHeight().background(shade).border(0.5.dp, Color(0x33FFFFFF)).background(Color.White.copy(alpha = glow.value * 0.5f))
                             .pointerInput(r, c) {
                                 awaitEachGesture {
-                                    awaitFirstDown(); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); BackpackService.play(g.centre(c, r))
+                                    awaitFirstDown(); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); send(g.centre(c, r).copy(player = player))
                                     scope.launch { glow.snapTo(1f); glow.animateTo(0f, tween(350)) }
                                 }
                             },
@@ -395,7 +398,7 @@ private fun Grid(g: TapGrid, canPass: Boolean) = Column(Modifier.fillMaxSize(), 
           }
         }
     }
-    if (canPass) OutlinedButton({ BackpackService.play(Input.Button(0, 0)) }) { Text(tr(R.string.live_pass)) }
+    if (canPass) OutlinedButton({ send(Input.Button(player, 0)) }) { Text(tr(R.string.live_pass)) }
 }
 
 /** A big button that reacts on touch, not on release. */

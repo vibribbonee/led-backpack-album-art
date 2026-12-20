@@ -682,4 +682,9 @@
     <string name="signs_start">Start</string>
     <string name="signs_brake">Hold to brake</string>
     <string name="effect_save_loop">Save as a loop on the backpack</string>
+    <string name="chance_wheel">Wheel</string>
+    <string name="chance_spin">Spin</string>
+    <string name="chance_choices">Choices, comma between</string>
+    <string name="live_whack">Whack a mole</string>
+    <string name="live_whack_hint">Tap a mole\'s hole first. Gold is 3, a bomb costs 1. One minute.</string>
 </resources>

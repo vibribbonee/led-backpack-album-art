@@ -466,15 +466,17 @@ private fun ChanceTool(s: Settings, status: Status, canShow: Boolean, size: Pair
         Chance.entries.forEachIndexed { i, c -> SegmentedButton(kind == c, { kind = c; last = null }, SegmentedButtonDefaults.itemShape(i, Chance.entries.size)) { Text(c.title()) } }
     }
     if (kind == Chance.BALL) Hint(tr(R.string.chance_ball_hint))
+    var choices by rememberSaveable { mutableStateOf("") }
+    if (kind == Chance.WHEEL) OutlinedTextField(choices, { choices = it.take(200) }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.chance_choices)) }, placeholder = { Text("1, 2, 3, 4, 5, 6") })
     Button({
         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-        val o = ChancePicture.roll(kind, kotlin.random.Random.Default, size.first, size.second)
+        val o = ChancePicture.roll(kind, kotlin.random.Random.Default, size.first, size.second, choices.split(',', '\n'))
         last = o
         if (canShow) BackpackService.pin(Pin.Picture(o.picture))
-    }, Modifier.fillMaxWidth().height(64.dp)) { Text(tr(when (kind) { Chance.BALL -> R.string.chance_ask; Chance.COIN -> R.string.chance_flip; Chance.DIE -> R.string.chance_roll; Chance.SLOTS -> R.string.chance_pull }), style = MaterialTheme.typography.titleLarge) }
+    }, Modifier.fillMaxWidth().height(64.dp)) { Text(tr(when (kind) { Chance.BALL -> R.string.chance_ask; Chance.COIN -> R.string.chance_flip; Chance.DIE -> R.string.chance_roll; Chance.SLOTS -> R.string.chance_pull; Chance.WHEEL -> R.string.chance_spin }), style = MaterialTheme.typography.titleLarge) }
     last?.let { Text(if (kind == Chance.DIE) tr(R.string.chance_rolled, it.answer) else it.answer.lowercase().replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.headlineSmall) }
     val pinned by BackpackService.pinned.collectAsState()
     if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
 }
 
-private fun Chance.title() = tr(when (this) { Chance.BALL -> R.string.chance_ball; Chance.COIN -> R.string.chance_coin; Chance.DIE -> R.string.chance_die; Chance.SLOTS -> R.string.chance_slots })
+private fun Chance.title() = tr(when (this) { Chance.BALL -> R.string.chance_ball; Chance.COIN -> R.string.chance_coin; Chance.DIE -> R.string.chance_die; Chance.SLOTS -> R.string.chance_slots; Chance.WHEEL -> R.string.chance_wheel })

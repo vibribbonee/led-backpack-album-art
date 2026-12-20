@@ -172,7 +172,12 @@ function show(spec) {
     case "STICK": case "TILT": pad.append(stick((x, y) => send(`T ${(-x * 9.8).toFixed(3)} ${(y * 9.8).toFixed(3)}`))); break;
     case "AIM": pad.append(stick((x, y) => send(`A ${(-x * 0.06).toFixed(4)} ${(-y * 0.06).toFixed(4)}`))); pad.append(hold("Shoot", () => send("B 0"))); pad.lastChild.style.flex = "0.6"; break;
     case "SHAKE": pad.append(hold("Tap as fast as you can", () => send("K 15"))); break;
-    case "TURNS": { const r = el("div", "row"); r.append(hold("↶", () => send("B 0")), hold("↷", () => send("B 1"))); pad.append(r); break; }
+    case "STEER": { // the way to go, as the backpack sees it: 0 right, 1 down, 2 left, 3 up
+      const up = el("div", "row"); up.append(hold("▲", () => send("B 3")));
+      const mid = el("div", "row"); mid.append(hold("◀", () => send("B 2")), hold("▶", () => send("B 0")));
+      const down = el("div", "row"); down.append(hold("▼", () => send("B 1")));
+      pad.append(up, mid, down); break;
+    }
     case "COLOURS": for (const pair of [[0, 1], [2, 3]]) { const r = el("div", "row"); for (const i of pair) { const b = hold("", () => send(`B ${i}`)); b.style.background = ["#ff2020", "#20e040", "#2060ff", "#ffd000"][i]; r.append(b); } pad.append(r); } break;
     case "TOUCH": case "DRAW": {
       const c = el("canvas"); c.width = 64; c.height = 64;
