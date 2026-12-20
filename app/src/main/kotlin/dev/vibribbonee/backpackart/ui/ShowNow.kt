@@ -225,7 +225,7 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
     }
 }
 
-private val EMOJI = "❤️ 💙 💜 🖤 😀 😎 🥰 😂 😭 😴 🤖 👾 👻 💀 🎃 🐱 🐶 🦊 🐸 🐝 🦋 🌈 🌸 🌻 🍀 🌙 ⭐ ⚡ 🔥 ❄️ 🎵 🎧 🎮 🍕 🍓 ☕ 🚀 🚲 👋 👍 ✌️ 🤘 ⚠️ 🛑 ⬅️ ➡️".split(' ')
+internal val EMOJI = "❤️ 💙 💜 🖤 😀 😎 🥰 😂 😭 😴 🤖 👾 👻 💀 🎃 🐱 🐶 🦊 🐸 🐝 🦋 🌈 🌸 🌻 🍀 🌙 ⭐ ⚡ 🔥 ❄️ 🎵 🎧 🎮 🍕 🍓 ☕ 🚀 🚲 👋 👍 ✌️ 🤘 ⚠️ 🛑 ⬅️ ➡️".split(' ')
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

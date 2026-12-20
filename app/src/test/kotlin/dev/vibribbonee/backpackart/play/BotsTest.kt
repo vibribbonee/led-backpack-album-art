@@ -58,3 +58,22 @@ class IntroTest {
         assertTrue(LiveDiff.commands(a, a).isEmpty())
     }
 }
+
+class PixelGuessTest {
+    private fun pics() = List(8) { k -> IntArray(64 * 64) { k * 0x101010 + it % 7 } }
+
+    @Test fun earlyRightIsWorthMore() {
+        val g = PixelGuess(Random(1), pics(), 1, 0)
+        val a = g.answer
+        g.input(Input.Touch(a % 2 * 32 + 5, a / 2 * 32 + 5), 100)
+        assertEquals(PixelGuess.BLOCKS.size, g.points[0])
+    }
+
+    @Test fun roundsGoRoundAndEnd() {
+        val g = PixelGuess(Random(2), pics(), 2, 0)
+        var t = 0L
+        while (g.result() == null && t < 300_000) { t += 50; g.tick(t) }
+        assertTrue(g.result() != null)
+        assertEquals(0, g.points.sum()) // nobody tapped
+    }
+}

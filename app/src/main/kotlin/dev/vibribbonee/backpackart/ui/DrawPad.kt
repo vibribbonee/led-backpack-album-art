@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -19,6 +20,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 import dev.vibribbonee.backpackart.image.GifEncoder
 import dev.vibribbonee.backpackart.image.PanelPicture
@@ -47,32 +50,87 @@ internal fun LedCanvas(
 ) {
     val onDown by rememberUpdatedState(down); val onMove by rememberUpdatedState(move); val onUp by rememberUpdatedState(up)
     val lines = Color(0xFF2A2A2A)
-    Canvas(modifier.aspectRatio(width.toFloat() / height).background(Color.Black)
+    // Two fingers zoom and move the view; one draws. The corner of the view is in LEDs.
+    var zoom by remember(width, height) { mutableFloatStateOf(1f) }
+    var ox by remember(width, height) { mutableFloatStateOf(0f) }
+    var oy by remember(width, height) { mutableFloatStateOf(0f) }
+    fun keepIn() { ox = ox.coerceIn(0f, width - width / zoom); oy = oy.coerceIn(0f, height - height / zoom) }
+    Box(modifier.aspectRatio(width.toFloat() / height)) {
+    Canvas(Modifier.matchParentSize().background(Color.Black).clipToBounds()
         .semantics { contentDescription = tr(R.string.drawing_area) }
         .pointerInput(width, height) {
-            fun led(o: Offset) = (o.x / size.width * width).toInt().coerceIn(0, width - 1) to (o.y / size.height * height).toInt().coerceIn(0, height - 1)
+            fun at(o: Offset) = Offset(ox + o.x / size.width * width / zoom, oy + o.y / size.height * height / zoom)
+            fun led(o: Offset) = at(o).let { it.x.toInt().coerceIn(0, width - 1) to it.y.toInt().coerceIn(0, height - 1) }
             awaitEachGesture {
                 val first = awaitFirstDown(); first.consume()
+                // Wait a moment before drawing: a second finger soon after means zoom, and should leave no dot.
+                var pinch = false
+                var last = first.position
+                val event = withTimeoutOrNull(PINCH_WAIT_MS) {
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        if (e.changes.count { it.pressed } > 1) { pinch = true; return@withTimeoutOrNull e }
+                        val c = e.changes.firstOrNull { it.id == first.id } ?: return@withTimeoutOrNull e
+                        if (!c.pressed || (c.position - first.position).getDistance() > viewConfiguration.touchSlop) return@withTimeoutOrNull e
+                        last = c.position
+                    }
+                    @Suppress("UNREACHABLE_CODE") null
+                }
+                if (pinch) {
+                    var span = -1f; var centre = Offset.Zero
+                    while (true) {
+                        val e = event?.takeIf { span < 0 } ?: awaitPointerEvent()
+                        val held = e.changes.filter { it.pressed }
+                        if (held.isEmpty()) break
+                        e.changes.forEach { it.consume() }
+                        if (held.size < 2) { span = -1f; continue }
+                        val c = held.fold(Offset.Zero) { a, h -> a + h.position } / held.size.toFloat()
+                        val sp = held.map { (it.position - c).getDistance() }.average().toFloat()
+                        if (span > 0 && sp > 0) {
+                            val led0 = at(centre)
+                            zoom = (zoom * sp / span).coerceIn(1f, MOST_ZOOM)
+                            ox = led0.x - c.x / size.width * width / zoom; oy = led0.y - c.y / size.height * height / zoom
+                            keepIn()
+                        }
+                        span = sp; centre = c
+                    }
+                    if (zoom < 1.05f) { zoom = 1f; ox = 0f; oy = 0f }
+                    return@awaitEachGesture
+                }
                 var (x, y) = led(first.position)
                 onDown(x, y)
+                val firstMove = event?.changes?.firstOrNull { it.id == first.id }
+                if (firstMove != null && !firstMove.pressed) { onUp(); return@awaitEachGesture }
+                fun step(p: Offset) { val (nx, ny) = led(p); if ((nx != x || ny != y) && onMove != null) { onMove?.invoke(x, y, nx, ny); x = nx; y = ny } }
+                if (firstMove != null) { step(firstMove.position); firstMove.consume() } else step(last)
                 while (true) {
                     val c = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break
                     if (!c.pressed) break
-                    val (nx, ny) = led(c.position)
-                    if ((nx != x || ny != y) && onMove != null) { onMove?.invoke(x, y, nx, ny); x = nx; y = ny }
+                    step(c.position)
                     c.consume()
                 }
                 onUp()
             }
         },
     ) {
-        picture?.let { drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = ghost, filterQuality = FilterQuality.None) }
+        val cell = size.width / width * zoom
+        picture?.let {
+            drawImage(it, dstOffset = IntOffset((-ox * cell).roundToInt(), (-oy * cell).roundToInt()),
+                dstSize = IntSize((width * cell).roundToInt(), (height * cell).roundToInt()), alpha = ghost, filterQuality = FilterQuality.None)
+        }
         if (grid) {
-            for (i in 0..width step 8) (i * size.width / width).let { drawLine(lines, Offset(it, 0f), Offset(it, size.height)) }
-            for (i in 0..height step 8) (i * size.height / height).let { drawLine(lines, Offset(0f, it), Offset(size.width, it)) }
+            // Every LED's edge once they are big enough to aim at, else every eighth.
+            val every = if (zoom >= 2f) 1 else 8
+            for (i in 0..width step every) ((i - ox) * cell).let { if (it in 0f..size.width) drawLine(lines, Offset(it, 0f), Offset(it, size.height)) }
+            for (i in 0..height step every) ((i - oy) * cell).let { if (it in 0f..size.height) drawLine(lines, Offset(0f, it), Offset(size.width, it)) }
         }
     }
+    if (zoom > 1f) FilledTonalButton({ zoom = 1f; ox = 0f; oy = 0f }, Modifier.align(Alignment.TopEnd).padding(6.dp), contentPadding = PaddingValues(horizontal = 10.dp)) { Text("1×") }
+    }
 }
+
+private const val PINCH_WAIT_MS = 90L
+private const val MOST_ZOOM = 8f
 
 /** Every LED from one to the next, the first left out: what a quick finger crossed. */
 internal inline fun between(x0: Int, y0: Int, x1: Int, y1: Int, each: (Int, Int) -> Unit) {

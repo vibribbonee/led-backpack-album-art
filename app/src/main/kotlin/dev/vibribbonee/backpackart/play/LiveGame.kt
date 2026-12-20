@@ -77,7 +77,7 @@ internal fun duelNews(player: Int, score: IntArray, round: Int, fault: Int, show
 internal const val FIRST_TO_WIN = 5
 
 /** How a game is set up before it starts. */
-data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1, /** Players sharing this phone, for games played on its halves or corners. */ val seats: Int = 2, /** A word someone typed for the others to guess. */ val word: String? = null, /** Pictures of the player's own for the crowd. */ val faces: List<Face> = emptyList(), /** For light patterns run live: their colour. */ val colour: Int = 0x2070FF, /** For the Game of Life: LEDs per cell side. */ val scale: Int = 1, /** For live light effects: which [Effect]. */ val effect: Int = 0)
+data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1, /** Players sharing this phone, for games played on its halves or corners. */ val seats: Int = 2, /** A word someone typed for the others to guess. */ val word: String? = null, /** Pictures of the player's own for the crowd. */ val faces: List<Face> = emptyList(), /** For light patterns run live: their colour. */ val colour: Int = 0x2070FF, /** For the Game of Life: LEDs per cell side. */ val scale: Int = 1, /** For live light effects: which [Effect]. */ val effect: Int = 0, /** For Pixel guess: 64 × 64 pictures to guess from. */ val pictures: List<IntArray> = emptyList())
 
 /** A picture for the crowd: [small] is [Face.SMALL] square for the phone, [big] [Face.BIG] square for the backpack. */
 class Face(val small: IntArray, val big: IntArray) {
@@ -119,6 +119,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     COLOUR_HUNT(Controls.PHOTO, "COLOUR HUNT", listOf("FIND THIS COLOUR", "AND TAKE A", "PHOTO OF IT"), party = true, make = { r, s, t -> ColourHunt(r, s.players, t) }),
     EVENING(Controls.HALVES, "GAME NIGHT", listOf("A FEW GAMES", "IN A ROW", "3 STARS WINS"), hasTricks = true, seats = 4, make = { r, s, t -> Evening(r, s, t) }),
     SPOT_THE_DIFFERENCE(Controls.CROWD, "SPOT THE DIFF", listOf("THE PHONE HAS", "FIVE CHANGES", "TAP THEM"), make = { r, _, t -> SpotTheDifference(r, t) }),
+    PIXEL_GUESS(Controls.CROWD, "PIXEL GUESS", listOf("WHAT IS IT?", "TAP IT ON", "THE PHONE"), seats = 4, minSeats = 1, make = { r, s, t -> PixelGuess(r, s.pictures, s.seats, t) }),
     MEMORY(Controls.CROWD, "MEMORY PAIRS", listOf("TURN CARDS ON", "THE PHONE, LOOK", "UP TO SEE THEM"), seats = 4, minSeats = 1, make = { r, s, _ -> MemoryPairs(r, s.seats) }),
     SLIDING_PUZZLE(Controls.CROWD, "SLIDING PUZZLE", listOf("SLIDE THE TILES", "TO MAKE THE", "PICTURE"), make = { r, _, _ -> SlidingPuzzle(r) }),
     /** A live light effect from the Light page; not in the games list. */

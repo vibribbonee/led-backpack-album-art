@@ -101,6 +101,7 @@ internal fun LiveGames.title() = tr(when (this) {
     LiveGames.CHAIRS -> R.string.live_chairs
     LiveGames.SPOT_THE_DIFFERENCE -> R.string.live_spot
     LiveGames.MEMORY -> R.string.live_memory
+    LiveGames.PIXEL_GUESS -> R.string.live_pixel_guess
     LiveGames.SLIDING_PUZZLE -> R.string.live_sliding
 })
 
@@ -142,6 +143,7 @@ internal fun LiveGames.hint() = tr(when (this) {
     LiveGames.CHAIRS -> R.string.live_chairs_hint
     LiveGames.SPOT_THE_DIFFERENCE -> R.string.live_spot_hint
     LiveGames.MEMORY -> R.string.live_memory_hint
+    LiveGames.PIXEL_GUESS -> R.string.live_pixel_guess_hint
     LiveGames.SLIDING_PUZZLE -> R.string.live_sliding_hint
 })
 

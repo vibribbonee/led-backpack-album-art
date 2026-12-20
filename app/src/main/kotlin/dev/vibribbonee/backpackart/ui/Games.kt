@@ -88,7 +88,8 @@ private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boo
     var lifeScale by rememberSaveable { mutableStateOf(live?.setup?.scale ?: 2) }
     var faces by remember { mutableStateOf(live?.setup?.faces ?: emptyList()) }
     fun start(vs: Boolean = vsPhone, tr: Boolean = tricky, n: Int = seats) = BackpackService.pin(Pin.Live(g, Setup(vs, tr, needsIntro(context, g), players = if (g.party || g == LiveGames.EIGHTS || g == LiveGames.SEA_BATTLE) dev.vibribbonee.backpackart.party.PartyHost.players else 1, seats = n.coerceAtMost(g.seats),
-        word = word.takeIf { g == LiveGames.HANGMAN && it.length >= 2 }, faces = if (g == LiveGames.LOOKOUT) faces else emptyList(), scale = lifeScale), System.currentTimeMillis()))
+        word = word.takeIf { g == LiveGames.HANGMAN && it.length >= 2 }, faces = if (g == LiveGames.LOOKOUT) faces else emptyList(), scale = lifeScale,
+        pictures = if (g == LiveGames.PIXEL_GUESS) guessPictures() else emptyList()), System.currentTimeMillis()))
     if (!ready && !playing) Hint(tr(R.string.live_without_backpack))
     Hint(g.hint())
     if (g.party) Hint(tr(R.string.party_game_hint))
@@ -154,3 +155,6 @@ private fun PadButton(symbol: String, name: String, key: GameKey, repeat: Boolea
 
 private const val HOLD_MS = 280L
 private const val REPEAT_MS = 110L
+
+/** Emoji to guess in Pixel guess, drawn as big as the backpack. */
+private fun guessPictures() = EMOJI.shuffled().take(16).map { dev.vibribbonee.backpackart.image.TextPicture.draw(it, 0xFFFFFF, dev.vibribbonee.backpackart.image.TextEffect.STILL, 64, 64).frames[0].rgb }
