@@ -712,4 +712,5 @@
     <string name="fill_columns">Columns</string>
     <string name="fill_gradient">Gradient</string>
     <string name="text_font">Font</string>
+    <string name="backpack_about">Firmware: %1$s</string>
 </resources>

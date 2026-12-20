@@ -65,6 +65,8 @@ internal fun Panel(status: Status) {
             }
         }
     }
+    // Version and options as the backpack reports them; LOY shows remote keys, car signals, clock and voice pages by these.
+    if (ready.about.isNotEmpty()) Hint(tr(R.string.backpack_about, ready.about.joinToString(" · ")))
 }
 
 @Composable

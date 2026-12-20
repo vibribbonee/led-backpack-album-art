@@ -29,7 +29,7 @@ sealed interface LinkState {
     data object PasswordWrong : LinkState
     /** An LED panel of a [type] nobody has described yet. */
     data class Unknown(val type: Int) : LinkState
-    data class Ready(val width: Int, val height: Int, val brightness: Int, val canHavePassword: Boolean, val on: Boolean = true, /** Quarter turns, or null when it cannot. */ val rotation: Int? = null) : LinkState
+    data class Ready(val width: Int, val height: Int, val brightness: Int, val canHavePassword: Boolean, val on: Boolean = true, /** Quarter turns, or null when it cannot. */ val rotation: Int? = null, /** What it says about itself after hello: version and options, without its id. */ val about: List<String> = emptyList()) : LinkState
 }
 
 class BackpackException(message: String, val code: Int? = null) : IOException(message)
@@ -88,7 +88,7 @@ class BackpackLink(private val context: Context) {
         val info = r.info ?: throw BackpackException("No device info")
         session?.fast = info.any { it.startsWith("HS") }
         val (w, h) = r.size ?: throw BackpackException("No panel size")
-        return LinkState.Ready(w, h, r.brightness ?: 8, "pwd" in info, r.power ?: true, try { request(Packets.getRotation()).rotation } catch (e: BackpackException) { if (e.code == null) throw e; null })
+        return LinkState.Ready(w, h, r.brightness ?: 8, "pwd" in info, r.power ?: true, try { request(Packets.getRotation()).rotation } catch (e: BackpackException) { if (e.code == null) throw e; null }, info.drop(1).filter { it.isNotBlank() })
     }
 
     suspend fun setBrightness(level: Int) {
