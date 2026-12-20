@@ -168,7 +168,9 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
                 val stage by BackpackService.liveStage.collectAsState()
                 GameControls(game, 0, BackpackService::play, BackpackService.liveFrame, BackpackService.liveHands.map { it.getOrNull(0) },
                     BackpackService.liveFeedback.map { it.firstOrNull() }, seats, vsPhone, guest = false)
-                StageLayer(game, stage, vsPhone)
+                val context = LocalContext.current
+                val howTo by remember { dev.vibribbonee.backpackart.SettingsStore.get(context) }.flow.collectAsState()
+                StageLayer(game, stage, vsPhone, howTo.phoneHowTo)
             }
         }
     }
@@ -467,10 +469,13 @@ internal fun Sensing(type: Int, raise: Boolean = false, player: Int = 0, send: (
 
 /** Over the controls: the intro card, the countdown, and confetti at the end. */
 @Composable
-private fun StageLayer(game: LiveGames, stage: Stage, vsPhone: Boolean) {
+private fun StageLayer(game: LiveGames, stage: Stage, vsPhone: Boolean, card: Boolean = true) {
     val context = LocalContext.current
     when (stage.step) {
-        Stage.Step.INTRO -> Box(Modifier.fillMaxSize().background(Color(0xE6101014)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
+        // Without the card, the rules are on the backpack only; it starts by itself, or now with this.
+        Stage.Step.INTRO -> if (!card) Box(Modifier.fillMaxSize().padding(bottom = 24.dp), contentAlignment = Alignment.BottomCenter) {
+            Button({ BackpackService.play(Input.Start) }) { Text(tr(R.string.live_start)) }
+        } else Box(Modifier.fillMaxSize().background(Color(0xE6101014)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
             Card(Modifier.padding(16.dp).fillMaxWidth()) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(game.title(), style = MaterialTheme.typography.headlineSmall)

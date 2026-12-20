@@ -48,7 +48,9 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
 
     override fun input(e: Input, now: Long) {
         val g = game
-        if (g == null) { if (now > introUntil - INTRO_MS + 400 || e == Input.Start) begin(now); return }
+        // Only a deliberate tap skips the rules: tilting or letting go is not one.
+        val tap = e == Input.Start || e is Input.Down || e is Input.Touch || e is Input.Button
+        if (g == null) { if (tap && (now > introUntil - INTRO_MS + 400 || e == Input.Start)) begin(now); return }
         if (e == Input.Start) return
         if (now < countUntil - GO_MS) return
         // After the end, give everyone a moment to see it, then a tap is a new match.

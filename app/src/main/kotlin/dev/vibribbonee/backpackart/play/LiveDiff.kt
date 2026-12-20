@@ -37,4 +37,10 @@ object LiveDiff {
         }
         return out
     }
+
+    /** After a burst from [before] to [now] failed part way: the LEDs it would have changed are not known. */
+    fun unsure(before: IntArray, now: IntArray) = IntArray(before.size) { if (before[it] == now[it]) before[it] else UNKNOWN }
+
+    /** No colour: always differs, so it is always sent again. */
+    private const val UNKNOWN = -1
 }

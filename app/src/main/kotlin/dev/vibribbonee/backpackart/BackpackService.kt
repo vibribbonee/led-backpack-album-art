@@ -425,7 +425,8 @@ class BackpackService : Service() {
                         val ok = link.burst(dev.vibribbonee.backpackart.play.LiveDiff.commands(before, frame))
                         // After a slow burst, carry on from the last whole frame: starting the screen over is even
                         // more to send, and could go round for ever. Only after a few in a row start afresh.
-                        if (ok) { before = frame; failed = 0 } else if (++failed >= 3) { before = null; failed = 0 }
+                        // Part of a failed burst may have arrived: what it changed is not known, so it goes again.
+                        if (ok) { before = frame; failed = 0 } else if (++failed >= 3) { before = null; failed = 0 } else before = before?.let { dev.vibribbonee.backpackart.play.LiveDiff.unsure(it, frame) }
                         if (!ok) delay(500) // let it catch up rather than pile more on
                     } catch (e: CancellationException) { throw e } catch (_: Exception) { entered = false; before = null }
                 }

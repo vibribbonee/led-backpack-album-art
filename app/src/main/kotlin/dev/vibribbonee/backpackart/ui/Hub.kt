@@ -103,6 +103,10 @@ internal fun PlayHub(status: Status, open: (GameChoice) -> Unit) {
             HubTile(g.symbol(), g.title(), g.players(), m, on = (pinned as? dev.vibribbonee.backpackart.Pin.Live)?.game == g) { open(GameChoice.Live(g)) }
         }
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val store = remember { dev.vibribbonee.backpackart.SettingsStore.get(context) }
+    val s by store.flow.collectAsState()
+    Toggle(tr(R.string.how_to_on_phone), tr(R.string.how_to_on_phone_detail), s.phoneHowTo) { on -> store.update { it.copy(phoneHowTo = on) } }
 }
 
 /** A game's own page. */

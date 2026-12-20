@@ -767,4 +767,6 @@
     <string name="text_place_over">Over</string>
     <string name="each_plays">Each saved picture plays</string>
     <string name="play_once">Once</string>
+    <string name="how_to_on_phone">How to play on the phone</string>
+    <string name="how_to_on_phone_detail">The backpack shows it anyway</string>
 </resources>
