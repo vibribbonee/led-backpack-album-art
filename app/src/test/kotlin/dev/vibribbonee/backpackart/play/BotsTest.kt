@@ -118,3 +118,26 @@ class StarSwarmTest {
         assertEquals(-1, g.result())
     }
 }
+
+class HotColdTest {
+    private val pic = List(1) { IntArray(64 * 64) { 0xFFFFFF } }
+
+    @Test fun clearerWhenCloseAndFoundAfterAMoment() {
+        val g = HotCold(Random(1), pic, false, 0)
+        g.input(Input.Near(0.2f), 0); g.tick(10)
+        val far = Screen().also(g::draw).pixels[0] and 0xFF
+        g.input(Input.Near(0.95f), 100); g.tick(200)
+        val near = Screen().also(g::draw).pixels[0] and 0xFF
+        assertTrue(near > far)
+        assertEquals(null, g.result())
+        g.tick(1700)
+        assertEquals(-1, g.result())
+    }
+
+    @Test fun darkKeepsTheBackpackDark() {
+        val g = HotCold(Random(1), pic, true, 0)
+        g.input(Input.Near(0.8f), 0); g.tick(10)
+        assertTrue(Screen().also(g::draw).pixels.all { it == 0 })
+        assertTrue(g.phone().pixels[0] != 0)
+    }
+}

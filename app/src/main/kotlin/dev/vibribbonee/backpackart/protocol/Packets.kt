@@ -65,7 +65,10 @@ object Packets {
         Command(TYPE_SET, bytes(0x36) + length(ids.size + 2) + bytes(mode, index) + ids.map { (it - 1).toByte() }.toByteArray())
 
     fun brightness(level: Int) = set(0x06, 2, 0, level.coerceIn(1, 15))
+    /** Screen on or off for good; this also ends any [screenTimes]. */
     fun power(on: Boolean) = set(0x04, 2, 0, if (on) 1 else 0)
+    /** The screen on from [from] to [to] each day, in minutes after midnight, off the rest; read from LOY's encoder. */
+    fun screenTimes(from: Int, to: Int) = set(0x04, 6, 1, 0x7F, from / 60 % 24, from % 60, to / 60 % 24, to % 60)
     fun getRotation() = get(0x2F, 0)
     /** What the screen does at power-on, and whether a remote works while it is off. Only when hello lists `power`. */
     fun getPowerOn() = get(0x04, 1, 0x80)

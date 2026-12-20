@@ -69,6 +69,17 @@ internal fun Panel(status: Status) {
             Choice(listOf(tr(R.string.off), tr(R.string.on), tr(R.string.power_on_last)), now) { BackpackService.perform(Action.PowerOn(it)) }
         }
     }
+    // Kept on the backpack itself, so it works with the phone away; read back from it on connecting.
+    if (ready.powerOn != null) {
+        val times = ready.screenTimes
+        Toggle(tr(R.string.screen_times), null, times != null) { on -> BackpackService.perform(Action.ScreenTimes(if (on) DEFAULT_ON to DEFAULT_OFF else null)) }
+        if (times != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            fun pick(at: Int, set: (Int) -> Unit) = android.app.TimePickerDialog(context, { _, h, m -> set(h * 60 + m) }, at / 60, at % 60, android.text.format.DateFormat.is24HourFormat(context)).show()
+            OutlinedButton({ pick(times.first) { BackpackService.perform(Action.ScreenTimes(it to times.second)) } }, Modifier.weight(1f)) { Text(tr(R.string.screen_on_at, clock(times.first))) }
+            OutlinedButton({ pick(times.second) { BackpackService.perform(Action.ScreenTimes(times.first to it)) } }, Modifier.weight(1f)) { Text(tr(R.string.screen_off_at, clock(times.second))) }
+        }
+    }
     // Version and options as the backpack reports them; LOY shows remote keys, car signals, clock and voice pages by these.
     if (ready.about.isNotEmpty()) Hint(tr(R.string.backpack_about, ready.about.joinToString(" · ")))
 }
@@ -149,3 +160,7 @@ internal fun Picker(display: String, names: List<String>, hint: String, close: (
         confirmButton = { TextButton(close) { Text(tr(R.string.cancel)) } },
     )
 }
+
+private const val DEFAULT_ON = 7 * 60
+private const val DEFAULT_OFF = 23 * 60
+private fun clock(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)

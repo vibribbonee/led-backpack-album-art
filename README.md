@@ -29,6 +29,7 @@ Android app that shows the cover of the song you are playing on an LED backpack,
   - Lookout: the backpack shows who to find, and your phone shows a moving crowd to find them in. It uses our own pixel creatures, or pictures you choose, which stay on your phone.
   - Across two backpacks: rally (bat and ball, the ball flies from one backpack to the other; each phone runs the ball on its own side) and sea battle (each backpack shows its own sea). A friend's backpack joins in by itself.
   - Star swarm: a space shooter of our own, steered with a thumb stick.
+  - Hot or cold: hide the backpack; a picture fades in as your phone gets closer to it (by its Bluetooth signal), with steadiness, range and "close is here" to tune it.
   - Party games for several phones: whack a mole, shooting range, shake race, raise draw, tile hop (hop tile to tile with a thumb stick; three hops lock a tile), draw together, and colour hunt (photograph something the colour on the backpack).
   - The phone's whole screen becomes the controls; for board games it shows the board under your finger.
 - Four tabs: Now (what is on the backpack), Play (every game, on shelves), Make (saved pictures, text, pictures, drawing, light and the other tools) and Settings.

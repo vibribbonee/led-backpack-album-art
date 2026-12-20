@@ -7,6 +7,9 @@ class Reply(val sno: Int, val error: Int?, val fields: Map<Int, ByteArray>, val 
     val size: Pair<Int, Int>? get() = fields[0x1B]?.takeIf { it.size >= 5 }?.let { it.le16At(1) to it.le16At(3) }
     val brightness: Int? get() = fields[0x06]?.takeIf { it.size == 2 && it.u8(0) == 0 }?.u8(1)
     val power: Boolean? get() = fields[0x04]?.takeIf { it.size == 2 && it.u8(0) == 0 }?.let { it.u8(1) != 0 }
+    /** When the screen is on by itself each day, in minutes after midnight: the first window, if any. */
+    val screenTimes: Pair<Int, Int>? get() = fields[0x04]?.takeIf { it.size >= 6 && it.u8(0) in 1..16 && it.size == 2 + 4 * it.u8(0) }
+        ?.let { (it.u8(2) * 60 + it.u8(3)) to (it.u8(4) * 60 + it.u8(5)) }
     /** Quarter turns. */
     /** Power-on state (0 off, 1 on, 2 as last time) and whether a remote works with the screen off. Read as the set looks; not seen yet. */
     val powerOn: Pair<Int, Boolean>? get() = fields[0x04]?.takeIf { it.size == 3 && it.u8(0) == 0x80 }?.let { it.u8(1) to (it.u8(2) != 0) }

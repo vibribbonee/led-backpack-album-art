@@ -775,4 +775,17 @@
     <string name="live_rally_hint">Stand side by side. The ball flies from backpack to backpack.</string>
     <string name="live_star_swarm">Star swarm</string>
     <string name="live_star_swarm_hint">Steer with the stick. Your ship fires by itself.</string>
+    <string name="screen_times">Screen on at set times</string>
+    <string name="screen_on_at">On %1$s</string>
+    <string name="screen_off_at">Off %1$s</string>
+    <string name="live_hot_cold">Hot or cold</string>
+    <string name="live_hot_cold_hint">Someone hides the backpack. Walk about: the picture gets clearer as you get closer.</string>
+    <string name="hot_hot">Hot!</string>
+    <string name="hot_warm">Warm</string>
+    <string name="hot_cool">Cool</string>
+    <string name="hot_cold">Cold</string>
+    <string name="hot_steady">Steadiness</string>
+    <string name="hot_range">Range</string>
+    <string name="hot_here_is_close">Close is here</string>
+    <string name="hot_dark">Keep the backpack dark</string>
 </resources>

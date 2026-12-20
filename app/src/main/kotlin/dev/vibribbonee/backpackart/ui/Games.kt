@@ -89,7 +89,7 @@ private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boo
     var faces by remember { mutableStateOf(live?.setup?.faces ?: emptyList()) }
     fun start(vs: Boolean = vsPhone, tr: Boolean = tricky, n: Int = seats) = BackpackService.pin(Pin.Live(g, Setup(vs, tr, needsIntro(context, g), players = if (g.party || g == LiveGames.EIGHTS || g == LiveGames.SEA_BATTLE) dev.vibribbonee.backpackart.party.PartyHost.players else 1, seats = n.coerceAtMost(g.seats),
         word = word.takeIf { g == LiveGames.HANGMAN && it.length >= 2 }, faces = if (g == LiveGames.LOOKOUT) faces else emptyList(), scale = lifeScale,
-        pictures = if (g == LiveGames.PIXEL_GUESS) guessPictures() else emptyList()), System.currentTimeMillis()))
+        pictures = if (g == LiveGames.PIXEL_GUESS || g == LiveGames.HOT_COLD) guessPictures() else emptyList()), System.currentTimeMillis()))
     if (!ready && !playing) Hint(tr(R.string.live_without_backpack))
     Hint(g.hint())
     if (g.party) Hint(tr(R.string.party_game_hint))
@@ -106,7 +106,7 @@ private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boo
         Choice(counts.map { "$it" }, counts.indexOf(seats), Modifier) { seats = counts[it]; if (playing) start(n = counts[it]) }
     }
     if (g.canVsPhone) Toggle(tr(R.string.live_vs_phone), null, vsPhone) { setVs(it); if (playing) start(vs = it) }
-    if (g.hasTricks) Toggle(tr(when (g) { LiveGames.SIMON -> R.string.live_simon_hard; LiveGames.MAZE -> R.string.live_maze_hard; LiveGames.CANVAS -> R.string.live_canvas_place; else -> R.string.live_fake_outs }), null, tricky) { setTricky(it); if (playing) start(tr = it) }
+    if (g.hasTricks) Toggle(tr(when (g) { LiveGames.SIMON -> R.string.live_simon_hard; LiveGames.MAZE -> R.string.live_maze_hard; LiveGames.CANVAS -> R.string.live_canvas_place; LiveGames.HOT_COLD -> R.string.hot_dark; else -> R.string.live_fake_outs }), null, tricky) { setTricky(it); if (playing) start(tr = it) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ start() }, Modifier.weight(1f), enabled = ready || playing) { Text(if (playing) tr(R.string.start_over) else tr(R.string.game_play)) }
         if (playing) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }

@@ -26,6 +26,7 @@ object PartyWire {
         is Input.Colour -> "H ${e.rgb and 0xFFFFFF}"
         Input.Start -> "S"
         is Input.Court -> e.line
+        is Input.Near -> null // measured on the phone with the backpack, never sent
     }
 
     /** Back into input for [player]; null for anything else, so an odd line cannot break the game. */

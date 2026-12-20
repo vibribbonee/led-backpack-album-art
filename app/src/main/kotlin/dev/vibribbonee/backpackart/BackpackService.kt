@@ -357,6 +357,7 @@ class BackpackService : Service() {
                 is Action.Power -> link.setPower(a.on)
                 is Action.Rotate -> link.rotate(a.quarters)
                 is Action.PowerOn -> link.setPowerOn(a.state)
+                is Action.ScreenTimes -> link.setScreenTimes(a.between)
                 is Action.UseProgram -> { director.useProgram(a.number); director.forget(); redraw.value++; listPrograms() }
                 is Action.SaveDefault -> {
                     director.saveDefault(a.picture, store.now.gamma)
@@ -411,6 +412,20 @@ class BackpackService : Service() {
             // and a flood of taps changing one mid-frame made it misbehave.
             val turn = kotlinx.coroutines.sync.Mutex()
             launch { for (e in liveInput) turn.withLock { game.input(e, clock()) } }
+            // Hot or cold: how near the backpack is, from its signal, smoothed so one odd reading does not jump.
+            if (pin.game == dev.vibribbonee.backpackart.play.LiveGames.HOT_COLD) launch {
+                var smooth: Float? = null
+                while (true) {
+                    link.rssi()?.let { r ->
+                        val s = store.now
+                        val now = smooth?.let { it + (r - it) * s.hotSteady } ?: r.toFloat()
+                        smooth = now; _signal.value = now.toInt()
+                        val level = ((now - (s.hotNear - s.hotRange)) / s.hotRange).coerceIn(0f, 1f)
+                        turn.withLock { game.input(dev.vibribbonee.backpackart.play.Input.Near(level), clock()) }
+                    }
+                    delay(SIGNAL_MS)
+                }
+            }
             // The backpack gets the newest frame whenever it is ready for one, skipping any it was too slow for:
             // the game, the phone's picture and taps keep their own pace however slow the link is.
             launch {
@@ -522,6 +537,10 @@ class BackpackService : Service() {
         val liveStage: StateFlow<dev.vibribbonee.backpackart.play.Stage> = _liveStage
         /** A game's own picture for the phone. */
         class PhoneFrame(val width: Int, val height: Int, val rgb: IntArray)
+        private val _signal = MutableStateFlow<Int?>(null)
+        /** The backpack's signal while Hot or cold runs, in dBm, smoothed. */
+        val signal: StateFlow<Int?> = _signal
+        private const val SIGNAL_MS = 300L
         private val _livePhone = MutableStateFlow<PhoneFrame?>(null)
         val livePhone: StateFlow<PhoneFrame?> = _livePhone
         private val _livePhones = MutableStateFlow<List<PhoneFrame?>>(emptyList())

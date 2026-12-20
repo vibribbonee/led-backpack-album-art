@@ -41,6 +41,15 @@ internal abstract class GattSession(
     private var gatt: BluetoothGatt? = null
     private var out: BluetoothGattCharacteristic? = null
     private var chunk = 20
+    private val rssiReads = Channel<Int>(Channel.CONFLATED)
+
+    /** How strong the backpack's signal is here, in dBm: about -40 right next to it, -90 far off. Null when busy. */
+    suspend fun rssi(): Int? {
+        val g = gatt ?: return null
+        while (rssiReads.tryReceive().isSuccess) Unit
+        if (!g.readRemoteRssi()) return null
+        return withTimeoutOrNull(1000) { rssiReads.receive() }
+    }
 
     suspend fun open(background: Boolean) {
         val g = device.connectGatt(context, background, this, BluetoothDevice.TRANSPORT_LE)
@@ -145,6 +154,7 @@ internal abstract class GattSession(
         events.trySend(status)
     }
     override fun onServicesDiscovered(g: BluetoothGatt, status: Int) { events.trySend(status) }
+    override fun onReadRemoteRssi(g: BluetoothGatt, rssi: Int, status: Int) { if (status == BluetoothGatt.GATT_SUCCESS) rssiReads.trySend(rssi) }
     override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) { events.trySend(status) }
     override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) { written.trySend(status) }
     override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) = received(value)

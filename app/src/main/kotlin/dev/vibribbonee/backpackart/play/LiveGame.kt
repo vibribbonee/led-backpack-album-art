@@ -17,6 +17,8 @@ sealed interface Input {
     data class Tilt(val x: Float, val y: Float, val player: Int = 0) : Input
     /** A shake of a player's phone, in m/s² above still. */
     data class Shake(val player: Int, val amount: Float) : Input
+    /** How close the phone is to the backpack, from its Bluetooth signal: 0 far, 1 right by it. */
+    data class Near(val level: Float) : Input
     /** A line from another phone's half of a game played across backpacks. */
     data class Court(val line: String) : Input
     /** A colour a player photographed, as 0xRRGGBB. */
@@ -31,7 +33,7 @@ sealed interface Input {
  * keyboard: [Input.Button] 0 to 25 for A to Z, [KEY_BACK] and [KEY_ENTER]. [CROWD] shows the game's own phone picture
  * and sends taps on it as [Input.Touch]. [PHOTO] takes a picture and sends its colour.
  */
-enum class Controls { HALVES, TOUCH, STEER, COLOURS, AIM, TILT, STICK, SHAKE, RAISE, DRAW, LETTERS, CROWD, PHOTO, CARDS, SAND }
+enum class Controls { HALVES, TOUCH, STEER, COLOURS, AIM, TILT, STICK, SHAKE, RAISE, DRAW, LETTERS, CROWD, PHOTO, CARDS, SAND, SIGNAL }
 
 const val KEY_BACK = 26
 const val KEY_ENTER = 27
@@ -101,6 +103,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     SIMON(Controls.COLOURS, "SIMON SAYS", listOf("WATCH THE", "COLOURS THEN", "REPEAT THEM"), hasTricks = true, tricksOn = false, make = { r, s, t -> Simon(r, false, t, hard = s.tricky) }),
     COLOUR_WORDS(Controls.COLOURS, "COLOUR WORDS", listOf("PRESS THE INK", "COLOUR", "NOT THE WORD"), make = { r, _, t -> Simon(r, true, t) }),
     TARGETS(Controls.AIM, "TARGETS", listOf("POINT THE PHONE", "TO AIM", "TAP TO SHOOT"), make = { r, _, t -> Targets(r, t) }),
+    HOT_COLD(Controls.SIGNAL, "HOT OR COLD", listOf("HIDE ME. THEN", "WALK ABOUT: I", "GET CLEARER"), make = { r, s, t -> HotCold(r, s.pictures, s.tricky, t) }, hasTricks = true, tricksOn = false),
     STAR_SWARM(Controls.STICK, "STAR SWARM", listOf("STEER WITH THE", "STICK. YOU FIRE", "BY YOURSELF"), make = { r, _, t -> StarSwarm(r, t) }),
     MAZE(Controls.TILT, "MAZE", listOf("TILT THE PHONE", "TO ROLL", "FIND THE EXIT"), hasTricks = true, tricksOn = false, make = { r, s, t -> Maze(r, t, hard = s.tricky) }),
     REVERSI(Controls.TOUCH, "REVERSI", listOf("FLIP DISCS", "BETWEEN YOURS", "MOST WINS"), canVsPhone = true, grid = TapGrid(8, 8, 8), make = { r, s, _ -> Reversi(r, s.vsPhone) }),

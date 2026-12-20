@@ -22,7 +22,6 @@ The owner wants this app to replace LOY SPACE and LOY PLAY completely, so this l
 Everything is drawn on the phone and sent as a picture, so these mostly need a screen each. From reading every page of LOY SPACE 1.2.19 and LOY PLAY 1.7.15 (December 2026); the bytes are in PROTOCOL.md.
 
 - A visualiser that follows the music. The backpack accepts levels and draws them itself (`ani_num` type 4). Levels can come from the phone's own sound, or the microphone for songs playing nearby; a BPM alone does not say when the beat falls
-- Screen on/off times (LOY PLAY "Power settings") as an option, off by default. Before building: read LOY PLAY's page again (phone plugged in) for whether a window means on or off, and how to clear one
 - Remote: pair (long-press a key), choose what each key does (a picture, a number of plays or seconds, brightness, next, screen, day/night). The owner's backpack came without one
 - Signal wires: pair the wired box ("connect the line and press the brake"); our signs already go to programs 67–71
 - Combination: more layouts and text zones (we have picture with text below or over, halves and quarters)
