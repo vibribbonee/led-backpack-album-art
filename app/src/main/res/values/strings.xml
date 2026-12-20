@@ -740,4 +740,6 @@
     <string name="speed_normal">Normal</string>
     <string name="speed_fast">Fast</string>
     <string name="favourite">Favourite</string>
+    <string name="search_keep_n">Add %1$d to library</string>
+    <string name="search_kept">%1$d added to library</string>
 </resources>

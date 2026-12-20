@@ -7,6 +7,9 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import dev.vibribbonee.backpackart.image.Pictures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -68,13 +71,16 @@ private object Searched {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PictureSearchCard(s: Settings, store: SettingsStore, close: () -> Unit, picked: (Uri) -> Unit) {
+internal fun PictureSearchCard(s: Settings, store: SettingsStore, size: Pair<Int, Int>, close: () -> Unit, picked: (Uri) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val q = Searched
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var looking by remember { mutableStateOf<Found?>(null) }
+    // Long-press picks several, to keep them all in the library at once.
+    var chosen by remember { mutableStateOf(emptyList<Found>()) }
+    var keeping by remember { mutableStateOf(false) }
     val loy = remember(s.loyGuest) {
         s.loyGuest.takeIf { it.isNotEmpty() }?.let { g -> q.loy?.takeIf { q.loy?.guest == g } ?: LoyLibrary(g).also { q.loy = it; q.categories = null; q.category = null } }
     }
@@ -148,8 +154,21 @@ internal fun PictureSearchCard(s: Settings, store: SettingsStore, close: () -> U
             if (q.done && q.results.isEmpty() && !busy && problem == null) Hint(tr(R.string.giphy_nothing_found))
             if (q.results.isNotEmpty()) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (f in q.results) key(f.id + f.file) { Tile(f) { looking = f } }
+                    for (f in q.results) key(f.id + f.file) {
+                        fun pick() { chosen = if (f in chosen) chosen - f else chosen + f }
+                        Tile(f, f in chosen, ::pick) { if (chosen.isEmpty()) looking = f else pick() }
+                    }
                 }
+                if (chosen.isNotEmpty()) Button({
+                    val these = chosen; keeping = true
+                    scope.launch {
+                        val pictures = Pictures(size.first, size.second, s.crop, s.scaling, s.autoContrast)
+                        val library = dev.vibribbonee.backpackart.Library.get(context)
+                        withContext(Dispatchers.IO) { for (f in these) runCatching { pictures.decode(PictureSearch.download(f.file))?.let(library::add) } }
+                        chosen = emptyList(); keeping = false
+                        android.widget.Toast.makeText(context, tr(R.string.search_kept, these.size), android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }, Modifier.fillMaxWidth(), enabled = !keeping) { Text(tr(R.string.search_keep_n, chosen.size)) }
                 if (q.more) OutlinedButton({
                     val c = q.category
                     if (q.source == Source.LOY && c != null) loy?.let { l -> run(q.page + 1) { l.page(c, q.page + 1) } } else search(q.page + 1)
@@ -200,10 +219,13 @@ private fun Preview(f: Found, back: () -> Unit, use: (ByteArray) -> Unit) = Dial
 
 /** A still from the result, fetched when it comes into view; moving ones play too. */
 @Composable
-private fun Tile(f: Found, look: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun Tile(f: Found, chosen: Boolean, pick: () -> Unit, look: () -> Unit) {
     val bytes by produceState<ByteArray?>(null, f.still) { value = withContext(Dispatchers.IO) { runCatching { PictureSearch.still(f.still) }.getOrNull() } }
     Box(
-        Modifier.size(96.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClickLabel = f.title, onClick = look),
+        Modifier.size(96.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(3.dp, if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(8.dp))
+            .combinedClickable(onClickLabel = f.title, onLongClick = pick, onClick = look),
         contentAlignment = Alignment.Center,
     ) {
         bytes?.let { Moving(it, Modifier.fillMaxSize()) } ?: CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)

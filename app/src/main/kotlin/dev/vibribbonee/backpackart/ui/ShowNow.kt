@@ -325,7 +325,7 @@ private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
         uri = android.net.Uri.fromFile(f).buildUpon().appendQueryParameter("t", "${System.currentTimeMillis()}").build(); made = null; unreadable = false
     }
     OutlinedButton({ runCatching { snap.launch(null) }.onFailure { unreadable = true } }, Modifier.fillMaxWidth()) { Text(tr(R.string.take_photo)) }
-    if (searching) PictureSearchCard(s, store, { searching = false }) { found -> uri = found; made = null; unreadable = false; searching = false }
+    if (searching) PictureSearchCard(s, store, size, { searching = false }) { found -> uri = found; made = null; unreadable = false; searching = false }
     else OutlinedButton({ searching = true }, Modifier.fillMaxWidth()) { Text(tr(R.string.search_giphy)) }
     if (unreadable) Hint(tr(R.string.that_file_could_not_be_read_try_another))
     if (p?.animated == true) SlowHint()
