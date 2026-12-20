@@ -54,5 +54,39 @@ internal fun MusicApps(s: Settings, store: SettingsStore) {
         Toggle(tr(R.string.songs_playing_nearby), tr(R.string.for_pixel_phones_with_now_playing_reads), s.nearby) { on -> store.update { it.copy(nearby = on) } }
         NearbyHidden(s)
         Toggle(tr(R.string.casting_on_your_wi_fi), tr(R.string.shows_what_google_cast_speakers_and_tvs), s.cast) { on -> store.update { it.copy(cast = on) } }
+
+        Spacer(Modifier.height(8.dp))
+        Heading(tr(R.string.flash_heading))
+        Hint(tr(R.string.flash_hint))
+        val chosen = remember(s.flashApps) { s.flashApps.mapNotNull { id -> NowPlayingListener.label(context, id)?.let { id to it } }.sortedBy { it.second.lowercase() } }
+        for ((id, label) in chosen) key(id) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f))
+                TextButton({ store.update { it.copy(flashApps = it.flashApps - id) } }) { Text(tr(R.string.remove)) }
+            }
+        }
+        var picking by remember { mutableStateOf(false) }
+        OutlinedButton({ picking = true }, Modifier.fillMaxWidth()) { Text(tr(R.string.flash_add)) }
+        if (picking) {
+            val all = remember {
+                val pm = context.packageManager
+                pm.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0)
+                    .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }.distinctBy { it.first }
+                    .filter { it.first != context.packageName }.sortedBy { it.second.lowercase() }
+            }
+            androidx.compose.material3.AlertDialog({ picking = false }, confirmButton = { TextButton({ picking = false }) { Text(tr(R.string.done)) } },
+                title = { Text(tr(R.string.flash_add)) },
+                text = {
+                    androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                        items(all.size) { i ->
+                            val (id, label) = all[i]
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(id in s.flashApps, { on -> store.update { it.copy(flashApps = if (on) it.flashApps + id else it.flashApps - id) } })
+                                Text(label)
+                            }
+                        }
+                    }
+                })
+        }
     }
 }

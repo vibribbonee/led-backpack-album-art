@@ -68,6 +68,9 @@ fun choosePlayer(players: List<Player>, settings: Settings): Int? {
  * Android only lets an app see other apps' players while it has notification access. It is used
  * for [MediaSessionManager], and when the user asks for it, for the one notification that names songs playing [Nearby].
  */
+private const val FLASH_MS = 3000L
+private const val FLASH_GAP_MS = 10_000L
+
 class NowPlayingListener : NotificationListenerService() {
     private val handler = Handler(Looper.getMainLooper())
     private val controllers = ArrayList<Pair<MediaController, MediaController.Callback>>()
@@ -109,6 +112,7 @@ class NowPlayingListener : NotificationListenerService() {
     // Android hands over every silent notification. All but the one from Now Playing are dropped unread.
     override fun onNotificationPosted(n: StatusBarNotification?) {
         if (n != null) _hidden.value = false
+        if (n != null && n.packageName in store.now.flashApps && !n.isOngoing && n.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0) flash(n.packageName)
         if (n == null || !store.now.nearby || !Nearby.isSong(n.packageName, n.notification.channelId)) return
         Nearby.heard(n.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(), Nearby.format(this))
         forgetNearby?.cancel()
@@ -116,6 +120,27 @@ class NowPlayingListener : NotificationListenerService() {
         forgetNearby = scope?.launch { delay(Nearby.KEEP_MS); Nearby.clear() }
     }
     private var forgetNearby: Job? = null
+    private val flashed = HashMap<String, Long>()
+
+    /** The app's icon on the backpack for [FLASH_MS], at most once in [FLASH_GAP_MS] per app; not over a game. */
+    private fun flash(app: String) {
+        val now = System.currentTimeMillis()
+        if (now - (flashed[app] ?: 0) < FLASH_GAP_MS) return
+        val before = BackpackService.pinned.value
+        if (before is Pin.Game || before is Pin.Live) return
+        val ready = BackpackService.status.value.link as? dev.vibribbonee.backpackart.ble.LinkState.Ready ?: return
+        flashed[app] = now
+        scope?.launch {
+            val icon = runCatching { packageManager.getApplicationIcon(app) }.getOrNull() ?: return@launch
+            val size = minOf(ready.width, ready.height) * 3 / 4
+            val bmp = android.graphics.Bitmap.createBitmap(ready.width, ready.height, android.graphics.Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(bmp).also { c -> icon.setBounds((ready.width - size) / 2, (ready.height - size) / 2, (ready.width + size) / 2, (ready.height + size) / 2); icon.draw(c) }
+            val pin = Pin.Picture(dev.vibribbonee.backpackart.image.Pictures(ready.width, ready.height, false, dev.vibribbonee.backpackart.image.Scaling.SMOOTH).still(bmp))
+            BackpackService.pin(pin)
+            delay(FLASH_MS)
+            if (BackpackService.pinned.value === pin) BackpackService.pin(before)
+        }
+    }
 
     private fun watch(list: List<MediaController>) {
         controllers.forEach { (c, cb) -> c.unregisterCallback(cb) }

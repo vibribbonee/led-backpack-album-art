@@ -748,4 +748,8 @@
     <string name="live_chairs_hint">When it stops, tap a lit chair</string>
     <string name="sun_follow">With sunrise and sunset</string>
     <string name="sun_no_place">Location unknown</string>
+    <string name="flash_heading">Notification flashes</string>
+    <string name="flash_hint">The app\'s icon for 3 s. Never the message.</string>
+    <string name="flash_add">Choose apps</string>
+    <string name="done">Done</string>
 </resources>

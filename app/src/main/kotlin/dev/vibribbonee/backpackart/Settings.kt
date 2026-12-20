@@ -52,6 +52,8 @@ data class Settings(
     val coverSlots: List<Int> = emptyList(),
     /** Package names of apps that have played something, so the user can pick from them. */
     val seenApps: Set<String> = emptySet(),
+    /** Apps whose notifications briefly show their icon on the backpack. Never the message itself. */
+    val flashApps: Set<String> = emptySet(),
     /** The user's answer per app. One in neither set has not been answered yet; [newAppsOn] decides for those. */
     val allowedApps: Set<String> = emptySet(),
     val ignoredApps: Set<String> = emptySet(),
@@ -145,6 +147,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             slotOnShow = prefs.getInt("slotOnShow", d.slotOnShow),
             coverSlots = prefs.getString("coverSlots", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() },
             seenApps = prefs.getStringSet("seenApps", null).orEmpty().toSet(),
+            flashApps = prefs.getStringSet("flashApps", null).orEmpty().toSet(),
             allowedApps = prefs.getStringSet("allowedApps", null).orEmpty().toSet(),
             nearby = prefs.getBoolean("nearby", d.nearby),
             cast = prefs.getBoolean("cast", d.cast),
@@ -184,7 +187,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             putString("lastFmKey", s.lastFmKey); putString("giphyKey", s.giphyKey); putString("klipyKey", s.klipyKey); putBoolean("pictureSearch", s.pictureSearch); putString("loyGuest", s.loyGuest); putBoolean("spareStorage", s.spareStorage); putInt("storageWrites", s.storageWrites); putInt("defaultSlot", s.defaultSlot ?: 0)
             putString("normalPlayback", s.normalPlayback); putInt("slotOnShow", s.slotOnShow)
             putString("coverSlots", s.coverSlots.joinToString(","))
-            putStringSet("seenApps", s.seenApps); putStringSet("ignoredApps", s.ignoredApps)
+            putStringSet("seenApps", s.seenApps); putStringSet("flashApps", s.flashApps); putStringSet("ignoredApps", s.ignoredApps)
             putBoolean("nearby", s.nearby); putBoolean("cast", s.cast); putBoolean("autoContrast", s.autoContrast)
             putBoolean("clockWhenIdle", s.clockWhenIdle); putInt("clockColour", s.clockColour); putBoolean("clockDate", s.clockDate)
             putBoolean("smoothCovers", s.smoothCovers); putBoolean("dayOn", s.dayOn)
