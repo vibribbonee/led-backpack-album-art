@@ -207,8 +207,12 @@ object PartyHost {
     private suspend fun CoroutineScope.tell() {
         var lastFrame: IntArray? = null
         var frameAt = 0L
+        // What each player's own phone and backpack were last sent, so only changes go out.
+        val sentPhone = HashMap<Int, Int>(); val sentOwn = HashMap<Int, Int>()
+        var sentFor: Any? = null
         while (isActive) {
             val live = BackpackService.pinned.value as? Pin.Live
+            if (live !== sentFor) { sentFor = live; sentPhone.clear(); sentOwn.clear() } // a new game: send all again
             // The picture too, when it changed, up to seven times a second: for drawing, boards, and guests
             // showing the game on a backpack of their own.
             val frame = BackpackService.liveFrame.value
@@ -222,6 +226,15 @@ object PartyHost {
                     send(g, News2.Players(count), News2.Game(live?.game?.name), News2.At(stage), News2.Doing(feedback.getOrNull(g.player)))
                     BackpackService.liveHands.value.getOrNull(g.player)?.let { send(g, News2.Cards(it)) }
                     if (sendFrame) send(g, News2.Frame(frame!!))
+                    // Pictures of the player's own, for games where each has their own phone or backpack.
+                    BackpackService.livePhones.value.getOrNull(g.player)?.let { p ->
+                        val h = p.rgb.contentHashCode()
+                        if (sentPhone[g.player] != h) { sentPhone[g.player] = h; send(g, News2.Phone(p.width, p.height, p.rgb)) }
+                    }
+                    BackpackService.liveOwn.value.getOrNull(g.player)?.let {
+                        val h = it.contentHashCode()
+                        if (sentOwn[g.player] != h) { sentOwn[g.player] = h; send(g, News2.Own(it)) }
+                    }
                 }
             }
             forgetQuietWeb()

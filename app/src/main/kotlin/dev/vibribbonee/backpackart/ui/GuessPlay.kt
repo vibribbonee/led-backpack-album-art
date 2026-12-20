@@ -85,9 +85,8 @@ private fun Key(modifier: Modifier, label: String, colour: Color, press: () -> U
 
 /** The game's own picture over the phone, tapped where you see it. */
 @Composable
-internal fun Crowd(send: (Input) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    val frame by BackpackService.livePhone.collectAsState()
-    val f = frame ?: return@BoxWithConstraints
+internal fun Crowd(f: BackpackService.Companion.PhoneFrame?, player: Int, send: (Input) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    f ?: return@BoxWithConstraints
     val ratio = f.width.toFloat() / f.height
     val w = minOf(maxWidth, maxHeight * ratio)
     val picture = remember(f) { frameImage(f.rgb, f.width, f.height)!! }
@@ -96,7 +95,7 @@ internal fun Crowd(send: (Input) -> Unit) = BoxWithConstraints(Modifier.fillMaxS
         awaitEachGesture {
             val p = awaitFirstDown().position
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            send(Input.Touch((p.x / size.width * f.width).toInt(), (p.y / size.height * f.height).toInt()))
+            send(Input.Touch((p.x / size.width * f.width).toInt(), (p.y / size.height * f.height).toInt(), player))
         }
     }, contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None)
 }

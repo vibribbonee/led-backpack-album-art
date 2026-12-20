@@ -56,7 +56,14 @@ object PartyWire {
         data class Cards(val hand: dev.vibribbonee.backpackart.play.Hand?) : News2
         /** What the backpack shows, so a joined phone can draw on it. */
         class Frame(val rgb: IntArray) : News2
+        /** The player's own phone picture. */
+        class Phone(val width: Int, val height: Int, val rgb: IntArray) : News2
+        /** What the player's own backpack shows, if it has one. */
+        class Own(val rgb: IntArray) : News2
     }
+
+    private fun pack(rgb: IntArray) = java.util.Base64.getEncoder().encodeToString(ByteArray(rgb.size * 3) { i -> (rgb[i / 3] shr (16 - 8 * (i % 3))).toByte() })
+    private fun unpack(s: String) = java.util.Base64.getDecoder().decode(s).let { b -> IntArray(b.size / 3) { i -> (b[i * 3].toInt() and 255 shl 16) or (b[i * 3 + 1].toInt() and 255 shl 8) or (b[i * 3 + 2].toInt() and 255) } }
 
     fun encode(n: News2): String = when (n) {
         is News2.You -> "Y ${n.player}"
@@ -65,7 +72,9 @@ object PartyWire {
         is News2.Doing -> n.feedback?.let { "F ${it.score} ${it.news.name}" } ?: "F -"
         is News2.Players -> "N ${n.count}"
         is News2.Cards -> n.hand?.let { h -> "R ${h.turn} ${b(h.shown)} ${b(h.myTurn)} ${b(h.choosing)} " + (h.cards.zip(h.playable).joinToString(",") { (c, p) -> "$c:${b(p)}" }.ifEmpty { "-" }) + " ${h.top} ${h.colour}" } ?: "R -"
-        is News2.Frame -> "C " + java.util.Base64.getEncoder().encodeToString(ByteArray(n.rgb.size * 3) { i -> (n.rgb[i / 3] shr (16 - 8 * (i % 3))).toByte() })
+        is News2.Frame -> "C " + pack(n.rgb)
+        is News2.Phone -> "P ${n.width} ${n.height} " + pack(n.rgb)
+        is News2.Own -> "O " + pack(n.rgb)
     }
 
     fun decode(line: String): News2? {
@@ -81,7 +90,9 @@ object PartyWire {
                     if (w[5] == "-") emptyList() else w[5].split(',').map { it.substringBefore(':').toInt() },
                     if (w[5] == "-") emptyList() else w[5].split(',').map { it.substringAfter(':') == "1" },
                     w[3] == "1", w[4] == "1", w[1].toInt(), w[2] == "1", w.getOrNull(6)?.toIntOrNull() ?: -1, w.getOrNull(7)?.toIntOrNull() ?: -1))
-                "C" -> java.util.Base64.getDecoder().decode(w[1]).let { b -> News2.Frame(IntArray(b.size / 3) { i -> (b[i * 3].toInt() and 255 shl 16) or (b[i * 3 + 1].toInt() and 255 shl 8) or (b[i * 3 + 2].toInt() and 255) }) }
+                "C" -> News2.Frame(unpack(w[1]))
+                "P" -> { val pw = w[1].toInt(); val ph = w[2].toInt(); require(pw in 1..128 && ph in 1..256); unpack(w[3]).let { require(it.size == pw * ph); News2.Phone(pw, ph, it) } }
+                "O" -> News2.Own(unpack(w[1]))
                 else -> null
             }
         }.getOrNull()

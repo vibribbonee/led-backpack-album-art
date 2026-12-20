@@ -185,7 +185,8 @@ private fun MirrorSwitch() {
     val pinned by BackpackService.pinned.collectAsState()
     val on = (pinned as? Pin.Live)?.game == LiveGames.MIRROR
     if (status.link !is dev.vibribbonee.backpackart.ble.LinkState.Ready && !on) return
-    if (on) LaunchedEffect(Unit) { PartyGuest.frame.collect { MirrorSource.frame = it } }
+    // The guest's own picture when the game gives one (each their own sea), else the host's backpack.
+    if (on) LaunchedEffect(Unit) { kotlinx.coroutines.flow.combine(PartyGuest.frame, PartyGuest.own) { f, o -> o ?: f }.collect { MirrorSource.frame = it } }
     DisposableEffect(Unit) { onDispose { if ((BackpackService.pinned.value as? Pin.Live)?.game == LiveGames.MIRROR) BackpackService.pin(null) } }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(tr(R.string.party_mirror), Modifier.weight(1f))

@@ -1,5 +1,6 @@
 package dev.vibribbonee.backpackart.party
 
+import dev.vibribbonee.backpackart.BackpackService
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -43,6 +44,12 @@ object PartyGuest {
     val feedback: StateFlow<Feedback?> = _feedback
     private val _frame = MutableStateFlow<IntArray?>(null)
     val frame: StateFlow<IntArray?> = _frame
+    private val _phone = MutableStateFlow<BackpackService.Companion.PhoneFrame?>(null)
+    /** This player's own phone picture, in games where everyone has one. */
+    val phone: StateFlow<BackpackService.Companion.PhoneFrame?> = _phone
+    private val _own = MutableStateFlow<IntArray?>(null)
+    /** What this player's own backpack should show, when it is not the main picture. */
+    val own: StateFlow<IntArray?> = _own
     private val _hand = MutableStateFlow<dev.vibribbonee.backpackart.play.Hand?>(null)
     /** This player's cards, in card games. */
     val hand: StateFlow<dev.vibribbonee.backpackart.play.Hand?> = _hand
@@ -114,7 +121,9 @@ object PartyGuest {
                     if (line == "FULL") { _state.value = State.FULL; return@launch }
                     when (val n = PartyWire.decode(line)) {
                         is News2.You -> { _player.value = n.player; _state.value = State.JOINED }
-                        is News2.Game -> _game.value = n.name
+                        is News2.Game -> { if (n.name != _game.value) { _phone.value = null; _own.value = null }; _game.value = n.name }
+                        is News2.Phone -> _phone.value = BackpackService.Companion.PhoneFrame(n.width, n.height, n.rgb)
+                        is News2.Own -> if (n.rgb.size == 64 * 64) _own.value = n.rgb
                         is News2.At -> _stage.value = n.stage
                         is News2.Doing -> _feedback.value = n.feedback
                         is News2.Players -> _players.value = n.count

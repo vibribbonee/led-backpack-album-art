@@ -418,6 +418,8 @@ class BackpackService : Service() {
                     _liveFeedback.value = List(dev.vibribbonee.backpackart.play.Staged.MAX_PLAYERS) { game.feedback(it) }
                     _liveStage.value = game.stage
                     _livePhone.value = game.phone()?.let { PhoneFrame(it.width, it.height, it.pixels.copyOf()) }
+                    _livePhones.value = List(dev.vibribbonee.backpackart.play.Staged.MAX_PLAYERS) { p -> if (p == 0) _livePhone.value else game.phone(p)?.let { PhoneFrame(it.width, it.height, it.pixels.copyOf()) } }
+                    _liveOwn.value = List(dev.vibribbonee.backpackart.play.Staged.MAX_PLAYERS) { p -> game.backpack(p)?.pixels?.copyOf() }
                     _liveKeys.value = game.keys()
                     _liveHands.value = List(dev.vibribbonee.backpackart.play.Staged.MAX_PLAYERS) { game.hand(it) }
                 }
@@ -501,6 +503,12 @@ class BackpackService : Service() {
         class PhoneFrame(val width: Int, val height: Int, val rgb: IntArray)
         private val _livePhone = MutableStateFlow<PhoneFrame?>(null)
         val livePhone: StateFlow<PhoneFrame?> = _livePhone
+        private val _livePhones = MutableStateFlow<List<PhoneFrame?>>(emptyList())
+        /** Each player's own phone picture, for joined phones. */
+        val livePhones: StateFlow<List<PhoneFrame?>> = _livePhones
+        private val _liveOwn = MutableStateFlow<List<IntArray?>>(emptyList())
+        /** What each player's own backpack shows, when not the main picture. */
+        val liveOwn: StateFlow<List<IntArray?>> = _liveOwn
         private val _liveKeys = MutableStateFlow<IntArray?>(null)
         /** For keyboard games, each letter's colour. */
         val liveKeys: StateFlow<IntArray?> = _liveKeys

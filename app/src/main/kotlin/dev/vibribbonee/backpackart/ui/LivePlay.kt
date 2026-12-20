@@ -197,11 +197,15 @@ internal fun GameControls(
         Controls.TOUCH -> if (!guest || game.party) Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass, player, send) else HostPlays()
         // A joined phone in a duel is the second player, one big button.
         Controls.HALVES -> if (!guest) Halves(seats) else if (player == 1) HoldPad(m, colour) { down -> send(if (down) Input.Down(player) else Input.Up(player)) } else HostPlays()
+        Controls.CROWD -> {
+            // The host's phone, or a joined one when the game gives each player a picture of their own.
+            val f by (if (guest) dev.vibribbonee.backpackart.party.PartyGuest.phone else BackpackService.livePhone).collectAsState()
+            if (guest && f == null) HostPlays() else Crowd(f, player, send)
+        }
         else -> if (guest) HostPlays() else when (game.controls) {
             Controls.STEER -> Steer(if (vsPhone) 1 else seats)
             Controls.COLOURS -> ColourPad(edit = game == LiveGames.CODE_BREAKER)
             Controls.LETTERS -> Keyboard(0, enter = game == LiveGames.WORD_GUESS, send = send)
-            Controls.CROWD -> Crowd(send)
             Controls.SAND -> { val f by frames.collectAsState(null); SandPad(f, send) }
             else -> {}
         }

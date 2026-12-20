@@ -45,6 +45,10 @@ abstract class LiveGame(protected val random: Random) {
     open fun result(): Int? = null
     /** A picture of the game's own for the phone, for games where the phone shows something the backpack does not. */
     open fun phone(): Screen? = null
+    /** The picture for [player]'s own phone, when each player has one (party mode). */
+    open fun phone(player: Int): Screen? = if (player == 0) phone() else null
+    /** What [player]'s own backpack should show, when it differs from the main one (two backpacks in party mode). */
+    open fun backpack(player: Int): Screen? = null
     /** For keyboard games: a colour for each letter A to Z, 0 for not tried yet. */
     open fun keys(): IntArray? = null
     /** For card games: what [player]'s phone shows of their own hand. */
@@ -117,7 +121,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     SLIDING_PUZZLE(Controls.CROWD, "SLIDING PUZZLE", listOf("SLIDE THE TILES", "TO MAKE THE", "PICTURE"), make = { r, _, _ -> SlidingPuzzle(r) }),
     /** A live light effect from the Light page; not in the games list. */
     EFFECT(Controls.CROWD, "LIGHT", listOf("", "", ""), hidden = true, make = { r, s, t -> Effect.entries[s.effect.coerceIn(0, Effect.entries.size - 1)].make(r, s.colour, t) }),
-    SEA_BATTLE(Controls.CROWD, "SEA BATTLE", listOf("HIDE YOUR SHIPS", "ON THE PHONE", "SINK ALL THEIRS"), canVsPhone = true, make = { r, s, t -> SeaBattle(r, s.vsPhone, t) }),
+    SEA_BATTLE(Controls.CROWD, "SEA BATTLE", listOf("HIDE YOUR SHIPS", "ON THE PHONE", "SINK ALL THEIRS"), canVsPhone = true, make = { r, s, t -> SeaBattle(r, s.vsPhone, t, apart = !s.vsPhone && s.players >= 2) }),
     /** A party guest's own backpack showing the host's game; not in the games list. */
     MIRROR(Controls.CROWD, "MIRROR", listOf("", "", ""), hidden = true, make = { r, _, _ -> Mirror(r) }),
     /** Bike signs from Make; not in the games list. */

@@ -87,7 +87,7 @@ private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boo
     var word by remember { mutableStateOf("") }
     var lifeScale by rememberSaveable { mutableStateOf(live?.setup?.scale ?: 2) }
     var faces by remember { mutableStateOf(live?.setup?.faces ?: emptyList()) }
-    fun start(vs: Boolean = vsPhone, tr: Boolean = tricky, n: Int = seats) = BackpackService.pin(Pin.Live(g, Setup(vs, tr, needsIntro(context, g), players = if (g.party || g == LiveGames.EIGHTS) dev.vibribbonee.backpackart.party.PartyHost.players else 1, seats = n.coerceAtMost(g.seats),
+    fun start(vs: Boolean = vsPhone, tr: Boolean = tricky, n: Int = seats) = BackpackService.pin(Pin.Live(g, Setup(vs, tr, needsIntro(context, g), players = if (g.party || g == LiveGames.EIGHTS || g == LiveGames.SEA_BATTLE) dev.vibribbonee.backpackart.party.PartyHost.players else 1, seats = n.coerceAtMost(g.seats),
         word = word.takeIf { g == LiveGames.HANGMAN && it.length >= 2 }, faces = if (g == LiveGames.LOOKOUT) faces else emptyList(), scale = lifeScale), System.currentTimeMillis()))
     Hint(g.hint())
     if (g.party) Hint(tr(R.string.party_game_hint))
