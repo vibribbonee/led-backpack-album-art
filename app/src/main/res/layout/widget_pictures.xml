@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center" android:padding="6dp"
+    android:background="@drawable/widget_background">
+    <ImageView android:id="@+id/widget_0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:scaleType="fitCenter" android:contentDescription="@string/your_picture" android:visibility="gone" />
+    <ImageView android:id="@+id/widget_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:scaleType="fitCenter" android:contentDescription="@string/your_picture" android:visibility="gone" />
+    <ImageView android:id="@+id/widget_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:scaleType="fitCenter" android:contentDescription="@string/your_picture" android:visibility="gone" />
+    <ImageView android:id="@+id/widget_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:scaleType="fitCenter" android:contentDescription="@string/your_picture" android:visibility="gone" />
+    <TextView android:id="@+id/widget_music" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_margin="3dp" android:paddingHorizontal="10dp"
+        android:gravity="center" android:text="♪" android:textSize="24sp" android:textColor="#FFFFFF" android:contentDescription="@string/back_to_album_art" />
+</LinearLayout>

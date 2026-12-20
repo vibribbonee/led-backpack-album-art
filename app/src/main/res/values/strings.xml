@@ -694,4 +694,6 @@
     <string name="effect_words">Words</string>
     <string name="text_background">Background</string>
     <string name="black">Black</string>
+    <string name="widget_name">Backpack pictures</string>
+    <string name="widget_about">Your newest library pictures, one tap to show</string>
 </resources>

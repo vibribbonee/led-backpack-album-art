@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 
 /** Pictures the user made or picked and wants to use again. They stay on the phone and need no room on the backpack. */
-class Library private constructor(context: Context) {
+class Library private constructor(private val context: Context) {
     private val dir = File(context.filesDir, "library").apply { mkdirs() }
     private val _files = MutableStateFlow(list())
     /** Newest first. */
@@ -23,13 +23,14 @@ class Library private constructor(context: Context) {
         if (_files.value.any { runCatching { File(dir, it).readBytes().contentEquals(data) }.getOrDefault(false) }) return
         File(dir, System.currentTimeMillis().toString()).writeBytes(data)
         _files.value = list()
+        PictureWidget.update(context)
     }
 
     fun read(file: String, width: Int, height: Int): PanelPicture? =
         runCatching { File(dir, file).readBytes() }.getOrNull()?.let { Pictures(width, height, false, Scaling.PIXEL).decode(it) }
 
     @Synchronized
-    fun remove(file: String) { File(dir, file).delete(); _files.value = list() }
+    fun remove(file: String) { File(dir, file).delete(); _files.value = list(); PictureWidget.update(context) }
 
     companion object {
         @Volatile private var instance: Library? = null
