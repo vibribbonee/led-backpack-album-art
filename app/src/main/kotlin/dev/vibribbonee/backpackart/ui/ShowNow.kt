@@ -51,6 +51,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 
+/** Dark, so the letters stand out and the battery lasts. */
+private val BACKGROUNDS = listOf(tr(R.string.black) to 0x000000, tr(R.string.red) to 0x400000, tr(R.string.orange) to 0x401800, tr(R.string.green) to 0x003010, tr(R.string.blue) to 0x001048, tr(R.string.pink) to 0x300020)
 private val COLOURS = listOf(tr(R.string.white) to 0xFFFFFF, tr(R.string.red) to 0xFF2020, tr(R.string.orange) to 0xFF8000, tr(R.string.yellow) to 0xFFE000, tr(R.string.green) to 0x20E040, tr(R.string.blue) to 0x2070FF, tr(R.string.pink) to 0xFF40B0)
 
 /** The things in the Make tab, each with a symbol and a line about it. */
@@ -203,7 +205,7 @@ private fun LightTool(s: Settings, status: Status, canShow: Boolean, size: Pair<
         }
         Switch(live, { live = it })
     }
-    if (live && s.backpacks) return LiveLight(canShow) { c, set -> Colours(c, set) }
+    if (live && s.backpacks) return LiveLight(canShow) { c, set -> Colours(c, choose = set) }
     var pattern by rememberSaveable { mutableStateOf(Pattern.RAINBOW) }
     var colour by rememberSaveable { mutableIntStateOf(0x2070FF) }
     val used = if (pattern.takesColour) colour else 0
@@ -220,15 +222,18 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     var text by rememberSaveable { mutableStateOf("") }
     var colour by rememberSaveable { mutableIntStateOf(0xFFFFFF) }
     var effect by rememberSaveable { mutableStateOf(TextEffect.STILL) }
-    val words by produceState<PanelPicture?>(null, text, colour, effect, size) {
+    var background by rememberSaveable { mutableIntStateOf(0) }
+    val words by produceState<PanelPicture?>(null, text, colour, effect, size, background) {
         delay(150) // not for every letter
-        value = if (text.isBlank()) null else withContext(Dispatchers.Default) { TextPicture.draw(text.trim(), colour, effect, size.first, size.second) }
+        value = if (text.isBlank()) null else withContext(Dispatchers.Default) { TextPicture.behind(TextPicture.draw(text.trim(), colour, effect, size.first, size.second), background) }
     }
     // The text field right under the preview, so you see what you type; the buttons come after the choices.
     PanelPreview(remember(words, s.gamma) { words?.asSeen(s.gamma) }, status.progress, 240.dp)
     OutlinedTextField(text, { text = it.take(100) }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.text)) })
     if (effect != TextEffect.RAINBOW) Colours(colour) { colour = it }
     Effects(TextEffect.entries, effect) { effect = it }
+    Heading(tr(R.string.text_background))
+    Colours(background, BACKGROUNDS) { background = it }
     if (effect != TextEffect.STILL) SlowHint()
     val pinned by BackpackService.pinned.collectAsState()
     Buttons(words, status, canShow, (pinned as? Pin.Picture)?.picture === words && words != null, keep = true)
@@ -432,12 +437,12 @@ private fun Side(name: String, score: Int, rgb: Int, set: (Int) -> Unit, colour:
         Text("$score", style = MaterialTheme.typography.headlineMedium)
         FilledTonalButton({ set(score + 1) }, enabled = score < 999, modifier = Modifier.semantics { contentDescription = tr(R.string.plus_one, name) }) { Text("+") }
     }
-    Colours(rgb, colour)
+    Colours(rgb, choose = colour)
 }
 
 @Composable
-internal fun Colours(chosen: Int?, choose: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-    for ((name, rgb) in COLOURS) Box(
+internal fun Colours(chosen: Int?, all: List<Pair<String, Int>> = COLOURS, choose: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    for ((name, rgb) in all) Box(
         Modifier.size(40.dp).clip(CircleShape)
             .border(3.dp, if (rgb == chosen) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
             .selectable(rgb == chosen) { choose(rgb) }.semantics { contentDescription = name }.padding(6.dp)

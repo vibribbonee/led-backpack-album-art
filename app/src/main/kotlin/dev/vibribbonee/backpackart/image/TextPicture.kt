@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** What text does. All but [STILL] are short loops. */
-enum class TextEffect(@StringRes private val res: Int) { STILL(R.string.effect_still), SCROLL(R.string.effect_scroll), BLINK(R.string.effect_blink), PULSE(R.string.effect_pulse), WAVE(R.string.effect_wave), TYPE(R.string.effect_type), RAINBOW(R.string.pattern_rainbow), RISE(R.string.effect_rise), SNOW(R.string.effect_snow), BUBBLES(R.string.effect_bubbles); val title get() = tr(res) }
+enum class TextEffect(@StringRes private val res: Int) { STILL(R.string.effect_still), SCROLL(R.string.effect_scroll), BLINK(R.string.effect_blink), PULSE(R.string.effect_pulse), WAVE(R.string.effect_wave), TYPE(R.string.effect_type), RAINBOW(R.string.pattern_rainbow), RISE(R.string.effect_rise), WORDS(R.string.effect_words), SNOW(R.string.effect_snow), BUBBLES(R.string.effect_bubbles); val title get() = tr(res) }
 
 /** Draws text for the panel. The backpack itself has no fonts. */
 object TextPicture {
@@ -88,9 +88,20 @@ object TextPicture {
                     out
                 }
             }
+            // One word at a time, each as large as it fits.
+            TextEffect.WORDS -> {
+                val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+                if (words.size < 2) still
+                else PanelPicture(width, height, words.map { w -> GifEncoder.Frame(still(w, rgb, width, height).frames[0].rgb, 350 + 60 * w.length) } +
+                    GifEncoder.Frame(IntArray(px.size), 400))
+            }
             else -> still
         }
     }
+
+    /** [p] on a coloured [background]: every dark pixel gets it. */
+    fun behind(p: PanelPicture, background: Int): PanelPicture =
+        if (background == 0) p else PanelPicture(p.width, p.height, p.frames.map { f -> GifEncoder.Frame(IntArray(f.rgb.size) { i -> if (f.rgb[i] and 0xFFFFFF == 0) background else f.rgb[i] }, f.delayMs) })
 
     // Without smoothing, small letters stay readable on so few pixels.
     private fun paint(rgb: Int, size: Float) = TextPaint().apply {

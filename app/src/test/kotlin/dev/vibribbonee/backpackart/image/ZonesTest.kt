@@ -22,4 +22,9 @@ class ZonesTest {
         assertEquals(1, p.frames.size)
         assertTrue(p.frames[0].rgb[63 * 64] == 7)
     }
+
+    @Test fun aBackgroundFillsOnlyTheDark() {
+        val p = TextPicture.behind(PanelPicture(2, 1, listOf(GifEncoder.Frame(intArrayOf(0, 0xFFFFFF), 100))), 0x001048)
+        assertEquals(0x001048, p.frames[0].rgb[0]); assertEquals(0xFFFFFF, p.frames[0].rgb[1])
+    }
 }

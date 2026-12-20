@@ -691,4 +691,7 @@
     <string name="effect_rise">Rise</string>
     <string name="effect_snow">Snow</string>
     <string name="effect_bubbles">Bubbles</string>
+    <string name="effect_words">Words</string>
+    <string name="text_background">Background</string>
+    <string name="black">Black</string>
 </resources>
