@@ -771,4 +771,6 @@
     <string name="how_to_on_phone_detail">The backpack shows it anyway</string>
     <string name="live_pixel_guess">Pixel guess</string>
     <string name="live_pixel_guess_hint">Tap the picture you see. Sooner is more points.</string>
+    <string name="game_sounds">Sounds</string>
+    <string name="game_sounds_detail">Not when the phone is on silent</string>
 </resources>

@@ -107,6 +107,7 @@ internal fun PlayHub(status: Status, open: (GameChoice) -> Unit) {
     val store = remember { dev.vibribbonee.backpackart.SettingsStore.get(context) }
     val s by store.flow.collectAsState()
     Toggle(tr(R.string.how_to_on_phone), tr(R.string.how_to_on_phone_detail), s.phoneHowTo) { on -> store.update { it.copy(phoneHowTo = on) } }
+    Toggle(tr(R.string.game_sounds), tr(R.string.game_sounds_detail), s.gameSounds) { on -> store.update { it.copy(gameSounds = on) } }
 }
 
 /** A game's own page. */

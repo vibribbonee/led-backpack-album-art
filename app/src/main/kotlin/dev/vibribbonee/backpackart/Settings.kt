@@ -42,6 +42,8 @@ data class Settings(
     val playSeconds: Int = 0,
     /** The how-to-play card on the phone; the backpack shows the rules either way. */
     val phoneHowTo: Boolean = true,
+    /** Beeps in games, unless the phone is on silent. */
+    val gameSounds: Boolean = true,
     /** How many pictures this app has written to the backpack's storage, to keep an eye on its wear. */
     val storageWrites: Int = 0,
     /** Go dark when nothing is playing, instead of showing the default picture. */
@@ -146,6 +148,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             spareStorage = prefs.getBoolean("spareStorage", false),
             playSeconds = prefs.getInt("playSeconds", 0),
             phoneHowTo = prefs.getBoolean("phoneHowTo", true),
+            gameSounds = prefs.getBoolean("gameSounds", true),
             storageWrites = prefs.getInt("storageWrites", 0),
             blankWhenIdle = prefs.getBoolean("blankWhenIdle", d.blankWhenIdle),
             defaultSlot = prefs.getInt("defaultSlot", 0).takeIf { it > 0 },
@@ -190,7 +193,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             putString("password", s.password); putBoolean("crop", s.crop); remove("scaling"); putString("style", s.scaling.name); putFloat("gamma", s.gamma)
             putBoolean("showWhilePaused", s.showWhilePaused); putBoolean("blankWhenIdle", s.blankWhenIdle)
             putBoolean("findMissing", s.findMissing); putBoolean("findAnimated", s.findAnimated)
-            putString("lastFmKey", s.lastFmKey); putString("giphyKey", s.giphyKey); putString("klipyKey", s.klipyKey); putBoolean("pictureSearch", s.pictureSearch); putString("loyGuest", s.loyGuest); putBoolean("spareStorage", s.spareStorage); putInt("playSeconds", s.playSeconds); putBoolean("phoneHowTo", s.phoneHowTo); putInt("storageWrites", s.storageWrites); putInt("defaultSlot", s.defaultSlot ?: 0)
+            putString("lastFmKey", s.lastFmKey); putString("giphyKey", s.giphyKey); putString("klipyKey", s.klipyKey); putBoolean("pictureSearch", s.pictureSearch); putString("loyGuest", s.loyGuest); putBoolean("spareStorage", s.spareStorage); putInt("playSeconds", s.playSeconds); putBoolean("phoneHowTo", s.phoneHowTo); putBoolean("gameSounds", s.gameSounds); putInt("storageWrites", s.storageWrites); putInt("defaultSlot", s.defaultSlot ?: 0)
             putString("normalPlayback", s.normalPlayback); putInt("slotOnShow", s.slotOnShow)
             putString("coverSlots", s.coverSlots.joinToString(","))
             putStringSet("seenApps", s.seenApps); putStringSet("flashApps", s.flashApps); putStringSet("ignoredApps", s.ignoredApps)
