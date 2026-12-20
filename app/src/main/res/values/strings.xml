@@ -675,4 +675,11 @@
     <string name="cards_skip">skip next</string>
     <string name="cards_wild">pick colour</string>
     <string name="make_saved">Show or delete</string>
+    <string name="share_to_backpack">Show on backpack</string>
+    <string name="signs">Bike signs</string>
+    <string name="make_signs">Turn and brake</string>
+    <string name="signs_hint">Turn arrows, hazards and a brake light. A rear light glows in between.</string>
+    <string name="signs_start">Start</string>
+    <string name="signs_brake">Hold to brake</string>
+    <string name="effect_save_loop">Save as a loop on the backpack</string>
 </resources>

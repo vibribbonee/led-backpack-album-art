@@ -7,6 +7,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -53,7 +57,7 @@ private val COLOURS = listOf(tr(R.string.white) to 0xFFFFFF, tr(R.string.red) to
 internal enum class MakeTool(@StringRes private val res: Int, val symbol: String, @StringRes private val about: Int) {
     SAVED(R.string.saved_on_the_backpack, "💾", R.string.make_saved), FILE(R.string.picture, "🖼️", R.string.make_picture), LIBRARY(R.string.library, "😀", R.string.make_library),
     TEXT(R.string.text, "🔤", R.string.make_text), DRAW(R.string.draw, "✏️", R.string.make_draw), LIGHT(R.string.light, "✨", R.string.make_light), CLOCK(R.string.clock, "🕒", R.string.make_clock),
-    SCORE(R.string.scoreboard, "🔢", R.string.make_score), TIMER(R.string.timer, "⏱️", R.string.make_timer), FUN(R.string.chance, "🎲", R.string.make_chance),
+    SIGNS(R.string.signs, "🚲", R.string.make_signs), SCORE(R.string.scoreboard, "🔢", R.string.make_score), TIMER(R.string.timer, "⏱️", R.string.make_timer), FUN(R.string.chance, "🎲", R.string.make_chance),
     QR(R.string.qr_code, "🔳", R.string.make_qr);
     val title get() = tr(res)
     val detail get() = tr(about)
@@ -67,6 +71,9 @@ internal fun MakeHub(s: Settings, open: (MakeTool) -> Unit) {
     // Timers and saved pictures are the backpack's own; an LED panel has neither.
     TileGrid(MakeTool.entries.filter { it != MakeTool.TIMER && it != MakeTool.SAVED || s.backpacks }) { t, m -> HubTile(t.symbol, t.title, t.detail, m) { open(t) } }
 }
+
+/** A picture another app shared with this one, waiting for Make → Picture to take it. */
+internal object Shared { val incoming = kotlinx.coroutines.flow.MutableStateFlow<android.net.Uri?>(null) }
 
 /** Puts something on the backpack right away. It stays until the user goes back to album art. */
 @Composable
@@ -84,6 +91,7 @@ internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: Setting
             MakeTool.FILE -> FileTool(s, status, ready != null, size, store)
             MakeTool.DRAW -> DrawTool(s, status, ready != null, size)
             MakeTool.CLOCK -> ClockTool(s, status, ready != null, size, store)
+            MakeTool.SIGNS -> SignsTool(ready != null)
             MakeTool.SCORE -> ScoreTool(s, ready != null, size)
             MakeTool.TIMER -> TimerTool(status)
             MakeTool.FUN -> ChanceTool(s, status, ready != null, size)
@@ -220,6 +228,8 @@ private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     var made by remember { mutableStateOf<Arranged?>(null) }
     var unreadable by remember { mutableStateOf(false) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) { uri = it; made = null; unreadable = false } }
+    val incoming by Shared.incoming.collectAsState()
+    LaunchedEffect(incoming) { incoming?.let { uri = it; made = null; unreadable = false; searching = false; Shared.incoming.value = null } }
     val file = uri
     if (file == null) PanelPreview(null, null, 240.dp)
     else Arrange(file, size, s, { uri = null; unreadable = true }) { made = it }
@@ -331,6 +341,52 @@ private fun TimerTool(status: Status) {
     Button({ BackpackService.pin(Pin.Countdown(System.currentTimeMillis() + total * 1000L)) }, Modifier.fillMaxWidth(), enabled = ready && total in 1..359_999) { Text(tr(R.string.start_countdown)) }
     Heading(tr(R.string.stopwatch))
     Button({ BackpackService.pin(Pin.Stopwatch(System.currentTimeMillis())) }, Modifier.fillMaxWidth(), enabled = ready) { Text(if (on is Pin.Stopwatch) tr(R.string.start_over) else tr(R.string.start_stopwatch)) }
+}
+
+/** Bike signs: turn arrows, hazards and a brake light held down, live from the phone. */
+@Composable
+private fun SignsTool(canShow: Boolean) {
+    val pinned by BackpackService.pinned.collectAsState()
+    val on = (pinned as? Pin.Live)?.game == dev.vibribbonee.backpackart.play.LiveGames.SIGNS
+    KeepScreenOn(on)
+    if (!on) {
+        Hint(tr(R.string.signs_hint))
+        Button({ BackpackService.pin(Pin.Live(dev.vibribbonee.backpackart.play.LiveGames.SIGNS, dev.vibribbonee.backpackart.play.Setup(intro = false), System.currentTimeMillis())) }, Modifier.fillMaxWidth(), enabled = canShow) { Text(tr(R.string.signs_start)) }
+        return
+    }
+    val feedback by BackpackService.liveFeedback.collectAsState()
+    val sign = feedback.firstOrNull()?.score ?: 0
+    val amber = Color(0xFFFF9000); val off = Color(0xFF3A3A48)
+    fun send(n: Int) = BackpackService.play(dev.vibribbonee.backpackart.play.Input.Button(0, n))
+    Column(Modifier.fillMaxWidth().height(420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Pad(Modifier.weight(1f).fillMaxHeight(), if (sign == 1) amber else off, "◀") { send(1) }
+            Pad(Modifier.weight(1f).fillMaxHeight(), if (sign == 2) amber else off, "▶") { send(2) }
+        }
+        BrakePad(Modifier.weight(1f).fillMaxWidth())
+        Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Pad(Modifier.weight(1f).fillMaxHeight(), if (sign == 3) amber else off, "⚠") { send(3) }
+        }
+    }
+    OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
+}
+
+/** Red while held: the brake light. */
+@Composable
+private fun BrakePad(modifier: Modifier) {
+    var down by remember { mutableStateOf(false) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    Box(
+        modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(if (down) Color(0xFFFF2020) else Color(0xFF5A1A1A))
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(); down = true; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    BackpackService.play(dev.vibribbonee.backpackart.play.Input.Down(0))
+                    waitForUpOrCancellation(); down = false; BackpackService.play(dev.vibribbonee.backpackart.play.Input.Up(0))
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) { Text(tr(R.string.signs_brake), color = Color.White, style = MaterialTheme.typography.headlineMedium) }
 }
 
 @Composable

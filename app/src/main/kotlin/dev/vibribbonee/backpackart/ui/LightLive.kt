@@ -1,5 +1,12 @@
 package dev.vibribbonee.backpackart.ui
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import dev.vibribbonee.backpackart.ble.LinkState
+import dev.vibribbonee.backpackart.image.PanelPicture
+import dev.vibribbonee.backpackart.Action
+import dev.vibribbonee.backpackart.play.EffectLoop
 import android.graphics.Bitmap
 import android.hardware.Sensor
 import androidx.compose.foundation.Image
@@ -80,6 +87,21 @@ internal fun LiveLight(canShow: Boolean, colours: @Composable (Int, (Int) -> Uni
         Button({ start() }, Modifier.weight(1f), enabled = canShow) { Text(if (running) tr(R.string.start_over) else tr(R.string.show_now)) }
         if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
     }
+    // The backpack can keep a loop of it and play it without the phone.
+    val status by BackpackService.status.collectAsState()
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    TextButton({
+        saving = true
+        val e = effect; val c = colour; val n = scale
+        scope.launch {
+            val frames = withContext(Dispatchers.Default) {
+                EffectLoop.record({ r, t -> e?.make?.invoke(r, c, t) ?: dev.vibribbonee.backpackart.play.Life(r, c, t, n) })
+            }
+            BackpackService.perform(Action.SaveProgram(PanelPicture(64, 64, frames)))
+            saving = false
+        }
+    }, enabled = status.link is LinkState.Ready && status.progress == null && !saving) { Text(tr(R.string.effect_save_loop)) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         LIVE_CHOICES.forEachIndexed { i, e -> FilterChip(choice == i, { choice = i; if (running) start(e = e) }, { Text(e.title()) }) }
     }

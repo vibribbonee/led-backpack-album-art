@@ -284,3 +284,23 @@ internal class Liquid(random: Random, colour: Int, now: Long) : Stepped(random, 
         }
     }
 }
+
+/**
+ * A stretch of a live effect as a loop the backpack can play by itself: run it off-screen for a while, then keep the
+ * part that loops most smoothly. Taps and tilting cannot reach it there, so it is the effect left to itself.
+ */
+object EffectLoop {
+    const val FRAME_MS = 80
+    private const val RUN = 140
+    private const val MIN = 40
+    private const val MAX = 90
+
+    fun record(make: (Random, Long) -> LiveGame, random: Random = Random.Default): List<dev.vibribbonee.backpackart.image.GifEncoder.Frame> {
+        val g = make(random, 0)
+        val s = Screen()
+        var t = 0L
+        repeat(20) { t += FRAME_MS; g.tick(t) } // past the start, when most effects are still empty
+        val frames = List(RUN) { t += FRAME_MS; g.tick(t); s.clear(); g.draw(s); dev.vibribbonee.backpackart.image.GifEncoder.Frame(s.pixels.copyOf(), FRAME_MS) }
+        return dev.vibribbonee.backpackart.image.LoopFinder.shorten(frames, MIN, MAX)
+    }
+}

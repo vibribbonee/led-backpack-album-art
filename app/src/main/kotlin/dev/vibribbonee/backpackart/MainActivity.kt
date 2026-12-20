@@ -1,6 +1,7 @@
 package dev.vibribbonee.backpackart
 
 import android.Manifest
+import android.content.Intent
 import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -43,6 +44,7 @@ import dev.vibribbonee.backpackart.ui.Heading
 import dev.vibribbonee.backpackart.ui.ShowNow
 import dev.vibribbonee.backpackart.ui.MakeHub
 import dev.vibribbonee.backpackart.ui.MakeTool
+import dev.vibribbonee.backpackart.ui.Shared
 import dev.vibribbonee.backpackart.ui.PlayHub
 import dev.vibribbonee.backpackart.ui.GamePage
 import dev.vibribbonee.backpackart.ui.GameChoice
@@ -57,10 +59,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) shared(intent)
         setContent {
             val dark = isSystemInDarkTheme()
             MaterialTheme(if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)) { App(resumed.intValue) }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); shared(intent) }
+
+    /** A picture shared from another app: copied here first, as the right to read it may not last. */
+    private fun shared(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val from = intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java) ?: return
+        val app = applicationContext
+        Thread {
+            runCatching {
+                val f = java.io.File(app.cacheDir, "shared")
+                app.contentResolver.openInputStream(from)?.use { input -> f.outputStream().use { input.copyTo(it) } } ?: return@Thread
+                Shared.incoming.value = android.net.Uri.fromFile(f).buildUpon().appendQueryParameter("t", "${System.currentTimeMillis()}").build()
+            }
+        }.start()
     }
 
     override fun onResume() {
@@ -116,6 +135,9 @@ private fun App(resumed: Int) {
     var tool by rememberSaveable { mutableStateOf<MakeTool?>(null) }
     var gameKey by rememberSaveable { mutableStateOf<String?>(null) }
     val game = GameChoice.of(gameKey)
+    // Something shared from another app opens in Make → Picture.
+    val incoming by Shared.incoming.collectAsState()
+    LaunchedEffect(incoming) { if (incoming != null) { tab = Tab.MAKE; tool = MakeTool.FILE } }
     val inner = when (tab) { Tab.NOW, Tab.SETTINGS -> page != null; Tab.MAKE -> tool != null; Tab.PLAY -> game != null }
     fun back() { when (tab) { Tab.NOW, Tab.SETTINGS -> page = null; Tab.MAKE -> tool = null; Tab.PLAY -> gameKey = null } }
     BackHandler(inner || tab != Tab.NOW) { if (inner) back() else tab = Tab.NOW }

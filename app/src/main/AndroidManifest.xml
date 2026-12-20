@@ -34,7 +34,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.BackpackArt"
         tools:targetApi="36">
-        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:screenOrientation="portrait">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" android:screenOrientation="portrait">
+            <!-- "Show on backpack" in any app's share menu: pictures, GIFs and videos. -->
+            <intent-filter android:label="@string/share_to_backpack">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
