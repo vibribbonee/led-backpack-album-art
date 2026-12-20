@@ -198,7 +198,7 @@ internal fun GameControls(
             CanvasPad(player, f, fb?.news == News.READY || fb?.news == News.HOLD, send)
         }
         // Board games go round one phone; party tap games are on everyone's.
-        Controls.TOUCH -> if (!guest || game.party) Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass, player, send) else HostPlays()
+        Controls.TOUCH -> if (!guest || game.party) { val f by frames.collectAsState(null); Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass, player, f, send) } else HostPlays()
         // A joined phone in a duel is the second player, one big button.
         Controls.HALVES -> if (!guest) Halves(seats) else if (player == 1) HoldPad(m, colour) { down -> send(if (down) Input.Down(player) else Input.Up(player)) } else HostPlays()
         Controls.CROWD -> {
@@ -380,22 +380,31 @@ private fun ColourPad(edit: Boolean) = Column(Modifier.fillMaxSize(), verticalAr
 
 /** The board's cells as buttons, laid out as on the backpack. */
 @Composable
-private fun Grid(g: TapGrid, canPass: Boolean, player: Int, send: (Input) -> Unit) = Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun Grid(g: TapGrid, canPass: Boolean, player: Int, frame: IntArray?, send: (Input) -> Unit) = Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     val haptic = LocalHapticFeedback.current
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         val ratio = (g.cols * g.cellW).toFloat() / (g.rows * g.cellH)
         val w = minOf(maxWidth, maxHeight * ratio)
-        // Only the cells, laid out as on the backpack: the board itself is the backpack's to show.
+        // The board as the backpack shows it, so you see where you tap; the cells lie on top.
         Box(Modifier.width(w).aspectRatio(ratio).background(Color(0xFF1A1A20))) {
+          val px = frame
+          if (px != null && px.size == 64 * 64) androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+              val cols = g.cols * g.cellW; val rows = g.rows * g.cellH
+              val lw = size.width / cols; val lh = size.height / rows
+              for (y in 0 until minOf(rows, 64)) for (x in 0 until minOf(cols, 64)) {
+                  val c = px[y * 64 + x] and 0xFFFFFF
+                  if (c != 0) drawRect(Color(0xFF000000.toInt() or c), androidx.compose.ui.geometry.Offset(x * lw, y * lh), androidx.compose.ui.geometry.Size(lw + 0.5f, lh + 0.5f))
+              }
+          }
           Column(Modifier.matchParentSize()) {
             for (r in 0 until g.rows) Row(Modifier.weight(1f).fillMaxWidth()) {
                 for (c in 0 until g.cols) {
-                    val shade = if ((r + c) % 2 == 0) Color(0xFF22222A) else Color(0xFF1A1A20)
                     // A short glow where the finger went.
                     val glow = remember { Animatable(0f) }
                     val scope = rememberCoroutineScope()
                     Box(
-                        Modifier.weight(1f).fillMaxHeight().background(shade).border(0.5.dp, Color(0x33FFFFFF)).background(Color.White.copy(alpha = glow.value * 0.5f))
+                        Modifier.weight(1f).fillMaxHeight().then(if (px == null) Modifier.background(if ((r + c) % 2 == 0) Color(0xFF22222A) else Color(0xFF1A1A20)) else Modifier)
+                            .border(0.5.dp, Color(0x22FFFFFF)).background(Color.White.copy(alpha = glow.value * 0.4f))
                             .pointerInput(r, c) {
                                 awaitEachGesture {
                                     awaitFirstDown(); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); send(g.centre(c, r).copy(player = player))
