@@ -42,6 +42,13 @@ class PictureSearchTest {
         assertEquals("900150983cd24fb0d6963f7d28e17f72", LoyLibrary.md5("abc"))
     }
 
+    @Test fun loyCategoriesComeFromItsConfig() {
+        val c = LoyLibrary.parseCategories(JSONObject("""{"status":0,"data":{"config_tags":[{"id":"12","qry_type":"3","mark":"x","mark_en":"Animals"},{"id":"","mark_en":"Broken"}],"svr":[]}}"""))
+        assertEquals(listOf(LoyLibrary.Category("12", "3", "Animals")), c)
+        val made = LoyLibrary.parseMaterials(JSONObject("""{"status":0,"data":[{"id":"1","url":"/Public/Upload/a.gif"},{"id":"2","url":"http://store-cdn.popled.cn/b.png"}]}"""))
+        assertEquals(listOf("https://store-cdn.popled.cn/Public/Upload/a.gif", "https://store-cdn.popled.cn/b.png"), made.map { it.file })
+    }
+
     @Test fun loyMaterialsUseTheCdn() {
         val list = LoyLibrary.parseMaterials(JSONObject("""{"status":0,"data":[{"id":"3","name_en":"Heart","url":"https://lmq6store.popled.cn/Public/Upload/heart.gif"},{"id":"4","url":""}]}"""))
         assertEquals(listOf(Found("3", "Heart", "https://store-cdn.popled.cn/Public/Upload/heart.gif", "https://store-cdn.popled.cn/Public/Upload/heart.gif")), list)

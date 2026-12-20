@@ -156,7 +156,7 @@ private fun Controller(player: Int) {
                 Text(game.hint(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.height(12.dp)); Text(tr(R.string.party_host_starts), color = Color.Gray)
             }
-            game.controls == Controls.DRAW -> { val f by PartyGuest.frame.collectAsState(); DrawPad(player, f, feedback?.news == News.READY || feedback?.news == News.HOLD, send) }
+            game.controls == Controls.DRAW -> { val f by PartyGuest.frame.collectAsState(); CanvasPad(player, f, feedback?.news == News.READY || feedback?.news == News.HOLD, send) }
             game.controls == Controls.AIM -> { Sensing(Sensor.TYPE_GYROSCOPE, player = player, send = send); Pad(m, colour, "◎") { send(Input.Button(player, 0)) } }
             game.controls == Controls.STICK -> Stick(m, colour, player, send)
             game.controls == Controls.PHOTO -> PhotoPad(player, colour, send)
@@ -207,41 +207,15 @@ private fun HoldPad(modifier: Modifier, colour: Color, change: (Boolean) -> Unit
     ) { Text(tr(R.string.live_news_hold), color = Color.White, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center) }
 }
 
-/**
- * Draw on the backpack's picture with a finger; every pixel crossed goes out as a touch, so fast strokes leave no
- * gaps. The colours along the bottom pick what [player] draws with.
- */
+/** Draw together: every LED the finger crosses goes out as a touch. The colours along the bottom pick [player]'s ink. */
 @Composable
-internal fun DrawPad(player: Int, frame: IntArray?, place: Boolean, send: (Input) -> Unit) = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+internal fun CanvasPad(player: Int, frame: IntArray?, place: Boolean, send: (Input) -> Unit) = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     var picked by remember(player) { mutableIntStateOf(player.coerceIn(0, 3)) }
-    val image = remember(frame) { frame?.let { f -> android.graphics.Bitmap.createBitmap(IntArray(64 * 64) { f[it] or 0xFF000000.toInt() }, 64, 64, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap() } }
+    val image = remember(frame) { frameImage(frame) }
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val side = minOf(maxWidth, maxHeight)
-        Box(Modifier.size(side).background(Color.Black).border(1.dp, Color(0x55FFFFFF))
-            .pointerInput(player) {
-                fun cell(o: androidx.compose.ui.geometry.Offset) = Pair((o.x / size.width * 64).toInt().coerceIn(0, 63), (o.y / size.height * 64).toInt().coerceIn(0, 63))
-                awaitEachGesture {
-                    val first = awaitFirstDown()
-                    var last = cell(first.position)
-                    send(Input.Touch(last.first, last.second, player))
-                    if (place) return@awaitEachGesture // one pixel a go
-                    while (true) {
-                        val e = awaitPointerEvent()
-                        val c = e.changes.firstOrNull() ?: break
-                        if (!c.pressed) break
-                        val now = cell(c.position)
-                        if (now != last) {
-                            // Every pixel between the last one and this one.
-                            val n = maxOf(kotlin.math.abs(now.first - last.first), kotlin.math.abs(now.second - last.second))
-                            for (k in 1..n) send(Input.Touch(last.first + (now.first - last.first) * k / n, last.second + (now.second - last.second) * k / n, player))
-                            last = now
-                        }
-                        c.consume()
-                    }
-                }
-            }) {
-            image?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None) }
-        }
+        LedCanvas(64, 64, image, Modifier.size(minOf(maxWidth, maxHeight)), ghost = GHOST,
+            down = { x, y -> send(Input.Touch(x, y, player)) },
+            move = if (place) null else { x0, y0, x1, y1 -> between(x0, y0, x1, y1) { x, y -> send(Input.Touch(x, y, player)) } })
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         CANVAS_COLOURS.forEachIndexed { i, c ->
@@ -252,6 +226,9 @@ internal fun DrawPad(player: Int, frame: IntArray?, place: Boolean, send: (Input
     }
     LaunchedEffect(player) { send(Input.Button(player, picked)) }
 }
+
+/** How strongly a pad shows the backpack's picture: enough to aim by, the backpack stays the picture to look at. */
+internal const val GHOST = 0.35f
 
 /** A QR code drawn by the phone, dark on white with a quiet border. */
 @Composable

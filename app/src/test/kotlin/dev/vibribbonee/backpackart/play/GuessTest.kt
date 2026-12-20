@@ -53,8 +53,28 @@ class GuessTest {
         val code = (0..255).map { n -> List(4) { (n shr (2 * it)) and 3 } }
         // Try codes until it is found: at most eight goes, then it is over either way.
         var tries = 0
-        for (c in code) { if (g.result() != null) break; c.forEach { g.input(Input.Button(0, it), 0) }; tries++ }
+        for (c in code) { if (g.result() != null) break; c.forEach { g.input(Input.Button(0, it), 0) }; g.input(Input.Button(0, KEY_ENTER), 0); tries++ }
         assertEquals(-1, g.result()); assertTrue(tries <= CodeBreaker.TRIES)
+    }
+
+    @Test fun codeBreakerTakesBackAndWaitsForEnter() {
+        val g = CodeBreaker(Random(1))
+        repeat(5) { g.input(Input.Button(0, 1), 0) } // the fifth does not fit
+        g.input(Input.Button(0, KEY_BACK), 0)
+        g.input(Input.Button(0, KEY_ENTER), 0) // three is not a try
+        assertEquals(0, g.feedback(0)!!.score)
+        g.input(Input.Button(0, 2), 0); g.input(Input.Button(0, KEY_ENTER), 0)
+        assertEquals(1, g.feedback(0)!!.score)
+    }
+
+    @Test fun playersTakeTurnsOnOneWord() {
+        val g = WordGuess(Random(1), 0, players = 2)
+        assertEquals(News.READY, g.feedback(0)!!.news); assertEquals(News.NONE, g.feedback(1)!!.news)
+        val wrong = Words.FIVE.first { it != g.secret }
+        type(g, wrong); assertEquals(News.READY, g.feedback(1)!!.news) // blue's go now
+        type(g, g.secret)
+        assertEquals(1, g.result()); assertEquals(News.WON, g.feedback(1)!!.news); assertEquals(News.LOST, g.feedback(0)!!.news)
+        assertEquals(null, g.feedback(2))
     }
 
     @Test fun lookoutAddsTimeForAFind() {

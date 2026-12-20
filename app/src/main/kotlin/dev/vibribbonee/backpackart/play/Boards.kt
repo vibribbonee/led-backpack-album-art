@@ -147,72 +147,115 @@ class FourInARow(random: Random, private val vsPhone: Boolean) : LiveGame(random
     companion object { const val ROWS = 6; const val COLS = 7; private const val TOP = 9 }
 }
 
-/** Two trails; turn left or right, and do not hit a wall or a trail. First to three rounds. */
-class LightCycles(random: Random, private val vsPhone: Boolean, now: Long) : LiveGame(random) {
-    override fun result() = score.indexOfFirst { it >= 3 }.takeIf { it >= 0 }
+/**
+ * Light cycles for two to four riders: each leaves a wall behind and turns the way its player points; hit a wall,
+ * the edge or a trail and you are out. The last one riding takes the round, first to [WIN] rounds wins.
+ * Directions are [Input.Button] 0 right, 1 down, 2 left, 3 up, from the backpack's point of view. Riders after
+ * the first [humans] are the phone's.
+ */
+class LightCycles(random: Random, riders: Int, private val humans: Int, now: Long) : LiveGame(random) {
+    val riders = riders.coerceIn(2, Staged.MAX_PLAYERS)
+    override fun result() = score.indexOfFirst { it >= WIN }.takeIf { it >= 0 }
     private val trail = Array(N) { IntArray(N) { -1 } }
-    private val x = IntArray(2); private val y = IntArray(2); private val dir = IntArray(2)
-    private val turnWanted = IntArray(2)
-    val score = IntArray(2)
+    private val x = IntArray(this.riders); private val y = IntArray(this.riders); private val dir = IntArray(this.riders)
+    private val alive = BooleanArray(this.riders)
+    /** Turns asked for and not taken yet, two at most, so a quick double turn is not lost. */
+    private val wanted = List(this.riders) { ArrayDeque<Int>() }
+    val score = IntArray(this.riders)
     private var next = now + 1500
-    private var crashed = -2 // -2 playing, -1 both, else who crashed
+    private var roundOver = false
     private var restart = 0L
+    private var lastWinner = -1
 
     init { reset() }
 
     private fun reset() {
         trail.forEach { it.fill(-1) }
-        x[0] = 8; y[0] = N / 2; dir[0] = 0; x[1] = N - 9; y[1] = N / 2; dir[1] = 2
-        turnWanted.fill(0); crashed = -2
-        for (p in 0..1) trail[y[p]][x[p]] = p
+        for (p in 0 until riders) {
+            val (sx, sy, d) = STARTS[p]
+            x[p] = sx; y[p] = sy; dir[p] = d; alive[p] = true; wanted[p].clear(); trail[sy][sx] = p
+        }
+        roundOver = false
     }
 
     override fun input(e: Input, now: Long) {
-        if (e !is Input.Button || (vsPhone && e.player == 1)) return
-        turnWanted[e.player] = if (e.button == 0) -1 else 1
+        if (e !is Input.Button || e.player !in 0 until minOf(humans, riders) || e.button !in 0..3) return
+        val q = wanted[e.player]
+        val last = q.lastOrNull() ?: dir[e.player]
+        // Straight back into your own wall is not a turn; neither is the way you already go.
+        if (e.button == last || e.button == (last + 2) % 4) return
+        if (q.size < 2) q.addLast(e.button)
     }
 
     private fun free(px: Int, py: Int) = px in 0 until N && py in 0 until N && trail[py][px] < 0
 
-    private fun think() {
-        val ahead = { d: Int -> x[1] + DX[d] to y[1] + DY[d] }
-        val (fx, fy) = ahead(dir[1])
-        if (free(fx, fy) && random.nextInt(14) != 0) return
-        val options = listOf(-1, 1).filter { t -> val (ax, ay) = ahead((dir[1] + t).mod(4)); free(ax, ay) }
-        if (options.isNotEmpty()) turnWanted[1] = options.random(random)
+    /** How much room there is from a cell, counted up to a limit: the phone's riders go where there is more. */
+    private fun room(sx: Int, sy: Int, limit: Int = 60): Int {
+        if (!free(sx, sy)) return 0
+        val seen = HashSet<Int>(); val todo = ArrayDeque<Int>(); todo += sy * N + sx; seen += sy * N + sx
+        while (todo.isNotEmpty() && seen.size < limit) {
+            val c = todo.removeFirst()
+            for (d in 0..3) { val nx = c % N + DX[d]; val ny = c / N + DY[d]; if (free(nx, ny) && seen.add(ny * N + nx)) todo += ny * N + nx }
+        }
+        return seen.size
+    }
+
+    private fun think(p: Int) {
+        val ahead = room(x[p] + DX[dir[p]], y[p] + DY[dir[p]])
+        if (ahead >= 30 && random.nextInt(16) != 0) return
+        val best = listOf(dir[p], (dir[p] + 1) % 4, (dir[p] + 3) % 4).maxBy { d -> room(x[p] + DX[d], y[p] + DY[d]) * 4 + random.nextInt(4) }
+        if (best != dir[p]) { wanted[p].clear(); wanted[p].addLast(best) }
     }
 
     override fun tick(now: Long) {
-        if (score.any { it >= 3 }) return
-        if (crashed != -2) { if (now >= restart) { reset(); next = now + 1000 }; return }
+        if (result() != null) return
+        if (roundOver) { if (now >= restart) { reset(); next = now + 1000 }; return }
         if (now < next) return
         next = now + STEP_MS
-        if (vsPhone) think()
-        for (p in 0..1) { dir[p] = (dir[p] + turnWanted[p]).mod(4); turnWanted[p] = 0; x[p] += DX[dir[p]]; y[p] += DY[dir[p]] }
-        val hit = (0..1).map { !free(x[it], y[it]) || (x[0] == x[1] && y[0] == y[1]) }
-        if (hit[0] || hit[1]) {
-            crashed = if (hit[0] && hit[1]) -1 else if (hit[0]) 0 else 1
-            if (crashed >= 0) score[1 - crashed]++
-            restart = now + 2000
-            return
+        for (p in humans until riders) if (alive[p]) think(p)
+        for (p in 0 until riders) if (alive[p]) { wanted[p].removeFirstOrNull()?.let { dir[p] = it }; x[p] += DX[dir[p]]; y[p] += DY[dir[p]] }
+        val out = (0 until riders).filter { p -> alive[p] && (!free(x[p], y[p]) || (0 until riders).any { o -> o != p && alive[o] && x[o] == x[p] && y[o] == y[p] }) }
+        for (p in out) alive[p] = false
+        for (p in 0 until riders) if (alive[p]) trail[y[p]][x[p]] = p
+        val left = (0 until riders).filter { alive[it] }
+        if (left.size <= 1) {
+            lastWinner = left.firstOrNull() ?: -1
+            if (lastWinner >= 0) score[lastWinner]++
+            roundOver = true; restart = now + 2000
         }
-        for (p in 0..1) trail[y[p]][x[p]] = p
     }
 
+    override fun feedback(player: Int) = if (player < riders) Feedback(score[player], when {
+        result() != null -> if (score[player] >= WIN) News.WON else News.LOST
+        roundOver -> if (lastWinner == player) News.POINT else News.MISSED
+        else -> News.NONE
+    }) else null
+
     override fun draw(s: Screen) {
-        s.clear()
-        val w = score.indexOfFirst { it >= 3 }
-        if (w >= 0) { s.clear(Colours.PLAYER[w]); s.centred(if (w == 0) "RED" else "BLUE", 20, Colours.WHITE, 2); s.centred("WINS", 36, Colours.WHITE, 2); return }
-        s.frame(0, 0, 64, 64, Colours.DIM)
-        for (j in 0 until N) for (i in 0 until N) if (trail[j][i] >= 0) s.fill(i * 2, j * 2, 2, 2, if (trail[j][i] == 0) 0x901010 else 0x103090)
-        for (p in 0..1) if (x[p] in 0 until N && y[p] in 0 until N) s.fill(x[p] * 2, y[p] * 2, 2, 2, Colours.PLAYER[p])
-        if (crashed != -2) s.centred("${score[0]}-${score[1]}", 28, Colours.WHITE, 2)
+        result()?.let { return s.wins(it) }
+        // The wall, two LEDs thick, then the arena inside it.
+        s.frame(0, 0, 64, 64, WALL); s.frame(1, 1, 62, 62, WALL_INNER)
+        for (j in 0 until N) for (i in 0 until N) { val t = trail[j][i]; if (t >= 0) s.fill(EDGE + i * 2, EDGE + j * 2, 2, 2, TRAILS[t]) }
+        for (p in 0 until riders) if (x[p] in 0 until N && y[p] in 0 until N) s.fill(EDGE + x[p] * 2, EDGE + y[p] * 2, 2, 2, if (alive[p]) Colours.PLAYER[p] else Colours.WHITE)
+        if (roundOver) {
+            // The scores, each in its rider's colour, the round's winner's on top.
+            s.fill(12, 22, 40, 20, Colours.BLACK); s.frame(12, 22, 40, 20, if (lastWinner >= 0) Colours.PLAYER[lastWinner] else Colours.GREY)
+            val w = riders * 8 - 2; val x0 = 32 - w / 2
+            for (p in 0 until riders) s.text("${score[p]}", x0 + p * 8, 30, Colours.PLAYER[p])
+        }
     }
 
     companion object {
-        const val N = 32
+        const val N = 30
+        const val WIN = 3
         const val STEP_MS = 110L
+        private const val EDGE = 2
+        private const val WALL = 0x5060A0
+        private const val WALL_INNER = 0x202840
+        private val TRAILS = intArrayOf(0x901010, 0x103090, 0x107020, 0x806000)
         private val DX = intArrayOf(1, 0, -1, 0)
         private val DY = intArrayOf(0, 1, 0, -1)
+        /** Left going right, right going left, top going down, bottom going up. */
+        private val STARTS = listOf(Triple(4, N / 2, 0), Triple(N - 5, N / 2 - 1, 2), Triple(N / 2 - 1, 4, 1), Triple(N / 2, N - 5, 3))
     }
 }

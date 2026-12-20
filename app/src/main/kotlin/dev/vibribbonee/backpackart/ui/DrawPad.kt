@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -33,35 +34,66 @@ internal fun stroke(px: IntArray, width: Int, height: Int, x0: Int, y0: Int, x1:
     }
 }
 
-/** [done] gets the pixels after every stroke, [px] stays as it was. */
+/**
+ * The one drawing surface: a finger on a grid of [width] × [height] LEDs. [down] gets the LED it went down on,
+ * [move] each step to a new LED (from, to: fill in between with [stroke] or [between]), [up] the lift. A null
+ * [move] takes one LED a touch. [picture] shows underneath at [ghost] strength: faint where the backpack itself
+ * is the picture to look at.
+ */
 @Composable
-internal fun DrawPad(px: IntArray, width: Int, height: Int, rgb: Int, size: Int, done: (IntArray) -> Unit) {
-    var live by remember(px) { mutableStateOf(px) }
-    val finish by rememberUpdatedState(done)
-    val image = remember(live) { bitmapOf(PanelPicture(width, height, listOf(GifEncoder.Frame(live, 0))), 0).asImageBitmap() }
+internal fun LedCanvas(
+    width: Int, height: Int, picture: ImageBitmap?, modifier: Modifier = Modifier, ghost: Float = 1f, grid: Boolean = false,
+    down: (Int, Int) -> Unit, move: ((Int, Int, Int, Int) -> Unit)? = null, up: () -> Unit = {},
+) {
+    val onDown by rememberUpdatedState(down); val onMove by rememberUpdatedState(move); val onUp by rememberUpdatedState(up)
     val lines = Color(0xFF2A2A2A)
-    Canvas(Modifier.fillMaxWidth().aspectRatio(width.toFloat() / height).background(Color.Black)
+    Canvas(modifier.aspectRatio(width.toFloat() / height).background(Color.Black)
         .semantics { contentDescription = tr(R.string.drawing_area) }
-        .pointerInput(px, rgb, size) {
-            fun led(o: Offset) = (o.x / this.size.width * width).toInt() to (o.y / this.size.height * height).toInt()
+        .pointerInput(width, height) {
+            fun led(o: Offset) = (o.x / size.width * width).toInt().coerceIn(0, width - 1) to (o.y / size.height * height).toInt().coerceIn(0, height - 1)
             awaitEachGesture {
-                val down = awaitFirstDown(); down.consume()
-                var (x, y) = led(down.position)
-                var now = px.copyOf()
-                stroke(now, width, height, x, y, x, y, size, rgb); live = now
+                val first = awaitFirstDown(); first.consume()
+                var (x, y) = led(first.position)
+                onDown(x, y)
                 while (true) {
-                    val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                    val (nx, ny) = led(c.position)
-                    if (nx != x || ny != y) { now = now.copyOf(); stroke(now, width, height, x, y, nx, ny, size, rgb); live = now; x = nx; y = ny }
-                    c.consume()
+                    val c = awaitPointerEvent().changes.firstOrNull { it.id == first.id } ?: break
                     if (!c.pressed) break
+                    val (nx, ny) = led(c.position)
+                    if ((nx != x || ny != y) && onMove != null) { onMove?.invoke(x, y, nx, ny); x = nx; y = ny }
+                    c.consume()
                 }
-                finish(now)
+                onUp()
             }
         },
     ) {
-        drawImage(image, dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()), filterQuality = FilterQuality.None)
-        for (i in 0..width step 8) (i * this.size.width / width).let { drawLine(lines, Offset(it, 0f), Offset(it, this.size.height)) }
-        for (i in 0..height step 8) (i * this.size.height / height).let { drawLine(lines, Offset(0f, it), Offset(this.size.width, it)) }
+        picture?.let { drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = ghost, filterQuality = FilterQuality.None) }
+        if (grid) {
+            for (i in 0..width step 8) (i * size.width / width).let { drawLine(lines, Offset(it, 0f), Offset(it, size.height)) }
+            for (i in 0..height step 8) (i * size.height / height).let { drawLine(lines, Offset(0f, it), Offset(size.width, it)) }
+        }
     }
+}
+
+/** Every LED from one to the next, the first left out: what a quick finger crossed. */
+internal inline fun between(x0: Int, y0: Int, x1: Int, y1: Int, each: (Int, Int) -> Unit) {
+    val n = maxOf(abs(x1 - x0), abs(y1 - y0))
+    for (k in 1..n) each(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n)
+}
+
+/** A live game's frame as a picture. */
+internal fun frameImage(f: IntArray?, width: Int = 64, height: Int = 64): ImageBitmap? = f?.let {
+    android.graphics.Bitmap.createBitmap(IntArray(width * height) { i -> it[i] or 0xFF000000.toInt() }, width, height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+/** Make's drawing: [done] gets the pixels after every stroke, [px] stays as it was. */
+@Composable
+internal fun DrawPad(px: IntArray, width: Int, height: Int, rgb: Int, size: Int, done: (IntArray) -> Unit) {
+    var live by remember(px) { mutableStateOf(px) }
+    val image = remember(live) { bitmapOf(PanelPicture(width, height, listOf(GifEncoder.Frame(live, 0))), 0).asImageBitmap() }
+    val now = remember(px) { arrayOf(px) } // the stroke so far, kept across the redraws it causes
+    LedCanvas(width, height, image, Modifier.fillMaxWidth(), grid = true,
+        down = { x, y -> now[0] = px.copyOf().also { stroke(it, width, height, x, y, x, y, size, rgb) }; live = now[0] },
+        move = { x0, y0, x1, y1 -> now[0] = now[0].copyOf().also { stroke(it, width, height, x0, y0, x1, y1, size, rgb) }; live = now[0] },
+        up = { done(now[0]) },
+    )
 }

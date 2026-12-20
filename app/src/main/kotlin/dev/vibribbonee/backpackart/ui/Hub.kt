@@ -77,6 +77,7 @@ private fun LiveGames.symbol() = when (this) {
 
 private fun LiveGames.players() = when {
     party -> tr(R.string.play_everyones_phone)
+    minSeats == 1 && seats > 1 -> tr(R.string.play_alone_or_turns, seats)
     seats > 2 -> tr(R.string.play_on_one_phone, seats)
     canVsPhone -> tr(R.string.play_vs_phone_or_two)
     shelf() == Shelf.FACE -> tr(R.string.play_two_on_one_phone)

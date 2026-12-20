@@ -51,6 +51,15 @@ class EightsTest {
         assertEquals(2, g.colour); assertEquals(1, g.turn)
     }
 
+    @Test fun aZeroTurnsTheOrderRound() {
+        val g = Eights(Random(3), 3, 0, passAround = false)
+        g.hands[0].add(0, g.colour * 10) // a 0 in the colour to match
+        g.input(Input.Button(0, 0), 0)
+        assertEquals(2, g.turn) // back the other way: the last player is next
+        assertEquals("⇄", cardSign(0)); assertEquals("+2", cardSign(12)); assertEquals("7", cardSign(37))
+        assertEquals(g.top, g.hand(2)!!.top)
+    }
+
     @Test fun aSharedPhoneHidesHandsBetweenGoes() {
         val g = Eights(Random(1), 3, 0, passAround = true)
         assertFalse(g.hand(0)!!.shown); assertNull(g.hand(1))

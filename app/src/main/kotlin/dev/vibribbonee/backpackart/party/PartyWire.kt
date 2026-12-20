@@ -64,7 +64,7 @@ object PartyWire {
         is News2.At -> "S ${n.stage.step.name} ${n.stage.count} ${n.stage.result ?: "-"}"
         is News2.Doing -> n.feedback?.let { "F ${it.score} ${it.news.name}" } ?: "F -"
         is News2.Players -> "N ${n.count}"
-        is News2.Cards -> n.hand?.let { h -> "R ${h.turn} ${b(h.shown)} ${b(h.myTurn)} ${b(h.choosing)} " + (h.cards.zip(h.playable).joinToString(",") { (c, p) -> "$c:${b(p)}" }.ifEmpty { "-" }) } ?: "R -"
+        is News2.Cards -> n.hand?.let { h -> "R ${h.turn} ${b(h.shown)} ${b(h.myTurn)} ${b(h.choosing)} " + (h.cards.zip(h.playable).joinToString(",") { (c, p) -> "$c:${b(p)}" }.ifEmpty { "-" }) + " ${h.top} ${h.colour}" } ?: "R -"
         is News2.Frame -> "C " + java.util.Base64.getEncoder().encodeToString(ByteArray(n.rgb.size * 3) { i -> (n.rgb[i / 3] shr (16 - 8 * (i % 3))).toByte() })
     }
 
@@ -80,7 +80,7 @@ object PartyWire {
                 "R" -> News2.Cards(if (w[1] == "-") null else dev.vibribbonee.backpackart.play.Hand(
                     if (w[5] == "-") emptyList() else w[5].split(',').map { it.substringBefore(':').toInt() },
                     if (w[5] == "-") emptyList() else w[5].split(',').map { it.substringAfter(':') == "1" },
-                    w[3] == "1", w[4] == "1", w[1].toInt(), w[2] == "1"))
+                    w[3] == "1", w[4] == "1", w[1].toInt(), w[2] == "1", w.getOrNull(6)?.toIntOrNull() ?: -1, w.getOrNull(7)?.toIntOrNull() ?: -1))
                 "C" -> java.util.Base64.getDecoder().decode(w[1]).let { b -> News2.Frame(IntArray(b.size / 3) { i -> (b[i * 3].toInt() and 255 shl 16) or (b[i * 3 + 1].toInt() and 255 shl 8) or (b[i * 3 + 2].toInt() and 255) }) }
                 else -> null
             }

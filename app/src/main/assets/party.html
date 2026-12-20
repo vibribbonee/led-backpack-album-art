@@ -29,7 +29,10 @@
   #hand { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
   .status { font-size: 20px; }
   .fan { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; overflow-y: auto; touch-action: pan-y; }
-  .card { width: 60px; height: 88px; border-radius: 8px; border: 4px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700; }
+  .card { width: 68px; height: 98px; border-radius: 8px; border: 4px solid #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 32px; font-weight: 700; }
+  .card small { font-size: 11px; text-align: center; }
+  .card.small { width: 30px; height: 44px; font-size: 16px; border-width: 2px; display: inline-flex; vertical-align: middle; }
+  .match { font-weight: 400; } .swatch { display: inline-block; width: 18px; height: 18px; border-radius: 4px; vertical-align: middle; margin: 0 6px; }
   .card.ok { box-shadow: 0 0 0 3px #fff; }
   .card.no { opacity: 0.35; }
   button.small { border: 0; border-radius: 14px; padding: 14px; font-size: 18px; background: #2a2a33; color: #fff; }
@@ -103,7 +106,9 @@ function cards(w) {
   const key = w.join(" "); if (key === lastHand) return; lastHand = key; box.innerHTML = "";
   if (w[1] === "-") return;
   const turn = +w[1], mine = w[3] === "1", choosing = w[4] === "1";
-  box.append(el("div", "status", mine ? "Your go" : `${NAMES[turn]}'s go`));
+  const top = el("div", "status", mine ? "Your go" : `${NAMES[turn]}'s go`);
+  if (w[6] !== undefined && +w[6] >= 0) { const m = el("span", "match", " · match "); const sw = el("span", "swatch"); sw.style.background = CARD[+w[7]] || "#888"; m.append(sw, face(+w[6], true)); top.append(m); }
+  box.append(top);
   if (choosing) {
     box.append(el("div", "status", "Pick the colour to play next"));
     const r = el("div", "row"); r.style.flex = "0 0 120px";
@@ -112,13 +117,22 @@ function cards(w) {
   }
   const fan = el("div", "fan");
   if (w[5] !== "-") w[5].split(",").forEach((x, i) => {
-    const [c, ok] = x.split(":"); const card = el("div", "card" + (ok === "1" ? " ok" : mine ? " no" : ""), String(c % 10));
-    card.style.background = CARD[Math.floor(c / 10)];
+    const [c, ok] = x.split(":"); const card = face(+c); card.className += ok === "1" ? " ok" : mine ? " no" : "";
     if (ok === "1") card.addEventListener("pointerdown", e => { e.preventDefault(); send(`B ${i}`); });
     fan.append(card);
   });
   box.append(fan);
   if (mine) { const d = el("button", "small", "Draw / pass"); d.onclick = () => send("B 20"); box.append(d); }
+}
+
+// A card as on the phone: colour (a wild 8 in all four), number or sign, and what an action card does.
+const ACTIONS = { 0: ["⇄", "turn back"], 2: ["+2", "next draws 2"], 5: ["⊘", "skip next"], 8: ["8", "pick colour"] };
+function face(c, small) {
+  const n = c % 10, a = ACTIONS[n], card = el("div", "card" + (small ? " small" : ""));
+  card.style.background = n === 8 ? `conic-gradient(${CARD[1]} 0 25%, ${CARD[3]} 0 50%, ${CARD[2]} 0 75%, ${CARD[0]} 0)` : CARD[Math.floor(c / 10)];
+  card.append(el("b", null, a ? a[0] : String(n)));
+  if (a && !small) card.append(el("small", null, a[1]));
+  return card;
 }
 
 // Draws what the backpack shows into the canvas, if the layout has one.

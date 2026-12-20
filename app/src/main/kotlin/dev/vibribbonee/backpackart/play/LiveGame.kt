@@ -29,7 +29,7 @@ sealed interface Input {
  * keyboard: [Input.Button] 0 to 25 for A to Z, [KEY_BACK] and [KEY_ENTER]. [CROWD] shows the game's own phone picture
  * and sends taps on it as [Input.Touch]. [PHOTO] takes a picture and sends its colour.
  */
-enum class Controls { HALVES, TOUCH, TURNS, COLOURS, AIM, TILT, STICK, SHAKE, RAISE, DRAW, LETTERS, CROWD, PHOTO, CARDS, SAND }
+enum class Controls { HALVES, TOUCH, STEER, COLOURS, AIM, TILT, STICK, SHAKE, RAISE, DRAW, LETTERS, CROWD, PHOTO, CARDS, SAND }
 
 const val KEY_BACK = 26
 const val KEY_ENTER = 27
@@ -55,7 +55,7 @@ abstract class LiveGame(protected val random: Random) {
  * A player's cards, which of them can go now, whether it is their go, whether they must pick a colour, whose go it is,
  * and, on a shared phone, whether the hand is showing ([shown] false: hand the phone over, then tap).
  */
-data class Hand(val cards: List<Int>, val playable: List<Boolean>, val myTurn: Boolean, val choosing: Boolean, val turn: Int, val shown: Boolean)
+data class Hand(val cards: List<Int>, val playable: List<Boolean>, val myTurn: Boolean, val choosing: Boolean, val turn: Int, val shown: Boolean, /** The card on the pile and the colour to match, -1 for not shown. */ val top: Int = -1, val colour: Int = -1)
 
 /** A player's half of the phone: their score, and what just happened to them. */
 data class Feedback(val score: Int, val news: News = News.NONE)
@@ -85,11 +85,11 @@ data class TapGrid(val cols: Int, val rows: Int, val cellW: Int, val cellH: Int 
     fun centre(col: Int, row: Int) = Input.Touch(col * cellW + cellW / 2, row * cellH + cellH / 2)
 }
 
-enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16: String, val intro: List<String>, val canVsPhone: Boolean = false, val hasTricks: Boolean = false, /** Whether [hasTricks] starts on. */ val tricksOn: Boolean = true, val grid: TapGrid? = null, val canPass: Boolean = false, /** Each player needs a phone of their own: see party mode. */ val party: Boolean = false, /** How many can share one phone. */ val seats: Int = 2, /** Shown elsewhere, not in the games list. */ val hidden: Boolean = false, val make: (Random, Setup, Long) -> LiveGame) {
+enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16: String, val intro: List<String>, val canVsPhone: Boolean = false, val hasTricks: Boolean = false, /** Whether [hasTricks] starts on. */ val tricksOn: Boolean = true, val grid: TapGrid? = null, val canPass: Boolean = false, /** Each player needs a phone of their own: see party mode. */ val party: Boolean = false, /** How many can share one phone. */ val seats: Int = 2, /** The fewest that can play it on one phone. */ val minSeats: Int = 2, /** Shown elsewhere, not in the games list. */ val hidden: Boolean = false, val make: (Random, Setup, Long) -> LiveGame) {
     REACTION(Controls.HALVES, "REACTION", listOf("TAP YOUR HALF", "ON GREEN", "TOO EARLY LOSES"), hasTricks = true, seats = 4, make = { r, s, t -> ReactionDuel(r, s.tricky, t, s.seats) }),
     QUICK_DRAW(Controls.HALVES, "QUICK DRAW", listOf("BOTH THUMBS", "DOWN. LIFT ON", "DRAW!"), hasTricks = true, seats = 4, make = { r, s, t -> QuickDraw(r, s.tricky, t, s.seats) }),
     TUG_OF_WAR(Controls.HALVES, "TUG OF WAR", listOf("TAP YOUR HALF", "FAST TO PULL", "THE ROPE"), seats = 4, make = { r, s, t -> TugOfWar(r, t, s.seats) }),
-    CYCLES(Controls.TURNS, "LIGHT CYCLES", listOf("TURN LEFT OR", "RIGHT", "AVOID THE WALLS"), canVsPhone = true, make = { r, s, t -> LightCycles(r, s.vsPhone, t) }),
+    CYCLES(Controls.STEER, "LIGHT CYCLES", listOf("TAP OR SWIPE", "WHERE TO GO", "AVOID THE WALLS"), canVsPhone = true, seats = 4, make = { r, s, t -> LightCycles(r, s.seats, if (s.vsPhone) 1 else s.seats, t) }),
     TIC_TAC_TOE(Controls.TOUCH, "TIC TAC TOE", listOf("TAP A SQUARE", "THREE IN A ROW", "WINS"), canVsPhone = true, grid = TapGrid(3, 3, 21), make = { r, s, _ -> TicTacToe(r, s.vsPhone) }),
     FOUR_IN_A_ROW(Controls.TOUCH, "FOUR IN A ROW", listOf("TAP A COLUMN", "FOUR IN A LINE", "WINS"), canVsPhone = true, grid = TapGrid(7, 1, 9, 64), make = { r, s, _ -> FourInARow(r, s.vsPhone) }),
     SIMON(Controls.COLOURS, "SIMON SAYS", listOf("WATCH THE", "COLOURS THEN", "REPEAT THEM"), hasTricks = true, tricksOn = false, make = { r, s, t -> Simon(r, false, t, hard = s.tricky) }),
@@ -105,8 +105,8 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     RAISE_DRAW(Controls.RAISE, "RAISE DRAW", listOf("POINT PHONES DOWN", "RAISE IT ON", "DRAW!"), party = true, make = { r, s, t -> RaiseDraw(r, s.players, t) }),
     CANVAS(Controls.DRAW, "DRAW TOGETHER", listOf("DRAW ON YOUR", "PHONE, EVERYONE", "ON ONE PICTURE"), hasTricks = true, tricksOn = false, party = true, make = { r, s, t -> Canvas(r, s.tricky, t) }),
     TILE_HOP(Controls.STICK, "TILE HOP", listOf("HOP TILE TO TILE", "3 HOPS: IT IS", "YOURS FOR GOOD"), party = true, make = { r, s, t -> TileHop(r, s.players, t) }),
-    CODE_BREAKER(Controls.COLOURS, "CODE BREAKER", listOf("FIND THE HIDDEN", "FOUR COLOURS", "IN EIGHT TRIES"), make = { r, _, _ -> CodeBreaker(r) }),
-    WORD_GUESS(Controls.LETTERS, "WORD GUESS", listOf("GUESS THE FIVE", "LETTER WORD", "IN SIX TRIES"), make = { r, _, t -> WordGuess(r, t) }),
+    CODE_BREAKER(Controls.COLOURS, "CODE BREAKER", listOf("FIND THE HIDDEN", "FOUR COLOURS", "IN EIGHT TRIES"), seats = 4, minSeats = 1, make = { r, s, _ -> CodeBreaker(r, s.seats) }),
+    WORD_GUESS(Controls.LETTERS, "WORD GUESS", listOf("GUESS THE FIVE", "LETTER WORD", "IN SIX TRIES"), seats = 4, minSeats = 1, make = { r, s, t -> WordGuess(r, t, s.seats) }),
     HANGMAN(Controls.LETTERS, "HANGMAN", listOf("GUESS LETTERS", "BEFORE THE", "DRAWING IS DONE"), make = { r, s, _ -> Hangman(r, s.word) }),
     LOOKOUT(Controls.CROWD, "LOOKOUT", listOf("FIND THIS ONE", "IN THE CROWD", "ON YOUR PHONE"), make = { r, s, t -> Lookout(r, s.faces, t) }),
     COLOUR_HUNT(Controls.PHOTO, "COLOUR HUNT", listOf("FIND THIS COLOUR", "AND TAKE A", "PHOTO OF IT"), party = true, make = { r, s, t -> ColourHunt(r, s.players, t) }),
@@ -119,7 +119,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     SEA_BATTLE(Controls.CROWD, "SEA BATTLE", listOf("HIDE YOUR SHIPS", "ON THE PHONE", "SINK ALL THEIRS"), canVsPhone = true, make = { r, s, t -> SeaBattle(r, s.vsPhone, t) }),
     SAND(Controls.SAND, "SAND BOX", listOf("POUR SAND, WATER", "FIRE AND MORE", "WITH A FINGER"), make = { r, _, _ -> FallingSand(r) }),
     LIFE(Controls.CROWD, "GAME OF LIFE", listOf("CELLS LIVE ON", "WITH 2 OR 3", "TAP TO SOW"), make = { r, s, t -> Life(r, s.colour, t, s.scale) }),
-    EIGHTS(Controls.CARDS, "EIGHTS", listOf("MATCH COLOUR", "OR NUMBER", "8 IS WILD"), canVsPhone = true, seats = 4, make = { r, s, _ ->
+    EIGHTS(Controls.CARDS, "EIGHTS", listOf("MATCH COLOUR", "OR SIGN. 8 WILD", "+2 SKIP TURN"), canVsPhone = true, seats = 4, make = { r, s, _ ->
         // Friends with phones of their own each hold their hand; otherwise one phone goes round, or plays against the phone.
         val own = s.players > 1
         val humans = if (own) s.players else if (s.vsPhone) 1 else s.seats

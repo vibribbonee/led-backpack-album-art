@@ -94,9 +94,11 @@ class Lookout(random: Random, faces: List<Face>, now: Long) : LiveGame(random) {
 
     override fun input(e: Input, now: Long) {
         if (e !is Input.Touch || e.player != 0 || over) return
-        // The one drawn on top is the one tapped: the last in the list.
-        val hit = crowd.lastOrNull { e.x >= it.x - 1 && e.x < it.x + Face.SMALL + 1 && e.y >= it.y - 1 && e.y < it.y + Face.SMALL + 1 }
-        if (hit != null && hit.face == target) {
+        // The one you look for wins the tap, even under another; and taps count where it was a moment ago too,
+        // as the phone's picture is a frame or two behind the game.
+        fun under(b: Body, back: Float) = (b.x - b.dx * back).let { x -> e.x >= x - 2 && e.x < x + Face.SMALL + 2 } && (b.y - b.dy * back).let { y -> e.y >= y - 2 && e.y < y + Face.SMALL + 2 }
+        val hit = crowd.any { it.face == target && (under(it, 0f) || under(it, LAG_S)) }
+        if (hit) {
             found++; deadline = (deadline + BONUS_MS).coerceAtMost(now + MAX_MS); flashGood = true; flashUntil = now + 400; level()
         } else { deadline -= PENALTY_MS; flashGood = false; flashUntil = now + 400 }
     }
@@ -126,6 +128,8 @@ class Lookout(random: Random, faces: List<Face>, now: Long) : LiveGame(random) {
     companion object {
         const val COLS = 6; const val ROWS = 10
         const val W = COLS * Face.SMALL; const val H = ROWS * Face.SMALL
+        /** How far behind the phone's picture can be, in seconds. */
+        private const val LAG_S = 0.18f
         const val START_MS = 20_000L; const val BONUS_MS = 5_000L; const val PENALTY_MS = 3_000L; const val MAX_MS = 60_000L
     }
 }

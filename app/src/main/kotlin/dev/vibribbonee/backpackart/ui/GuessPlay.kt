@@ -43,18 +43,37 @@ internal fun Keyboard(player: Int = 0, enter: Boolean, send: (Input) -> Unit) {
     val keys by BackpackService.liveKeys.collectAsState()
     val haptic = LocalHapticFeedback.current
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
-        ROWS.forEachIndexed { r, row ->
+        TurnBanner()
+        for (row in ROWS) {
             Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (r == 2 && enter) Key(Modifier.weight(1.5f), "⏎", Color(0xFF3A3A48)) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); send(Input.Button(player, KEY_ENTER)) }
                 for (c in row) {
                     val k = keys?.getOrNull(c - 'A') ?: 0
                     Key(Modifier.weight(1f), "$c", if (k == 0) Color(0xFF3A3A48) else Color(k or 0xFF000000.toInt())) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); send(Input.Button(player, c - 'A'))
                     }
                 }
-                if (r == 2 && enter) Key(Modifier.weight(1.5f), "⌫", Color(0xFF3A3A48)) { send(Input.Button(player, KEY_BACK)) }
             }
         }
+        if (enter) EditKeys(player, send)
+    }
+}
+
+/** Take back the last one, or try what is there: the same two keys under every game you type into. */
+@Composable
+internal fun EditKeys(player: Int, send: (Input) -> Unit) = Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val haptic = LocalHapticFeedback.current
+    Key(Modifier.weight(1f), "⌫  " + tr(R.string.live_key_back), Color(0xFF4A3A3A)) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); send(Input.Button(player, KEY_BACK)) }
+    Key(Modifier.weight(1.4f), "✓  " + tr(R.string.live_key_try), Color(0xFF2A6A3A)) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); send(Input.Button(player, KEY_ENTER)) }
+}
+
+/** With players taking turns on one phone: whose go it is, in their colour. Nothing for one player. */
+@Composable
+internal fun TurnBanner() {
+    val news by BackpackService.liveFeedback.collectAsState()
+    val turn = news.indexOfFirst { it?.news == dev.vibribbonee.backpackart.play.News.READY }
+    if (turn < 0) return
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(PLAYER_COLOURS[turn]).padding(10.dp), contentAlignment = Alignment.Center) {
+        Text(tr(R.string.live_turn_of, tr(SEAT_NAMES[turn])), color = Color.White, fontSize = 20.sp)
     }
 }
 

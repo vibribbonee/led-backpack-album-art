@@ -12,6 +12,8 @@ enum class MatrixIdle { OFF, OWN, CLOCK }
 
 data class Settings(
     val enabled: Boolean = false,
+    /** Covers of what is playing. Off, the backpack stays connected for pictures, games and the rest. */
+    val albumArt: Boolean = true,
     val address: String? = null,
     /** Off disconnects the backpack and hides everything that is only for it. The choice of backpack is kept. */
     val backpacks: Boolean = true,
@@ -107,6 +109,7 @@ class SettingsStore private constructor(context: Context) : Memory {
     private fun load() = Settings().let { d ->
         Settings(
             enabled = prefs.getBoolean("enabled", d.enabled),
+            albumArt = prefs.getBoolean("albumArt", true),
             address = prefs.getString("address", null),
             name = prefs.getString("name", null),
             password = prefs.getString("password", "").orEmpty(),
@@ -160,7 +163,7 @@ class SettingsStore private constructor(context: Context) : Memory {
     override fun update(change: (Settings) -> Settings) {
         val s = change(_flow.value)
         prefs.edit {
-            putBoolean("enabled", s.enabled); putString("address", s.address); putString("name", s.name)
+            putBoolean("enabled", s.enabled); putBoolean("albumArt", s.albumArt); putString("address", s.address); putString("name", s.name)
             putString("password", s.password); putBoolean("crop", s.crop); remove("scaling"); putString("style", s.scaling.name); putFloat("gamma", s.gamma)
             putBoolean("showWhilePaused", s.showWhilePaused); putBoolean("blankWhenIdle", s.blankWhenIdle)
             putBoolean("findMissing", s.findMissing); putBoolean("findAnimated", s.findAnimated)

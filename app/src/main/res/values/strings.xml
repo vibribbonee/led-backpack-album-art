@@ -657,4 +657,21 @@
     <string name="settings_own_covers">Covers you chose for songs and albums</string>
     <string name="spare_storage">Spare the backpack\'s storage</string>
     <string name="spare_storage_detail">Moving covers too long to send at once are cut short instead of saved. Pictures, live effects and games are never written to storage either way. This app has saved %1$d so far.</string>
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="album_art_on">The cover of what is playing</string>
+    <string name="album_art_off">Off: the backpack stays connected for pictures and games</string>
+    <string name="search_use">Use this</string>
+    <string name="live_key_back">Delete</string>
+    <string name="live_key_try">Try it</string>
+    <string name="live_turn_of">%1$s\'s turn</string>
+    <string name="live_side_green">Green</string>
+    <string name="live_players_turns">Players taking turns</string>
+    <string name="play_alone_or_turns">Alone, or up to %1$d taking turns</string>
+    <string name="live_lost">Out of luck this time</string>
+    <string name="cards_to_match">Match</string>
+    <string name="cards_turn_back">turn back</string>
+    <string name="cards_draw_two">next draws 2</string>
+    <string name="cards_skip">skip next</string>
+    <string name="cards_wild">pick colour</string>
 </resources>

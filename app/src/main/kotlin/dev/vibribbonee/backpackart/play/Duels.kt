@@ -17,9 +17,11 @@ internal val PLAYER_NAMES = listOf("RED", "BLUE", "GREEN", "YELLOW")
 private fun Screen.winner(score: IntArray): Boolean {
     val w = score.indexOfFirst { it >= FIRST_TO }
     if (w < 0) return false
-    clear(Colours.PLAYER[w]); centred(PLAYER_NAMES[w], 20, Colours.WHITE, 2); centred("WINS", 36, Colours.WHITE, 2)
-    return true
+    wins(w); return true
 }
+
+/** The whole backpack in the winner's colour, saying so: the same for every game. */
+internal fun Screen.wins(player: Int) { clear(Colours.PLAYER[player]); centred(PLAYER_NAMES[player], 20, Colours.WHITE, 2); centred("WINS", 36, Colours.WHITE, 2) }
 
 /** Being early: with two, the other gets the point; with more, you lose one. Returns who scored, or -1. */
 private fun early(score: IntArray, who: Int): Int {
@@ -162,7 +164,7 @@ class TugOfWar(random: Random, now: Long, players: Int = 2) : LiveGame(random) {
 
     override fun draw(s: Screen) {
         s.clear()
-        if (winner >= 0) { s.clear(Colours.PLAYER[winner]); s.centred(if (winner == 0) "RED" else "BLUE", 20, Colours.WHITE, 2); s.centred("WINS", 36, Colours.WHITE, 2); return }
+        if (winner >= 0) return s.wins(winner)
         val mid = 32 + rope * 30 / win
         s.fill(0, 24, mid, 16, Colours.RED); s.fill(mid, 24, 64 - mid, 16, Colours.BLUE)
         s.fill(31, 20, 2, 24, Colours.WHITE)

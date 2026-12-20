@@ -15,26 +15,58 @@ internal fun <T> marks(secret: List<T>, guess: List<T>): IntArray {
     return out
 }
 
-/** Find the hidden row of four colours in eight tries. White dots: right colour, right place. Grey: right colour only. */
-class CodeBreaker(random: Random) : LiveGame(random) {
+/**
+ * Players taking turns on one secret, on one phone that goes round: each try is the next player's, and whoever
+ * solves it wins. With one player it is the usual game alone. The rows on the backpack start with the player's colour.
+ */
+internal class Turns(val players: Int) {
+    var made = 0 // tries so far
+    var winner = -1
+    val turn get() = made % players
+
+    fun feedback(player: Int, score: Int, over: Boolean, won: Boolean): Feedback? = when {
+        player >= players -> null
+        players == 1 -> Feedback(score, if (won) News.WON else if (over) News.LOST else News.NONE)
+        else -> Feedback(score, if (winner == player) News.WON else if (over) News.LOST else if (turn == player) News.READY else News.NONE)
+    }
+    fun result(over: Boolean) = if (!over) null else if (players > 1 && winner >= 0) winner else -1
+
+    /** The colour of row [row]'s player, or none alone. */
+    fun colour(row: Int) = if (players == 1) null else Colours.PLAYER[row % players]
+}
+
+/**
+ * Find the hidden row of four colours in eight tries. White dots: right colour, right place. Grey: right colour only.
+ * Colours are put in one by one, taken back with [KEY_BACK] and tried with [KEY_ENTER].
+ */
+class CodeBreaker(random: Random, players: Int = 1) : LiveGame(random) {
     private val code = List(PEGS) { random.nextInt(4) }
     private val tries = mutableListOf<List<Int>>()
     private val typing = mutableListOf<Int>()
     private var won = false
+    private val turns = Turns(players.coerceIn(1, Staged.MAX_PLAYERS))
     private val over get() = won || tries.size >= TRIES
 
-    override fun result() = if (over) -1 else null
-    override fun feedback(player: Int) = if (player == 0) Feedback(tries.size, if (won) News.WON else if (over) News.LOST else News.NONE) else null
+    override fun result() = turns.result(over)
+    override fun feedback(player: Int) = turns.feedback(player, tries.size, over, won)
 
     override fun input(e: Input, now: Long) {
-        if (e !is Input.Button || e.player != 0 || over || e.button !in 0..3) return
-        typing += e.button
-        if (typing.size == PEGS) { tries += typing.toList(); won = typing == code; typing.clear() }
+        if (e !is Input.Button || over) return
+        when (e.button) {
+            in 0..3 -> if (typing.size < PEGS) typing += e.button
+            KEY_BACK -> typing.removeLastOrNull()
+            KEY_ENTER -> if (typing.size == PEGS) {
+                tries += typing.toList(); won = typing == code; typing.clear()
+                if (won) turns.winner = turns.turn
+                turns.made++
+            }
+        }
     }
 
     override fun draw(s: Screen) {
         for (r in 0 until TRIES) {
             val y = r * 7
+            turns.colour(r)?.let { if (r <= tries.size) s.fill(0, y + 1, 1, 5, it) }
             val row = tries.getOrNull(r) ?: if (r == tries.size && !over) typing else null
             for (i in 0 until PEGS) {
                 val c = row?.getOrNull(i)
@@ -53,7 +85,7 @@ class CodeBreaker(random: Random) : LiveGame(random) {
 }
 
 /** Guess the five-letter word in six tries. Green: right letter, right place. Yellow: in the word elsewhere. */
-class WordGuess(random: Random, now: Long) : LiveGame(random) {
+class WordGuess(random: Random, now: Long, players: Int = 1) : LiveGame(random) {
     val secret = Words.FIVE.random(random)
     private val tries = mutableListOf<String>()
     private val typing = StringBuilder()
@@ -61,20 +93,23 @@ class WordGuess(random: Random, now: Long) : LiveGame(random) {
     private var overAt = 0L
     private var now = now
     private var shakeUntil = 0L
+    private val turns = Turns(players.coerceIn(1, Staged.MAX_PLAYERS))
     private val over get() = won || tries.size >= ROWS
 
-    override fun result() = if (over) -1 else null
-    override fun feedback(player: Int) = if (player == 0) Feedback(tries.size, if (won) News.WON else if (over) News.LOST else News.NONE) else null
+    override fun result() = turns.result(over)
+    override fun feedback(player: Int) = turns.feedback(player, tries.size, over, won)
 
     override fun tick(now: Long) { this.now = now }
 
     override fun input(e: Input, now: Long) {
-        if (e !is Input.Button || e.player != 0 || over) return
+        if (e !is Input.Button || over) return
         when (e.button) {
             in 0..25 -> if (typing.length < 5) typing.append('A' + e.button)
             KEY_BACK -> if (typing.isNotEmpty()) typing.deleteCharAt(typing.length - 1)
             KEY_ENTER -> if (typing.length == 5) {
                 tries += typing.toString(); won = typing.toString() == secret; typing.clear()
+                if (won) turns.winner = turns.turn
+                turns.made++
                 if (over) overAt = now
             } else shakeUntil = now + 300
         }
@@ -96,6 +131,7 @@ class WordGuess(random: Random, now: Long) : LiveGame(random) {
             val m = word?.let { marks(secret.toList(), it.toList()) }
             val shown = word ?: if (r == tries.size) typing.toString() else ""
             val nudge = if (r == tries.size && now < shakeUntil) (if ((now / 50) % 2 == 0L) 1 else -1) else 0
+            turns.colour(r)?.let { if (r <= tries.size) s.fill(0, 2 + r * 10, 1, 9, it) }
             for (c in 0 until 5) {
                 val x = 2 + c * 12 + nudge; val y = 2 + r * 10
                 if (m != null) s.fill(x, y, 11, 9, when (m[c]) { 2 -> EXACT; 1 -> PRESENT; else -> ABSENT })

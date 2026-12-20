@@ -141,22 +141,33 @@ object PictureSearch {
  * Each request is signed: the fields sorted by name as `name=value&` (empty ones left out), then `key=` and the key the
  * login answered, all through MD5.
  */
-class LoyLibrary(private val guest: String) {
+class LoyLibrary(val guest: String) {
     private var user = ""
     private var key = ""
 
-    data class Category(val tag: String, val name: String, val count: Int)
+    /** A tab of LOY's library: its tag, the kind of list it asks for, and its English name. */
+    data class Category(val tag: String, val type: String, val name: String)
 
+    /**
+     * The tabs, as LOY SPACE makes them: the list in `get_config` (asked without signing in), keeping those that
+     * `query_material_count_groupby_tags` says have pictures at this size.
+     */
     fun categories(): List<Category> {
-        val o = call("query_material_count_groupby_tags", mapOf("w" to "64", "h" to "64", "lang" to "2", "shape" to "0"))
-        return parseCategories(o)
+        val all = parseCategories(JSONObject(post("get_config", mapOf("tags_type" to "2"))))
+        val filled = runCatching { call("query_material_count_groupby_tags", mapOf("w" to "64", "h" to "64", "lang" to "2", "shape" to "0")).optJSONArray("data") }.getOrNull()
+        val tags = filled?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("tag")?.ifEmpty { null } }.toSet() }
+        return if (tags.isNullOrEmpty()) all else all.filter { it.tag in tags }.ifEmpty { all }
     }
 
-    fun page(tag: String, page: Int): Results {
-        val o = call("query_material_list", mapOf("page_count" to "${PictureSearch.PAGE}", "page_index" to "$page", "w" to "64", "h" to "64", "type" to "0", "tags" to tag, "sort" to "", "lang" to "2"))
+    fun page(c: Category, page: Int): Results {
+        val o = call("query_material_list", mapOf("page_count" to "${PictureSearch.PAGE}", "page_index" to "$page", "w" to "64", "h" to "64", "type" to c.type, "tags" to c.tag, "lang" to "2"))
         val list = parseMaterials(o)
         return Results(list, list.size == PictureSearch.PAGE)
     }
+
+    /** LOY's search: by the words people tagged their pictures with. One page of up to 100. */
+    fun search(words: String): Results =
+        Results(parseMaterials(call("query_material_list_by_tag_diy", mapOf("page_count" to "100", "page_index" to "0", "w" to "64", "h" to "64", "tag_diy" to words.trim(), "lang" to "2"))), false)
 
     private fun login() {
         val pass = md5(guest)
@@ -183,17 +194,19 @@ class LoyLibrary(private val guest: String) {
 
     companion object {
         const val BASE = "https://wxbtapp-cdn.popled.cn/"
+        private const val PUBLIC = "https://store-cdn.popled.cn/"
 
         internal fun sign(fields: Map<String, String>, key: String) =
             md5(fields.toSortedMap().filterValues { it.isNotEmpty() }.entries.joinToString("") { "${it.key}=${it.value}&" } + "key=" + key)
 
         internal fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
+        /** `get_config`'s `config_tags`: `id` is the tag, `qry_type` the kind of list, `mark_en` the name. */
         internal fun parseCategories(o: JSONObject): List<Category> {
-            val data = o.optJSONArray("data") ?: return emptyList()
+            val data = o.optJSONObject("data")?.optJSONArray("config_tags") ?: return emptyList()
             return (0 until data.length()).mapNotNull { data.optJSONObject(it) }.mapNotNull { c ->
-                val tag = c.optString("tags").ifEmpty { c.optString("tag") }.ifEmpty { c.optString("id") }.ifEmpty { return@mapNotNull null }
-                Category(tag, c.optString("name_en").ifEmpty { c.optString("tags_en") }.ifEmpty { c.optString("name") }.ifEmpty { tag }, c.optInt("count", c.optInt("total", 0)))
+                val tag = c.optString("id").ifEmpty { return@mapNotNull null }
+                Category(tag, c.optString("qry_type"), c.optString("mark_en").ifEmpty { c.optString("mark") }.ifEmpty { tag })
             }
         }
 
@@ -201,10 +214,14 @@ class LoyLibrary(private val guest: String) {
             val data = o.optJSONArray("data") ?: return emptyList()
             return (0 until data.length()).mapNotNull { data.optJSONObject(it) }.mapNotNull { m ->
                 // LOY SPACE swaps this host for its CDN in every answer; so do we.
-                fun fix(u: String) = u.replace("https://lmq6store.popled.cn", "https://store-cdn.popled.cn").takeIf { it.startsWith("https://") }
+                // The picture itself is `url`, also LOY SPACE's preview; plain http and paths are made whole and secure.
+                fun fix(u: String) = when {
+                    u.startsWith("/") -> PUBLIC.trimEnd('/') + u
+                    u.startsWith("http://") -> "https://" + u.removePrefix("http://")
+                    else -> u
+                }.replace("https://lmq6store.popled.cn", "https://store-cdn.popled.cn").takeIf { it.startsWith("https://") }
                 val file = fix(m.optString("url")) ?: return@mapNotNull null
-                val still = listOf("preview_url", "image_url", "cover", "thumb").firstNotNullOfOrNull { k -> fix(m.optString(k)) } ?: file
-                Found(m.optString("id"), m.optString("name_en").ifEmpty { m.optString("m_name") }.ifEmpty { m.optString("name") }, still, file)
+                Found(m.optString("id"), m.optString("name_en").ifEmpty { m.optString("m_name") }.ifEmpty { m.optString("name") }, file, file)
             }
         }
     }

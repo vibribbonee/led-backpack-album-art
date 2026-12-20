@@ -6,7 +6,7 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /** Where a game is, for the phone to follow. [count] is 3, 2, 1 during the countdown and 0 for "GO!". */
-data class Stage(val step: Step, val count: Int = 0, val result: Int? = null) {
+data class Stage(val step: Step, val count: Int = 0, val result: Int? = null, /** Over with nobody winning: out of tries or time. */ val lost: Boolean = false) {
     enum class Step { INTRO, COUNTDOWN, PLAYING, OVER }
 }
 
@@ -21,6 +21,7 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
     private var overAt = 0L
     private var lastNews = Array(MAX_PLAYERS) { News.NONE }
     private var lastResult: Int? = null
+    private var lost = false
     private var now = now
     private val bursts = mutableListOf<Burst>()
     private val bits = mutableListOf<Bit>()
@@ -34,7 +35,7 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
     val stage: Stage get() = when {
         game == null && now < introUntil -> Stage(Stage.Step.INTRO)
         now < countUntil -> Stage(Stage.Step.COUNTDOWN, ((countUntil - now + 999) / 1000 - 1).toInt().coerceAtLeast(0))
-        lastResult != null -> Stage(Stage.Step.OVER, result = lastResult)
+        lastResult != null -> Stage(Stage.Step.OVER, result = lastResult, lost = lost)
         else -> Stage(Stage.Step.PLAYING)
     }
 
@@ -42,7 +43,7 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
         countUntil = if (kind.countdown) now + COUNT_MS else now
         // A game against the clock starts its own clock when "GO!" shows.
         game = kind.make(random, setup, countUntil - GO_MS)
-        lastNews = Array(MAX_PLAYERS) { News.NONE }; lastResult = null; bits.clear(); bursts.clear()
+        lastNews = Array(MAX_PLAYERS) { News.NONE }; lastResult = null; lost = false; bits.clear(); bursts.clear()
     }
 
     override fun input(e: Input, now: Long) {
@@ -71,11 +72,23 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
             lastNews[p] = news
         }
         val r = g.result()
-        if (r != null && lastResult == null) { overAt = now; confetti(r, now) }
+        if (r != null && lastResult == null) {
+            overAt = now
+            // Nobody won: a player alone ran out, or everyone did. Rain then, not confetti.
+            lost = r < 0 && feedback(0)?.news == News.LOST && (0 until MAX_PLAYERS).none { feedback(it)?.news == News.WON }
+            if (lost) rain(now) else confetti(r, now)
+        }
         lastResult = r
         bits.removeAll { now >= it.until }
         for (b in bits) { b.x += b.dx * dt; b.y += b.dy * dt; b.dy += 60f * dt }
         bursts.removeAll { now - it.at > BURST_MS }
+    }
+
+    /** Slow grey drops from the top. */
+    private fun rain(now: Long) {
+        repeat(40) {
+            bits += Bit(random.nextInt(0, 63).toFloat(), -random.nextInt(0, 40).toFloat(), 0f, random.nextDouble(8.0, 20.0).toFloat(), if (it % 3 == 0) 0x304870 else 0x383840, now + random.nextLong(2200, 3400))
+        }
     }
 
     private fun confetti(winner: Int, now: Long) {
@@ -110,7 +123,7 @@ class Staged(private val kind: LiveGames, private val setup: Setup, random: Rand
             ring(s, b.x, b.y, t * 28, Colours.WHITE)
         }
         if (now < flash && (now / 80) % 2 == 0L) for (k in 0..2) s.frame(k, k, 64 - 2 * k, 64 - 2 * k, flashColour)
-        for (b in bits) s.fill(b.x.toInt(), b.y.toInt(), 2, 2, b.colour)
+        for (b in bits) if (lost) s.fill(b.x.toInt(), b.y.toInt(), 1, 3, b.colour) else s.fill(b.x.toInt(), b.y.toInt(), 2, 2, b.colour)
         if (lastResult != null && now > overAt + 1500 && (now / 500) % 2 == 0L) s.centred("TAP: AGAIN", 58, Colours.GREY)
     }
 

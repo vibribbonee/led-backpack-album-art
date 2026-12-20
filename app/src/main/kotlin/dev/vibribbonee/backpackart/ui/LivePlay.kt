@@ -155,12 +155,12 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
                 val stage by BackpackService.liveStage.collectAsState()
                 when (game.controls) {
                     Controls.HALVES -> Halves(seats)
-                    Controls.TURNS -> Turns(vsPhone)
-                    Controls.COLOURS -> ColourPad()
+                    Controls.STEER -> Steer(if (vsPhone) 1 else seats)
+                    Controls.COLOURS -> ColourPad(edit = game == LiveGames.CODE_BREAKER)
                     Controls.AIM -> { Sensing(Sensor.TYPE_GYROSCOPE); Pad(Modifier.fillMaxSize(), RED, "◎") { BackpackService.play(Input.Button(0, 0)) } }
                     Controls.STICK -> Stick(Modifier.fillMaxSize(), RED) { BackpackService.play(it) }
                     Controls.TILT -> { Sensing(Sensor.TYPE_GRAVITY); Pad(Modifier.fillMaxSize(), Color(0xFF203040), tr(R.string.live_tilt)) { BackpackService.play(Input.Touch(32, 32)) } }
-                    Controls.DRAW -> { val f by BackpackService.liveFrame.collectAsState(); val fb by BackpackService.liveFeedback.collectAsState(); DrawPad(0, f, fb.firstOrNull()?.news.let { it == News.READY || it == News.HOLD }) { BackpackService.play(it) } }
+                    Controls.DRAW -> { val f by BackpackService.liveFrame.collectAsState(); val fb by BackpackService.liveFeedback.collectAsState(); CanvasPad(0, f, fb.firstOrNull()?.news.let { it == News.READY || it == News.HOLD }) { BackpackService.play(it) } }
                     Controls.SHAKE -> { Sensing(Sensor.TYPE_LINEAR_ACCELERATION); Pad(Modifier.fillMaxSize(), Color(0xFF402020), tr(R.string.live_shake_now)) {} }
                     Controls.RAISE -> { Sensing(Sensor.TYPE_GRAVITY, raise = true); Pad(Modifier.fillMaxSize(), Color(0xFF203020), tr(R.string.live_raise_now)) {} }
                     Controls.TOUCH -> Grid(game.grid ?: TapGrid(1, 1, 64), game.canPass)
@@ -191,7 +191,7 @@ private fun Halves(seats: Int) = Column(Modifier.fillMaxSize(), verticalArrangem
 }
 
 private val SEAT_COLOURS = listOf(Color(0xFFD03030), Color(0xFF2F60E0), Color(0xFF2EA84A), Color(0xFFD8B020))
-private val SEAT_NAMES = listOf(R.string.live_red, R.string.live_blue, R.string.live_green, R.string.live_yellow)
+internal val SEAT_NAMES = listOf(R.string.live_red, R.string.live_blue, R.string.live_green, R.string.live_yellow)
 
 @Composable
 private fun Hold(player: Int, feedback: Feedback?, modifier: Modifier, flipped: Boolean = player == 1) {
@@ -250,21 +250,59 @@ private fun Hold(player: Int, feedback: Feedback?, modifier: Modifier, flipped: 
     }
 }
 
-/** Left and right for each player: red's on the left half, blue's on the right. */
+/** A steering pad for each player on this phone: one, two side by side, or four in the corners. */
 @Composable
-private fun Turns(vsPhone: Boolean) = Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    for (p in 0..(if (vsPhone) 0 else 1)) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val c = if (p == 0) RED else BLUE
-        Pad(Modifier.weight(1f).fillMaxWidth(), c, "↶") { BackpackService.play(Input.Button(p, 0)) }
-        Pad(Modifier.weight(1f).fillMaxWidth(), c, "↷") { BackpackService.play(Input.Button(p, 1)) }
+private fun Steer(players: Int) = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val rows = when (players) { 1 -> listOf(listOf(0)); 2 -> listOf(listOf(0, 1)); 3 -> listOf(listOf(0, 1), listOf(2)); else -> listOf(listOf(0, 1), listOf(2, 3)) }
+    for (row in rows) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (p in row) SteerPad(p, Modifier.weight(1f).fillMaxHeight())
+    }
+}
+
+/**
+ * Tap the side you want to go to, or swipe that way: the way as the backpack sees it, 0 right, 1 down, 2 left,
+ * 3 up. A tap counts at once; a swipe counts again each time the finger has gone far enough a new way.
+ */
+@Composable
+private fun SteerPad(player: Int, modifier: Modifier) {
+    val haptic = LocalHapticFeedback.current
+    val colour = PLAYER_COLOURS[player]
+    var lit by remember { mutableIntStateOf(-1) }
+    val far = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+    fun way(dx: Float, dy: Float) = if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) (if (dx > 0) 0 else 2) else (if (dy > 0) 1 else 3)
+    fun go(d: Int) { if (d != lit) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); lit = d; BackpackService.play(Input.Button(player, d)) }
+    Box(
+        modifier.clip(RoundedCornerShape(20.dp)).background(colour.copy(alpha = 0.3f)).pointerInput(player) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                go(way(down.position.x - size.width / 2f, down.position.y - size.height / 2f))
+                var anchor = down.position
+                while (true) {
+                    val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (!c.pressed) break
+                    val d = c.position - anchor
+                    if (d.getDistance() > far) { go(way(d.x, d.y)); anchor = c.position }
+                    c.consume()
+                }
+                lit = -1
+            }
+        },
+    ) {
+        val arrows = listOf("▶" to Alignment.CenterEnd, "▼" to Alignment.BottomCenter, "◀" to Alignment.CenterStart, "▲" to Alignment.TopCenter)
+        arrows.forEachIndexed { d, (a, where) ->
+            Text(a, Modifier.align(where).padding(14.dp), color = if (lit == d) Color.White else colour, style = MaterialTheme.typography.displaySmall)
+        }
+        Text(tr(SEAT_NAMES[player]), Modifier.align(Alignment.Center), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.titleMedium)
     }
 }
 
 @Composable
-private fun ColourPad() = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun ColourPad(edit: Boolean) = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (edit) TurnBanner()
     for (row in 0..1) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (col in 0..1) { val i = row * 2 + col; Pad(Modifier.weight(1f).fillMaxHeight(), Color(SIMON_COLOURS[i] or 0xFF000000.toInt()), "") { BackpackService.play(Input.Button(0, i)) } }
     }
+    if (edit) EditKeys(0) { BackpackService.play(it) }
 }
 
 /** The board's cells as buttons, laid out as on the backpack. */
@@ -274,24 +312,17 @@ private fun Grid(g: TapGrid, canPass: Boolean) = Column(Modifier.fillMaxSize(), 
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         val ratio = (g.cols * g.cellW).toFloat() / (g.rows * g.cellH)
         val w = minOf(maxWidth, maxHeight * ratio)
-        // What the backpack shows of the board, so the pieces are under your finger here too.
-        val frame by BackpackService.liveFrame.collectAsState()
-        val board = remember(frame) {
-            frame?.let { f ->
-                val bw = g.cols * g.cellW; val bh = g.rows * g.cellH
-                Bitmap.createBitmap(IntArray(bw * bh) { i -> f[(i / bw).coerceAtMost(63) * 64 + (i % bw).coerceAtMost(63)] or 0xFF000000.toInt() }, bw, bh, Bitmap.Config.ARGB_8888).asImageBitmap()
-            }
-        }
+        // Only the cells, laid out as on the backpack: the board itself is the backpack's to show.
         Box(Modifier.width(w).aspectRatio(ratio).background(Color(0xFF1A1A20))) {
-          board?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None) }
           Column(Modifier.matchParentSize()) {
             for (r in 0 until g.rows) Row(Modifier.weight(1f).fillMaxWidth()) {
                 for (c in 0 until g.cols) {
+                    val shade = if ((r + c) % 2 == 0) Color(0xFF22222A) else Color(0xFF1A1A20)
                     // A short glow where the finger went.
                     val glow = remember { Animatable(0f) }
                     val scope = rememberCoroutineScope()
                     Box(
-                        Modifier.weight(1f).fillMaxHeight().border(0.5.dp, Color(0x33FFFFFF)).background(Color.White.copy(alpha = glow.value * 0.5f))
+                        Modifier.weight(1f).fillMaxHeight().background(shade).border(0.5.dp, Color(0x33FFFFFF)).background(Color.White.copy(alpha = glow.value * 0.5f))
                             .pointerInput(r, c) {
                                 awaitEachGesture {
                                     awaitFirstDown(); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); BackpackService.play(g.centre(c, r))
@@ -380,10 +411,18 @@ private fun StageLayer(game: LiveGames, stage: Stage, vsPhone: Boolean) {
                 style = MaterialTheme.typography.displayLarge, modifier = Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value })
         }
         Stage.Step.OVER -> {
-            Confetti(stage.result)
+            // A loss looks like one: no confetti, a shake and a buzz, in grey.
+            val haptic = LocalHapticFeedback.current
+            val shake = remember { Animatable(0f) }
+            LaunchedEffect(stage) {
+                if (!stage.lost) return@LaunchedEffect
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                shake.animateTo(0f, keyframes { durationMillis = 500; 18f at 60; -16f at 140; 10f at 240; -6f at 340; 0f at 500 })
+            }
+            if (!stage.lost) Confetti(stage.result)
             Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
-                Surface(shape = RoundedCornerShape(16.dp), color = Color(0xEE000000)) {
-                    Text(outcome(game, stage.result, vsPhone), color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
+                Surface(shape = RoundedCornerShape(16.dp), color = if (stage.lost) Color(0xEE3A2A2A) else Color(0xEE000000), modifier = Modifier.graphicsLayer { translationX = shake.value * density }) {
+                    Text(if (stage.lost) tr(R.string.live_lost) else outcome(game, stage.result, vsPhone), color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
                 }
             }
         }
@@ -417,7 +456,7 @@ private fun side(game: LiveGames, player: Int) = tr(when (game) {
     LiveGames.GO -> if (player == 0) R.string.live_side_blue else R.string.live_side_white
     LiveGames.FOUR_IN_A_ROW -> if (player == 0) R.string.live_side_red else R.string.live_side_yellow
     LiveGames.TIC_TAC_TOE -> if (player == 0) R.string.live_side_x else R.string.live_side_o
-    else -> if (player == 0) R.string.live_side_red else R.string.live_side_blue
+    else -> listOf(R.string.live_side_red, R.string.live_side_blue, R.string.live_side_green, R.string.live_side_yellow)[player.coerceIn(0, 3)]
 })
 
 /** The banner at the end: who won, or that it is over. */

@@ -60,9 +60,11 @@ internal fun ColumnScope.Home(
             if (s.matrix == null) open(Page.DISPLAYS) else BackpackService.start(context)
         }, Modifier.fillMaxWidth()) { Text(if (s.matrix == null) tr(R.string.choose_an_led_panel) else tr(R.string.use_your_led_panel)) }
     }
-    else Toggle(tr(R.string.show_album_art), null, s.enabled) { on ->
-        store.update { it.copy(enabled = on) }
-        if (on && !nearby) choose() else BackpackService.start(context)
+    // Connecting and album art are separate: with covers off, pictures and games still go to the backpack.
+    else if (!s.enabled) Button({ store.update { it.copy(enabled = true) }; if (!nearby) choose() else BackpackService.start(context) }, Modifier.fillMaxWidth()) { Text(tr(R.string.connect)) }
+    else {
+        Toggle(tr(R.string.show_album_art), tr(if (s.albumArt) R.string.album_art_on else R.string.album_art_off), s.albumArt) { on -> store.update { it.copy(albumArt = on) } }
+        TextButton({ store.update { it.copy(enabled = false) } }) { Text(tr(R.string.disconnect)) }
     }
     if (locked && s.backpacks) Password(s, status, store)
     if (!canSeeMusic) MusicAccess()

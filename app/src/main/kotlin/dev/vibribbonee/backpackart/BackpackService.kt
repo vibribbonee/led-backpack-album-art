@@ -34,6 +34,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -163,7 +164,7 @@ class BackpackService : Service() {
     private fun wanted(state: Flow<LinkState>, redraw: Flow<Int>, clock: Flow<PanelPicture?>, look: Wanted.(Settings) -> Wanted): Flow<Wanted> {
         val size = state.map { (it as? LinkState.Ready)?.let { r -> r.width to r.height } }.distinctUntilChanged()
         return combine(size, Songs.track, store.flow, ownCovers.flow, combine(redraw, _pinned, dark, clock, ::Screen)) { sz, t, s, own, screen ->
-            val track = t?.takeIf { s.enabled && (it.playing || s.showWhilePaused) }
+            val track = t?.takeIf { s.enabled && s.albumArt && (it.playing || s.showWhilePaused) }
             Wanted(
                 size = sz, song = track?.let(::Song), own = track?.let { OwnCover.find(own, it) }, crop = s.crop, scaling = s.scaling, gamma = s.gamma,
                 findMissing = s.findMissing, findAnimated = s.findAnimated, lastFmKey = s.lastFmKey,
@@ -389,27 +390,37 @@ class BackpackService : Service() {
         val screen = dev.vibribbonee.backpackart.play.Screen()
         while (liveInput.tryReceive().isSuccess) Unit // taps meant for the last game
         kotlinx.coroutines.coroutineScope {
-            launch { for (e in liveInput) game.input(e, clock()) }
-            var before: IntArray? = null
-            var entered = false
-            while (true) {
-                val t = clock()
-                game.tick(t); screen.clear(); game.draw(screen)
-                val frame = screen.pixels.copyOf()
-                _liveFrame.value = frame
-                _liveFeedback.value = List(dev.vibribbonee.backpackart.play.Staged.MAX_PLAYERS) { game.feedback(it) }
-                _liveStage.value = game.stage
-                _livePhone.value = game.phone()?.let { PhoneFrame(it.width, it.height, it.pixels.copyOf()) }
-                _liveKeys.value = game.keys()
-                _liveHands.value = List(dev.vibribbonee.backpackart.play.Staged.MAX_PLAYERS) { game.hand(it) }
-                if (link.state.value is LinkState.Ready) {
+            // Taps and frames take turns with the game: games are not made to be changed while they draw,
+            // and a flood of taps changing one mid-frame made it misbehave.
+            val turn = kotlinx.coroutines.sync.Mutex()
+            launch { for (e in liveInput) turn.withLock { game.input(e, clock()) } }
+            // The backpack gets the newest frame whenever it is ready for one, skipping any it was too slow for:
+            // the game, the phone's picture and taps keep their own pace however slow the link is.
+            launch {
+                var before: IntArray? = null
+                var entered = false
+                _liveFrame.collect { frame ->
+                    if (frame == null) return@collect
+                    if (link.state.value !is LinkState.Ready) { entered = false; before = null; return@collect }
                     try {
                         if (!entered) { link.request(Packets.liveDrawing()); entered = true; before = null }
                         val ok = link.burst(dev.vibribbonee.backpackart.play.LiveDiff.commands(before, frame))
                         before = if (ok) frame else null
                         if (!ok) delay(500) // let it catch up rather than pile more on
                     } catch (e: CancellationException) { throw e } catch (_: Exception) { entered = false; before = null }
-                } else { entered = false; before = null }
+                }
+            }
+            while (true) {
+                val t = clock()
+                turn.withLock {
+                    game.tick(t); screen.clear(); game.draw(screen)
+                    _liveFrame.value = screen.pixels.copyOf()
+                    _liveFeedback.value = List(dev.vibribbonee.backpackart.play.Staged.MAX_PLAYERS) { game.feedback(it) }
+                    _liveStage.value = game.stage
+                    _livePhone.value = game.phone()?.let { PhoneFrame(it.width, it.height, it.pixels.copyOf()) }
+                    _liveKeys.value = game.keys()
+                    _liveHands.value = List(dev.vibribbonee.backpackart.play.Staged.MAX_PLAYERS) { game.hand(it) }
+                }
                 delay((FRAME_MS - (clock() - t)).coerceAtLeast(5))
             }
         }

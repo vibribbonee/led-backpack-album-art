@@ -83,7 +83,7 @@ internal fun LiveGamePage(g: LiveGames, status: Status) {
 private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boolean, tricky: Boolean, setVs: (Boolean) -> Unit, setTricky: (Boolean) -> Unit) {
     val playing = live?.game == g
     val context = androidx.compose.ui.platform.LocalContext.current
-    var seats by rememberSaveable { mutableStateOf(live?.setup?.seats ?: 2) }
+    var seats by rememberSaveable(g) { mutableStateOf(live?.setup?.seats?.takeIf { live.game == g } ?: g.minSeats) }
     var word by remember { mutableStateOf("") }
     var lifeScale by rememberSaveable { mutableStateOf(live?.setup?.scale ?: 2) }
     var faces by remember { mutableStateOf(live?.setup?.faces ?: emptyList()) }
@@ -97,9 +97,10 @@ private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boo
         Text(tr(R.string.life_cell_size), Modifier.weight(1f))
         SingleChoiceSegmentedButtonRow { listOf(1, 2, 4).forEachIndexed { i, n -> SegmentedButton(lifeScale == n, { lifeScale = n; if (playing) start() }, SegmentedButtonDefaults.itemShape(i, 3)) { Text("$n") } } }
     }
-    if (g.seats > 2) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr(R.string.live_players_here), Modifier.weight(1f))
-        SingleChoiceSegmentedButtonRow { (2..g.seats).forEachIndexed { i, n -> SegmentedButton(seats == n, { seats = n; if (playing) start(n = n) }, SegmentedButtonDefaults.itemShape(i, g.seats - 1)) { Text("$n") } } }
+    if (g.seats > g.minSeats) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr(if (g.minSeats == 1) R.string.live_players_turns else R.string.live_players_here), Modifier.weight(1f))
+        val counts = (g.minSeats..g.seats).toList()
+        SingleChoiceSegmentedButtonRow { counts.forEachIndexed { i, n -> SegmentedButton(seats == n, { seats = n; if (playing) start(n = n) }, SegmentedButtonDefaults.itemShape(i, counts.size)) { Text("$n") } } }
     }
     if (g.canVsPhone) SwitchRow(tr(R.string.live_vs_phone), vsPhone) { setVs(it); if (playing) start(vs = it) }
     if (g.hasTricks) SwitchRow(tr(when (g) { LiveGames.SIMON -> R.string.live_simon_hard; LiveGames.MAZE -> R.string.live_maze_hard; LiveGames.CANVAS -> R.string.live_canvas_place; else -> R.string.live_fake_outs }), tricky) { setTricky(it); if (playing) start(tr = it) }

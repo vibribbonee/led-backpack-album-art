@@ -49,7 +49,8 @@ class FallingSand(random: Random) : LiveGame(random) {
                 in SIZES until SIZES + 3 -> size = e.button - SIZES
             }
             is Input.Down -> down = true
-            is Input.Up -> down = false
+            // A new touch starts where it lands, not with a line from the last one.
+            is Input.Up -> { down = false; x = -1; y = -1 }
             is Input.Touch -> {
                 // Pour along the way from the last point, so a quick stroke leaves no gaps.
                 val sx = x; val sy = y
@@ -62,9 +63,16 @@ class FallingSand(random: Random) : LiveGame(random) {
         }
     }
 
+    private var last = -1L
+
+    /** The world moves by the clock, not by frames: sending a busy picture takes longer, so it takes more steps then. */
     override fun tick(now: Long) {
-        if (down && x >= 0) pour(x, y)
-        step()
+        val steps = if (last < 0) 1 else ((now - last) / STEP_MS).toInt().coerceIn(1, 4)
+        last = now
+        repeat(steps) {
+            if (down && x >= 0) pour(x, y)
+            step()
+        }
     }
 
     /** One pour of the pen at ([cx], [cy]). Things that flow come out sprinkled; walls and the eraser draw solid. */
@@ -238,6 +246,8 @@ class FallingSand(random: Random) : LiveGame(random) {
         val ERASER = Grain.pens.size
         const val SIZES = 40
         const val CLEAR = 50
+        /** About 30 steps a second, whatever the frame rate. */
+        private const val STEP_MS = 33L
         /** Fire's life from here up is something burning in place, with [life] - [BURNING] steps to go. */
         private const val BURNING = 1000
     }

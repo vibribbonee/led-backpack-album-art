@@ -37,27 +37,13 @@ import dev.vibribbonee.backpackart.tr
 internal fun SandPad(frame: IntArray?, send: (Input) -> Unit) = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     var picked by remember { mutableIntStateOf(0) }
     var penSize by remember { mutableIntStateOf(1) }
-    val image = remember(frame) { frame?.let { f -> Bitmap.createBitmap(IntArray(64 * 64) { f[it] or 0xFF000000.toInt() }, 64, 64, Bitmap.Config.ARGB_8888).asImageBitmap() } }
+    val image = remember(frame) { frameImage(frame) }
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val side = minOf(maxWidth, maxHeight)
-        Box(Modifier.size(side).background(Color.Black).border(1.dp, Color(0x55FFFFFF)).pointerInput(Unit) {
-            fun at(o: Offset) = Input.Touch((o.x / size.width * 64).toInt().coerceIn(0, 63), (o.y / size.height * 64).toInt().coerceIn(0, 63))
-            awaitEachGesture {
-                val first = awaitFirstDown()
-                send(Input.Down(0)); send(at(first.position))
-                var last = at(first.position)
-                while (true) {
-                    val c = awaitPointerEvent().changes.firstOrNull() ?: break
-                    if (!c.pressed) break
-                    val now = at(c.position)
-                    if (now != last) { send(now); last = now }
-                    c.consume()
-                }
-                send(Input.Up(0))
-            }
-        }) {
-            image?.let { Image(it, null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None) }
-        }
+        // The sand box draws its own lines between touches.
+        LedCanvas(64, 64, image, Modifier.size(minOf(maxWidth, maxHeight)), ghost = GHOST,
+            down = { x, y -> send(Input.Down(0)); send(Input.Touch(x, y)) },
+            move = { _, _, x, y -> send(Input.Touch(x, y)) },
+            up = { send(Input.Up(0)) })
     }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Grain.pens.forEachIndexed { i, g -> GrainChip(g.label(), Color(g.colour or 0xFF000000.toInt()), picked == i) { picked = i; send(Input.Button(0, i)) } }
