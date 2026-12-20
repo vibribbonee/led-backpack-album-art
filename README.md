@@ -36,6 +36,8 @@ Android app that shows the cover of the song you are playing on an LED backpack,
 - Spares the backpack's storage on request: moving covers too long to send at once are cut short instead of saved, and the app counts what it has saved.
 - Live light effects worked out on the phone, so they never repeat: fire, plasma, rain, a starfield, water ripples, falling sand, a lava lamp, liquid that follows how you hold the phone, and the Game of Life. Tap the preview to stir them up. Loops the backpack plays on its own are still there, and any live effect can be saved as one.
 - Shows a QR code: a link, any text, or a Wi-Fi login guests can scan.
+- Draw with mirroring left-right and top-bottom, boxes, a colour picker, and flips.
+- Backpacks that support it can choose what the screen does when switched on: off, on, or as before.
 - Bike signs: turn arrows, hazards, a reverse light and a brake light you hold, with a rear light in between. Backpacks with a signal-wire input (they say `car_linkage`) can keep these signs as the programs the wires switch to.
 - Long-press pictures in the library to pick several, then save them all on the backpack, playing in turn.
 - Fortune ball, coin, dice, slots and a wheel with your own choices.

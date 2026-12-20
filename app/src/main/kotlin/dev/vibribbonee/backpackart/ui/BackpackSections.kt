@@ -65,6 +65,14 @@ internal fun Panel(status: Status) {
             }
         }
     }
+    ready.powerOn?.let { (now, _) ->
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(tr(R.string.power_on_state))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(R.string.off, R.string.on, R.string.power_on_last).forEachIndexed { i, r -> SegmentedButton(now == i, { BackpackService.perform(Action.PowerOn(i)) }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(tr(r)) } }
+            }
+        }
+    }
     // Version and options as the backpack reports them; LOY shows remote keys, car signals, clock and voice pages by these.
     if (ready.about.isNotEmpty()) Hint(tr(R.string.backpack_about, ready.about.joinToString(" · ")))
 }
@@ -91,11 +99,13 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
             }
             if (changing) TextButton({ changing = false; typed = "" }) { Text(tr(R.string.cancel)) }
         } else {
-            if (visible) Text(s.password, style = MaterialTheme.typography.headlineSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ changing = true }) { Text(tr(R.string.change_password)) }
-                OutlinedButton({ BackpackService.perform(Action.RemovePassword) }) { Text(tr(R.string.remove_password)) }
-                TextButton({ visible = !visible }) { Text(if (visible) tr(R.string.hide_password) else tr(R.string.show_password)) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (visible) s.password else "••••••", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+                TextButton({ visible = !visible }) { Text(if (visible) tr(R.string.hide_password) else tr(R.string.show_password), maxLines = 1) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ changing = true }, Modifier.weight(1f)) { Text(tr(R.string.password_change), maxLines = 1) }
+                OutlinedButton({ BackpackService.perform(Action.RemovePassword) }, Modifier.weight(1f)) { Text(tr(R.string.password_remove), maxLines = 1) }
             }
         }
     }

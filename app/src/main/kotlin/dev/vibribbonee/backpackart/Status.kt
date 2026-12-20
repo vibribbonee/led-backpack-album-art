@@ -40,6 +40,8 @@ sealed interface Action {
     class Loop(val numbers: List<Int>) : Action
     class Power(val on: Boolean) : Action
     class Rotate(val quarters: Int) : Action
+    /** What the screen does when the backpack is switched on: 0 off, 1 on, 2 as last time. */
+    class PowerOn(val state: Int) : Action
     class SaveProgram(val picture: PanelPicture) : Action
     /** Saves [picture] as program [slot] exactly. */
     class SaveProgramAt(val picture: PanelPicture, val slot: Int) : Action

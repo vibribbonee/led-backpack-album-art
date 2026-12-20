@@ -67,6 +67,10 @@ object Packets {
     fun brightness(level: Int) = set(0x06, 2, 0, level.coerceIn(1, 15))
     fun power(on: Boolean) = set(0x04, 2, 0, if (on) 1 else 0)
     fun getRotation() = get(0x2F, 0)
+    /** What the screen does at power-on, and whether a remote works while it is off. Only when hello lists `power`. */
+    fun getPowerOn() = get(0x04, 1, 0x80)
+    /** @param state 0 off, 1 on, 2 as it was last time */
+    fun setPowerOn(state: Int, remoteWhenOff: Boolean) = set(0x04, 3, 0x80, state.coerceIn(0, 2), if (remoteWhenOff) 1 else 0)
     /** @param quarters quarter turns, 0 to 3 */
     fun rotate(quarters: Int) = set(0x2F, 1, quarters.mod(4))
     /** Runs on the backpack, at most 99:59:59. */

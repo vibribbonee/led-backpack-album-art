@@ -8,6 +8,8 @@ class Reply(val sno: Int, val error: Int?, val fields: Map<Int, ByteArray>, val 
     val brightness: Int? get() = fields[0x06]?.takeIf { it.size == 2 && it.u8(0) == 0 }?.u8(1)
     val power: Boolean? get() = fields[0x04]?.takeIf { it.size == 2 && it.u8(0) == 0 }?.let { it.u8(1) != 0 }
     /** Quarter turns. */
+    /** Power-on state (0 off, 1 on, 2 as last time) and whether a remote works with the screen off. Read as the set looks; not seen yet. */
+    val powerOn: Pair<Int, Boolean>? get() = fields[0x04]?.takeIf { it.size == 3 && it.u8(0) == 0x80 }?.let { it.u8(1) to (it.u8(2) != 0) }
     val rotation: Int? get() = fields[0x2F]?.takeIf { it.size == 1 }?.u8(0)
     val playback: Playback? get() = fields[0x36]?.takeIf { it.size >= 2 }
         ?.let { Playback(it.u8(0), it.u8(1), it.drop(2).map { b -> (b.toInt() and 0xFF) + 1 }) }

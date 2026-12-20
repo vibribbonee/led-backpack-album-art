@@ -45,4 +45,12 @@ class PanelFeaturesTest {
         // turned clockwise: 4 1 / 5 2 / 6 3
         assertEquals(listOf(4, 1, 5, 2, 6, 3), t.frames[0].rgb.toList())
     }
+
+    @Test fun powerOnState() {
+        val frame = dev.vibribbonee.backpackart.protocol.Packets.setPowerOn(2, false).frame(5)
+        assertEquals(listOf(0x04, 3, 0x80, 2, 0), frame.drop(10).take(5).map { it.toInt() and 0xFF })
+        val reply = dev.vibribbonee.backpackart.protocol.Reply(5, null, mapOf(0x04 to byteArrayOf(0x80.toByte(), 1, 1)), false)
+        assertEquals(1 to true, reply.powerOn)
+        assertEquals(null, dev.vibribbonee.backpackart.protocol.Reply(5, null, mapOf(0x04 to byteArrayOf(0, 1)), false).powerOn)
+    }
 }

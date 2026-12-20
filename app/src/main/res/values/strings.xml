@@ -717,4 +717,13 @@
     <string name="save_all_in_turn">Save %1$d on the backpack, in turn</string>
     <string name="saved_in_turn">%1$d saved, playing in turn</string>
     <string name="text_sideways">Sideways</string>
+    <string name="on">On</string>
+    <string name="power_on_state">When switched on</string>
+    <string name="power_on_last">As before</string>
+    <string name="password_change">Change</string>
+    <string name="password_remove">Remove</string>
+    <string name="draw_box">Box</string>
+    <string name="draw_pick">Pick colour</string>
+    <string name="draw_mirror_x">Mirror ⇆</string>
+    <string name="draw_mirror_y">Mirror ⇅</string>
 </resources>

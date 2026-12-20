@@ -83,15 +83,58 @@ internal inline fun between(x0: Int, y0: Int, x1: Int, y1: Int, each: (Int, Int)
 /** A live game's frame as a picture. */
 internal fun frameImage(f: IntArray?, width: Int = 64, height: Int = 64): ImageBitmap? = f?.let { rgbBitmap(it, width, height).asImageBitmap() }
 
-/** Make's drawing: [done] gets the pixels after every stroke, [px] stays as it was. */
+/** What a finger does on Make's drawing. */
+internal enum class DrawMode { PEN, BOX, PICK }
+
+/** [stroke], and again mirrored left-right and/or top-bottom. */
+internal fun mirroredStroke(px: IntArray, width: Int, height: Int, x0: Int, y0: Int, x1: Int, y1: Int, size: Int, rgb: Int, acrossX: Boolean, acrossY: Boolean) {
+    fun mx(x: Int) = width - 1 - x
+    fun my(y: Int) = height - 1 - y
+    stroke(px, width, height, x0, y0, x1, y1, size, rgb)
+    if (acrossX) stroke(px, width, height, mx(x0), y0, mx(x1), y1, size, rgb)
+    if (acrossY) stroke(px, width, height, x0, my(y0), x1, my(y1), size, rgb)
+    if (acrossX && acrossY) stroke(px, width, height, mx(x0), my(y0), mx(x1), my(y1), size, rgb)
+}
+
+/** The outline of the box between two corners, [size] LEDs thick. */
+internal fun box(px: IntArray, width: Int, height: Int, x0: Int, y0: Int, x1: Int, y1: Int, size: Int, rgb: Int) {
+    val l = minOf(x0, x1); val r = maxOf(x0, x1); val t = minOf(y0, y1); val b = maxOf(y0, y1)
+    for (y in t..b) for (x in l..r) {
+        val edge = x - l < size || r - x < size || y - t < size || b - y < size
+        if (edge && x in 0 until width && y in 0 until height) px[y * width + x] = rgb
+    }
+}
+
+/** The picture flipped left-right ([acrossX]) or top-bottom. */
+internal fun flipped(px: IntArray, width: Int, height: Int, acrossX: Boolean) = IntArray(px.size) { i ->
+    val x = i % width; val y = i / width
+    if (acrossX) px[y * width + width - 1 - x] else px[(height - 1 - y) * width + x]
+}
+
+/** Make's drawing: [done] gets the pixels after every stroke, [px] stays as it was. [picked] gets the colour under a finger in [DrawMode.PICK]. */
 @Composable
-internal fun DrawPad(px: IntArray, width: Int, height: Int, rgb: Int, size: Int, done: (IntArray) -> Unit) {
+internal fun DrawPad(px: IntArray, width: Int, height: Int, rgb: Int, size: Int, mode: DrawMode = DrawMode.PEN, acrossX: Boolean = false, acrossY: Boolean = false,
+                     picked: (Int) -> Unit = {}, done: (IntArray) -> Unit) {
     var live by remember(px) { mutableStateOf(px) }
     val image = remember(live) { bitmapOf(PanelPicture(width, height, listOf(GifEncoder.Frame(live, 0))), 0).asImageBitmap() }
     val now = remember(px) { arrayOf(px) } // the stroke so far, kept across the redraws it causes
+    val start = remember { intArrayOf(0, 0) }
     LedCanvas(width, height, image, Modifier.fillMaxWidth(), grid = true,
-        down = { x, y -> now[0] = px.copyOf().also { stroke(it, width, height, x, y, x, y, size, rgb) }; live = now[0] },
-        move = { x0, y0, x1, y1 -> now[0] = now[0].copyOf().also { stroke(it, width, height, x0, y0, x1, y1, size, rgb) }; live = now[0] },
-        up = { done(now[0]) },
+        down = { x, y ->
+            when (mode) {
+                DrawMode.PICK -> picked(px[y * width + x])
+                DrawMode.BOX -> { start[0] = x; start[1] = y; now[0] = px.copyOf().also { box(it, width, height, x, y, x, y, size, rgb) }; live = now[0] }
+                DrawMode.PEN -> { now[0] = px.copyOf().also { mirroredStroke(it, width, height, x, y, x, y, size, rgb, acrossX, acrossY) }; live = now[0] }
+            }
+        },
+        move = { x0, y0, x1, y1 ->
+            when (mode) {
+                DrawMode.PICK -> picked(px[y1 * width + x1])
+                // a box redraws from the picture before it, so it follows the finger without smearing
+                DrawMode.BOX -> { now[0] = px.copyOf().also { box(it, width, height, start[0], start[1], x1, y1, size, rgb) }; live = now[0] }
+                DrawMode.PEN -> { now[0] = now[0].copyOf().also { mirroredStroke(it, width, height, x0, y0, x1, y1, size, rgb, acrossX, acrossY) }; live = now[0] }
+            }
+        },
+        up = { if (mode != DrawMode.PICK) done(now[0]) },
     )
 }

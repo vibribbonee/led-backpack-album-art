@@ -333,6 +333,9 @@ private fun DrawTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     var colour by rememberSaveable { mutableIntStateOf(0xFFFFFF) }
     var erase by rememberSaveable { mutableStateOf(false) }
     var brush by rememberSaveable { mutableIntStateOf(2) }
+    var mode by rememberSaveable { mutableStateOf(DrawMode.PEN) }
+    var acrossX by rememberSaveable { mutableStateOf(false) }
+    var acrossY by rememberSaveable { mutableStateOf(false) }
     val picture = remember(px) { PanelPicture(w, h, listOf(GifEncoder.Frame(px, 0))) }
     val pinned by BackpackService.pinned.collectAsState()
     var mine by remember { mutableStateOf<Pin?>(null) }
@@ -340,16 +343,24 @@ private fun DrawTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     LaunchedEffect(picture) { if (mine != null && pinned === mine) BackpackService.pin(Pin.Picture(picture).also { mine = it }) }
     fun change(to: IntArray) { undo = (undo + px).takeLast(30); px = to }
 
-    DrawPad(px, w, h, if (erase) 0 else colour, brush) { change(it) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    DrawPad(px, w, h, if (erase) 0 else colour, brush, mode, acrossX, acrossY, picked = { if (it != 0) colour = it; erase = it == 0; mode = DrawMode.PEN }) { change(it) }
+    ScrollRow {
         OutlinedButton({ px = undo.last(); undo = undo.dropLast(1) }, enabled = undo.isNotEmpty()) { Text(tr(R.string.undo)) }
         OutlinedButton({ change(IntArray(w * h)) }) { Text(tr(R.string.clear)) }
         OutlinedButton({ change(IntArray(w * h) { if (px[it] == 0) colour else px[it] }) }) { Text(tr(R.string.fill_behind)) }
+        OutlinedButton({ change(flipped(px, w, h, true)) }) { Text("⇆") }
+        OutlinedButton({ change(flipped(px, w, h, false)) }) { Text("⇅") }
     }
     Colours(if (erase) null else colour) { colour = it; erase = false }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    ScrollRow {
         for (n in listOf(1, 2, 4, 8)) FilterChip(brush == n, { brush = n }, { Text("$n") }, Modifier.semantics { contentDescription = tr(R.string.brush_of_leds, n) })
         FilterChip(erase, { erase = !erase }, { Text(tr(R.string.eraser)) })
+    }
+    ScrollRow {
+        FilterChip(mode == DrawMode.BOX, { mode = if (mode == DrawMode.BOX) DrawMode.PEN else DrawMode.BOX }, { Text(tr(R.string.draw_box)) })
+        FilterChip(mode == DrawMode.PICK, { mode = if (mode == DrawMode.PICK) DrawMode.PEN else DrawMode.PICK }, { Text(tr(R.string.draw_pick)) })
+        FilterChip(acrossX, { acrossX = !acrossX }, { Text(tr(R.string.draw_mirror_x)) })
+        FilterChip(acrossY, { acrossY = !acrossY }, { Text(tr(R.string.draw_mirror_y)) })
     }
     val shown = mine != null && pinned === mine
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
