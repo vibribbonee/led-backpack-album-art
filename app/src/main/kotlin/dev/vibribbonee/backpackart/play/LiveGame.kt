@@ -108,6 +108,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     SHAKE_RACE(Controls.SHAKE, "SHAKE RACE", listOf("SHAKE YOUR PHONE", "TO FILL YOUR BAR", "FIRST TO THE TOP"), party = true, make = { r, s, t -> ShakeRace(r, s.players, t) }),
     RAISE_DRAW(Controls.RAISE, "RAISE DRAW", listOf("POINT PHONES DOWN", "RAISE IT ON", "DRAW!"), party = true, make = { r, s, t -> RaiseDraw(r, s.players, t) }),
     CANVAS(Controls.DRAW, "DRAW TOGETHER", listOf("DRAW ON YOUR", "PHONE, EVERYONE", "ON ONE PICTURE"), hasTricks = true, tricksOn = false, party = true, make = { r, s, t -> Canvas(r, s.tricky, t) }),
+    RALLY(Controls.STICK, "RALLY", listOf("MOVE YOUR BAT", "THE BALL FLIES", "ACROSS BACKPACKS"), party = true, make = { r, s, t -> Rally(r, s.players, t) }),
     TILE_HOP(Controls.STICK, "TILE HOP", listOf("HOP TILE TO TILE", "3 HOPS: IT IS", "YOURS FOR GOOD"), party = true, make = { r, s, t -> TileHop(r, s.players, t) }),
     CODE_BREAKER(Controls.COLOURS, "CODE BREAKER", listOf("FIND THE HIDDEN", "FOUR COLOURS", "IN EIGHT TRIES"), seats = 4, minSeats = 1, make = { r, s, _ -> CodeBreaker(r, s.seats) }),
     WORD_GUESS(Controls.LETTERS, "WORD GUESS", listOf("GUESS THE FIVE", "LETTER WORD", "IN SIX TRIES"), seats = 4, minSeats = 1, make = { r, s, t -> WordGuess(r, t, s.seats) }),

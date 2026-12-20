@@ -81,6 +81,7 @@ internal fun LiveGames.title() = tr(when (this) {
     LiveGames.SHAKE_RACE -> R.string.live_shake
     LiveGames.RAISE_DRAW -> R.string.live_raise
     LiveGames.TILE_HOP -> R.string.live_tile_hop
+    LiveGames.RALLY -> R.string.live_rally
     LiveGames.CANVAS -> R.string.live_canvas
     LiveGames.DOTS_AND_BOXES -> R.string.live_dots
     LiveGames.CODE_BREAKER -> R.string.live_code
@@ -123,6 +124,7 @@ internal fun LiveGames.hint() = tr(when (this) {
     LiveGames.SHAKE_RACE -> R.string.live_shake_hint
     LiveGames.RAISE_DRAW -> R.string.live_raise_hint
     LiveGames.TILE_HOP -> R.string.live_tile_hop_hint
+    LiveGames.RALLY -> R.string.live_rally_hint
     LiveGames.CANVAS -> R.string.live_canvas_hint
     LiveGames.DOTS_AND_BOXES -> R.string.live_dots_hint
     LiveGames.CODE_BREAKER -> R.string.live_code_hint

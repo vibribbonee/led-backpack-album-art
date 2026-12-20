@@ -77,3 +77,27 @@ class PixelGuessTest {
         assertEquals(0, g.points.sum()) // nobody tapped
     }
 }
+
+class RallyTest {
+    @Test fun theBallCrossesToTheOtherBackpack() {
+        val g = Rally(Random(1), 2, 0)
+        var t = 0L; var seenRight = false; var seenLeft = false
+        while (t < 20_000 && !(seenLeft && seenRight)) {
+            t += 20; g.tick(t)
+            val right = g.backpack(1)!!.pixels.any { it == Colours.WHITE }
+            val s = Screen(); g.draw(s)
+            if (right) seenRight = true
+            if (s.pixels.any { it == Colours.WHITE }) seenLeft = true
+        }
+        assertTrue(seenLeft && seenRight)
+    }
+
+    @Test fun alonePhoneBatReturnsAndSomeoneWins() {
+        val g = Rally(Random(2), 1, 0)
+        assertEquals(64, g.width)
+        assertEquals(null, g.backpack(1))
+        var t = 0L
+        while (g.result() == null && t < 600_000) { t += 20; g.tick(t) }
+        assertEquals(1, g.result()) // nobody moved bat 0
+    }
+}
