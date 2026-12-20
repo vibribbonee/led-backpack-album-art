@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** What text does. All but [STILL] are short loops. */
-enum class TextEffect(@StringRes private val res: Int) { STILL(R.string.effect_still), SCROLL(R.string.effect_scroll), BLINK(R.string.effect_blink), PULSE(R.string.effect_pulse), WAVE(R.string.effect_wave), TYPE(R.string.effect_type), RAINBOW(R.string.pattern_rainbow); val title get() = tr(res) }
+enum class TextEffect(@StringRes private val res: Int) { STILL(R.string.effect_still), SCROLL(R.string.effect_scroll), BLINK(R.string.effect_blink), PULSE(R.string.effect_pulse), WAVE(R.string.effect_wave), TYPE(R.string.effect_type), RAINBOW(R.string.pattern_rainbow), RISE(R.string.effect_rise), SNOW(R.string.effect_snow), BUBBLES(R.string.effect_bubbles); val title get() = tr(res) }
 
 /** Draws text for the panel. The backpack itself has no fonts. */
 object TextPicture {
@@ -55,6 +55,38 @@ object TextPicture {
                 PanelPicture(width, height, shown.distinct().map { end ->
                     GifEncoder.Frame(if (end == 0) IntArray(px.size) else still(text, rgb, width, height, end).frames[0].rgb, if (end == text.length) 2000 else if (end == 0) 400 else 140)
                 })
+            }
+            // Up from below, a pause, and on out at the top.
+            TextEffect.RISE -> {
+                val steps = height / 2
+                PanelPicture(width, height, (0..steps * 2).map { k ->
+                    val dy = height - k * 2 // from one screen below to one above
+                    GifEncoder.Frame(IntArray(px.size).also { out ->
+                        for (y in 0 until height) { val from = y - dy; if (from in 0 until height) System.arraycopy(px, from * width, out, y * width, width) }
+                    }, if (k == steps) 1500 else 60)
+                })
+            }
+            // Flakes falling, or bubbles rising, behind the letters. Each goes round a whole number of times, so it loops.
+            TextEffect.SNOW, TextEffect.BUBBLES -> {
+                val r = kotlin.random.Random(text.hashCode())
+                val n = 32; val snow = effect == TextEffect.SNOW
+                val bits = List(if (snow) width / 3 else width / 6) { Triple(r.nextInt(width), r.nextInt(height), 1 + r.nextInt(2)) }
+                val colours = intArrayOf(0x2060C0, 0x20A0A0, 0x8040C0, 0x2080F0)
+                loop(n, 90) { i ->
+                    val out = IntArray(px.size)
+                    bits.forEachIndexed { k, (x0, y0, speed) ->
+                        val moved = i * speed * height / n
+                        val y = (if (snow) y0 + moved else y0 - moved).mod(height)
+                        val x = (x0 + if (snow) (sin((i.toFloat() / n + k) * 2 * PI) * 1.5).roundToInt() else 0).mod(width)
+                        if (snow) out[y * width + x] = if (speed == 1) 0x606870 else 0xC0C8D0
+                        else for (dy in -1..1) for (dx in -1..1) if (dx * dx + dy * dy == 1) {
+                            val xx = x + dx; val yy = y + dy
+                            if (xx in 0 until width && yy in 0 until height) out[yy * width + xx] = colours[k % colours.size]
+                        }
+                    }
+                    for (at in px.indices) if (px[at] and 0xFFFFFF != 0) out[at] = px[at]
+                    out
+                }
             }
             else -> still
         }

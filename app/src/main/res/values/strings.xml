@@ -451,8 +451,7 @@
     <string name="live_news_missed">Too slow</string>
     <string name="live_news_won">You win!</string>
     <string name="live_news_lost">You lose</string>
-    <string name="live_intro_backpack">The backpack shows the short version.</string>
-    <string name="live_intro_skip">I know this one: skip the explanation next time</string>
+    <string name="live_intro_skip">Skip this next time</string>
     <string name="live_start">Start</string>
     <string name="live_go_now">GO!</string>
     <string name="live_tap_again">Tap to play again</string>
@@ -469,7 +468,7 @@
     <string name="live_draw">A draw</string>
     <string name="live_over">Game over</string>
     <string name="chance">Fun</string>
-    <string name="chance_ball">Fortune ball</string>
+    <string name="chance_ball">Ball</string>
     <string name="chance_coin">Coin</string>
     <string name="chance_die">Dice</string>
     <string name="chance_ball_hint">Ask a yes-or-no question out loud.</string>
@@ -635,7 +634,7 @@
     <string name="make_clock">The time, your way</string>
     <string name="make_score">Keep score for two sides</string>
     <string name="make_timer">Countdown or stopwatch</string>
-    <string name="make_chance">Coin, dice, an 8-ball, slots</string>
+    <string name="make_chance">Coin, dice, ball, slots, wheel</string>
     <string name="make_qr">A link, text or Wi-Fi login</string>
     <string name="play_toys">Toys</string>
     <string name="play_face">Face to face, one phone</string>
@@ -678,15 +677,18 @@
     <string name="share_to_backpack">Show on backpack</string>
     <string name="signs">Bike signs</string>
     <string name="make_signs">Turn and brake</string>
-    <string name="signs_hint">Turn arrows, hazards and a brake light. A rear light glows in between.</string>
+    <string name="signs_hint">Arrows, hazards, reverse and brake.</string>
     <string name="signs_start">Start</string>
     <string name="signs_brake">Hold to brake</string>
     <string name="effect_save_loop">Save as a loop on the backpack</string>
     <string name="chance_wheel">Wheel</string>
     <string name="chance_spin">Spin</string>
-    <string name="chance_choices">Choices, comma between</string>
+    <string name="chance_choices">Choices</string>
     <string name="live_whack">Whack a mole</string>
     <string name="live_whack_hint">Tap a mole\'s hole first. Gold is 3, a bomb costs 1. One minute.</string>
     <string name="party_mirror">Show it on my backpack too</string>
     <string name="text_below">Text below</string>
+    <string name="effect_rise">Rise</string>
+    <string name="effect_snow">Snow</string>
+    <string name="effect_bubbles">Bubbles</string>
 </resources>

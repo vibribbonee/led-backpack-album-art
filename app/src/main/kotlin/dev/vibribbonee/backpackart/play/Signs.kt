@@ -5,7 +5,7 @@ import kotlin.random.Random
 /**
  * Bike signs on the backpack: a soft rear light, turn arrows that sweep and blink (off by themselves after
  * [TURN_MS]), hazards, and a brake light while [Input.Down] is held. [Input.Button] picks: [NONE], [LEFT],
- * [RIGHT], [HAZARD]. [feedback] tells the phone which is on.
+ * [RIGHT], [HAZARD], [REVERSE]. [feedback] tells the phone which is on.
  */
 class Signs(random: Random, now: Long) : LiveGame(random) {
     private var sign = NONE
@@ -15,7 +15,7 @@ class Signs(random: Random, now: Long) : LiveGame(random) {
 
     override fun input(e: Input, now: Long) {
         when (e) {
-            is Input.Button -> if (e.button in NONE..HAZARD) { sign = if (sign == e.button) NONE else e.button; since = now }
+            is Input.Button -> if (e.button in NONE..REVERSE) { sign = if (sign == e.button) NONE else e.button; since = now }
             is Input.Down -> braking = true
             is Input.Up -> braking = false
             else -> {}
@@ -34,6 +34,8 @@ class Signs(random: Random, now: Long) : LiveGame(random) {
         if (braking) { s.clear(BRAKE); s.frame(0, 0, w, h, Colours.WHITE); return }
         // The rear light underneath, always on.
         s.disc(w / 2, h / 2, minOf(w, h) / 6, REAR)
+        // Reversing: two steady white lights either side.
+        if (sign == REVERSE) { for (x in listOf(w / 6, w - w / 6 - w / 8)) s.fill(x, h / 2 - h / 8, w / 8, h / 4, Colours.WHITE); return }
         val on = ((now - since) / BLINK_MS) % 2 == 0L
         if (!on) return
         val step = (((now - since) % BLINK_MS) * 3 / BLINK_MS).toInt() // the arrows sweep outwards
@@ -58,7 +60,7 @@ class Signs(random: Random, now: Long) : LiveGame(random) {
     }
 
     companion object {
-        const val NONE = 0; const val LEFT = 1; const val RIGHT = 2; const val HAZARD = 3
+        const val NONE = 0; const val LEFT = 1; const val RIGHT = 2; const val HAZARD = 3; const val REVERSE = 4
         const val TURN_MS = 20_000L
         const val BLINK_MS = 450L
         private const val AMBER = 0xFF9000

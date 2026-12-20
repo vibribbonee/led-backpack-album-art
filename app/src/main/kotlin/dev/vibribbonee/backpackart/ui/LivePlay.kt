@@ -460,7 +460,6 @@ private fun StageLayer(game: LiveGames, stage: Stage, vsPhone: Boolean) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(game.title(), style = MaterialTheme.typography.headlineSmall)
                     Text(game.hint(), style = MaterialTheme.typography.bodyLarge)
-                    Hint(tr(R.string.live_intro_backpack))
                     var known by remember { mutableStateOf(false) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(known, { known = it }); Text(tr(R.string.live_intro_skip))

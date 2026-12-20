@@ -21,6 +21,9 @@ class SignsTest {
         g.tick(Signs.TURN_MS + 100); assertEquals(Signs.NONE, g.feedback(0)!!.score) // turns stop by themselves
         g.input(Input.Button(0, Signs.HAZARD), 0); g.input(Input.Button(0, Signs.HAZARD), 0)
         assertEquals(Signs.NONE, g.feedback(0)!!.score) // the same button again turns it off
+        g.input(Input.Button(0, Signs.REVERSE), 0); g.tick(Signs.TURN_MS * 2)
+        assertEquals(Signs.REVERSE, g.feedback(0)!!.score) // stays on
+        assertTrue(lit(g, 0xFFFFFF) > 100)
     }
 
     @Test fun anEffectBecomesALoop() {

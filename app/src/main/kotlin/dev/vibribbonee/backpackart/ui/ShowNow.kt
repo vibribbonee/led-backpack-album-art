@@ -379,6 +379,7 @@ private fun SignsTool(canShow: Boolean) {
         BrakePad(Modifier.weight(1f).fillMaxWidth())
         Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Pad(Modifier.weight(1f).fillMaxHeight(), if (sign == 3) amber else off, "⚠") { send(3) }
+            Pad(Modifier.weight(1f).fillMaxHeight(), if (sign == 4) Color(0xFFE0E0E0) else off, "R") { send(4) }
         }
     }
     OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
