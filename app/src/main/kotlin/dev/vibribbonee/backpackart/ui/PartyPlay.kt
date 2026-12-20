@@ -1,5 +1,8 @@
 package dev.vibribbonee.backpackart.ui
 
+import dev.vibribbonee.backpackart.BackpackService
+import dev.vibribbonee.backpackart.Pin
+import dev.vibribbonee.backpackart.play.MirrorSource
 import android.hardware.Sensor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -108,7 +111,7 @@ private fun GuestScreen(close: () -> Unit) = Dialog(
             when (state) {
                 PartyGuest.State.LOOKING, PartyGuest.State.FULL, PartyGuest.State.LOST -> Finder(state)
                 PartyGuest.State.JOINING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                PartyGuest.State.JOINED -> Controller(player)
+                PartyGuest.State.JOINED -> { MirrorSwitch(); Controller(player) }
             }
         }
     }
@@ -173,6 +176,21 @@ private fun newsText(n: News) = when (n) {
     News.MISSED -> tr(R.string.live_news_missed)
     News.WON -> tr(R.string.live_news_won)
     News.LOST -> tr(R.string.live_news_lost)
+}
+
+/** With a backpack of your own connected: show the host's game on it too, as long as you stay joined. */
+@Composable
+private fun MirrorSwitch() {
+    val status by BackpackService.status.collectAsState()
+    val pinned by BackpackService.pinned.collectAsState()
+    val on = (pinned as? Pin.Live)?.game == LiveGames.MIRROR
+    if (status.link !is dev.vibribbonee.backpackart.ble.LinkState.Ready && !on) return
+    if (on) LaunchedEffect(Unit) { PartyGuest.frame.collect { MirrorSource.frame = it } }
+    DisposableEffect(Unit) { onDispose { if ((BackpackService.pinned.value as? Pin.Live)?.game == LiveGames.MIRROR) BackpackService.pin(null) } }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr(R.string.party_mirror), Modifier.weight(1f))
+        Switch(on, { BackpackService.pin(if (it) Pin.Live(LiveGames.MIRROR, dev.vibribbonee.backpackart.play.Setup(intro = false), System.currentTimeMillis()) else null) })
+    }
 }
 
 /** Draw together: every LED the finger crosses goes out as a touch. The colours along the bottom pick [player]'s ink. */

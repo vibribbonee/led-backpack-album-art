@@ -140,11 +140,23 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
     var file by rememberSaveable { mutableStateOf<String?>(null) }
     var emoji by rememberSaveable { mutableStateOf(EMOJI[0]) }
     var effect by rememberSaveable { mutableStateOf(TextEffect.STILL) }
+    var below by rememberSaveable { mutableStateOf("") }
     val mine = file
-    val p by produceState<PanelPicture?>(null, mine, emoji, effect, size) {
+    val p by produceState<PanelPicture?>(null, mine, emoji, effect, size, below) {
+        delay(150)
         value = withContext(Dispatchers.Default) {
-            if (mine != null) library.read(mine, size.first, size.second)
-            else emoji.ifBlank { null }?.let { TextPicture.draw(it.trim(), 0xFFFFFF, effect, size.first, size.second) }
+            // With text below, the picture shrinks to the space above it.
+            val caption = below.trim()
+            val side = if (caption.isEmpty()) size.second else size.second - dev.vibribbonee.backpackart.image.Zones.STRIP
+            val w = if (caption.isEmpty()) size.first else minOf(size.first, side)
+            val picture = if (mine != null) library.read(mine, w, side)
+                else emoji.ifBlank { null }?.let { TextPicture.draw(it.trim(), 0xFFFFFF, effect, w, side) }
+            if (caption.isEmpty() || picture == null) picture
+            else {
+                // A word or two stands still; more scrolls past, so the letters stay readable.
+                val strip = TextPicture.draw(caption, 0xFFFFFF, if (caption.length > 8) TextEffect.SCROLL else TextEffect.STILL, size.first, dev.vibribbonee.backpackart.image.Zones.STRIP)
+                dev.vibribbonee.backpackart.image.Zones.stack(picture, strip, size.first, size.second)
+            }
         }
     }
     Stage(p, s, status, canShow, keep = mine == null)
@@ -164,6 +176,7 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
     }
     OutlinedTextField(emoji, { emoji = it.take(24); file = null }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.or_type_any_emoji)) }, singleLine = true)
     if (mine == null) Effects(listOf(TextEffect.STILL, TextEffect.PULSE, TextEffect.WAVE, TextEffect.BLINK, TextEffect.SCROLL), effect) { effect = it }
+    OutlinedTextField(below, { below = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.text_below)) }, singleLine = true)
 }
 
 private val EMOJI = "❤️ 💙 💜 🖤 😀 😎 🥰 😂 😭 😴 🤖 👾 👻 💀 🎃 🐱 🐶 🦊 🐸 🐝 🦋 🌈 🌸 🌻 🍀 🌙 ⭐ ⚡ 🔥 ❄️ 🎵 🎧 🎮 🍕 🍓 ☕ 🚀 🚲 👋 👍 ✌️ 🤘 ⚠️ 🛑 ⬅️ ➡️".split(' ')

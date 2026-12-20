@@ -687,4 +687,6 @@
     <string name="chance_choices">Choices, comma between</string>
     <string name="live_whack">Whack a mole</string>
     <string name="live_whack_hint">Tap a mole\'s hole first. Gold is 3, a bomb costs 1. One minute.</string>
+    <string name="party_mirror">Show it on my backpack too</string>
+    <string name="text_below">Text below</string>
 </resources>

@@ -209,9 +209,10 @@ object PartyHost {
         var frameAt = 0L
         while (isActive) {
             val live = BackpackService.pinned.value as? Pin.Live
-            // The picture too, when it changed, a few times a second: for drawing together and board games.
+            // The picture too, when it changed, up to seven times a second: for drawing, boards, and guests
+            // showing the game on a backpack of their own.
             val frame = BackpackService.liveFrame.value
-            val sendFrame = frame != null && frame !== lastFrame && System.currentTimeMillis() - frameAt > 300
+            val sendFrame = frame != null && frame !== lastFrame && System.currentTimeMillis() - frameAt >= 140
             if (sendFrame) { lastFrame = frame; frameAt = System.currentTimeMillis() }
             val stage = BackpackService.liveStage.value
             val feedback = BackpackService.liveFeedback.value

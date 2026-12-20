@@ -118,6 +118,8 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     /** A live light effect from the Light page; not in the games list. */
     EFFECT(Controls.CROWD, "LIGHT", listOf("", "", ""), hidden = true, make = { r, s, t -> Effect.entries[s.effect.coerceIn(0, Effect.entries.size - 1)].make(r, s.colour, t) }),
     SEA_BATTLE(Controls.CROWD, "SEA BATTLE", listOf("HIDE YOUR SHIPS", "ON THE PHONE", "SINK ALL THEIRS"), canVsPhone = true, make = { r, s, t -> SeaBattle(r, s.vsPhone, t) }),
+    /** A party guest's own backpack showing the host's game; not in the games list. */
+    MIRROR(Controls.CROWD, "MIRROR", listOf("", "", ""), hidden = true, make = { r, _, _ -> Mirror(r) }),
     /** Bike signs from Make; not in the games list. */
     SIGNS(Controls.CROWD, "SIGNS", listOf("", "", ""), hidden = true, make = { r, _, t -> Signs(r, t) }),
     SAND(Controls.SAND, "SAND BOX", listOf("POUR SAND, WATER", "FIRE AND MORE", "WITH A FINGER"), make = { r, _, _ -> FallingSand(r) }),
@@ -130,5 +132,5 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     }),
     ;
     /** Played against the clock, so all start together after a countdown. Board games start at once. */
-    val countdown get() = (controls != Controls.TOUCH || this == WHACK) && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS && this != MEMORY && this != SLIDING_PUZZLE && this != LIFE && this != EFFECT && this != SIGNS && this != SAND && this != SEA_BATTLE
+    val countdown get() = (controls != Controls.TOUCH || this == WHACK) && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS && this != MEMORY && this != SLIDING_PUZZLE && this != LIFE && this != EFFECT && this != SIGNS && this != MIRROR && this != SAND && this != SEA_BATTLE
 }

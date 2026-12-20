@@ -30,4 +30,12 @@ class WhackTest {
         assertTrue(o.picture.frames.size > 20)
         assertTrue(ChancePicture.roll(Chance.WHEEL, Random(4)).answer.toInt() in 1..6) // none given: 1 to 6
     }
+
+    @Test fun aMirrorShowsTheOtherPicture() {
+        val g = LiveGames.MIRROR.make(Random(1), Setup(intro = false), 0)
+        val s = Screen(); g.draw(s); assertTrue(s.pixels.all { it == 0 }) // nothing yet
+        MirrorSource.frame = IntArray(64 * 64) { 0x123456 }
+        g.draw(s); assertEquals(0x123456, s.pixels[100])
+        MirrorSource.frame = null
+    }
 }

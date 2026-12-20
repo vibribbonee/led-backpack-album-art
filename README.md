@@ -26,16 +26,20 @@ Android app that shows the cover of the song you are playing on an LED backpack,
   - Eights, our own card game in the Crazy Eights family, with draw-two, skip and turn-back cards: everyone holds their cards on their own phone in party mode, or the phone goes round, or you play against the phone.
   - Two-screen games, with the backpack as the top screen and the phone as the bottom one: spot the difference, memory pairs (a turned card shows only on the backpack), and a sliding puzzle.
   - Lookout: the backpack shows who to find, and your phone shows a moving crowd to find them in. It uses our own pixel creatures, or pictures you choose, which stay on your phone.
-  - Party games for several phones: shooting range, shake race, raise draw, tile hop (hop tile to tile with a thumb stick; three hops lock a tile), draw together, and colour hunt (photograph something the colour on the backpack).
+  - Party games for several phones: whack a mole, shooting range, shake race, raise draw, tile hop (hop tile to tile with a thumb stick; three hops lock a tile), draw together, and colour hunt (photograph something the colour on the backpack).
   - The phone's whole screen becomes the controls; for board games it shows the board under your finger.
 - Four tabs: Now (what is on the backpack), Play (every game, on shelves), Make (saved pictures, text, pictures, drawing, light and the other tools) and Settings.
 - A sand box: pour sand, water, plants, fire, oil, salt, lava, ice, gunpowder, spouts and torches with your finger, and watch them flow, grow, burn and blow up on the backpack.
 - Sea battle on one backpack: fleets hidden on the phone, every shot on the backpack. Pass the phone between two, or play the phone.
 - Picture and GIF search on Openverse and Wikimedia Commons (no key), KLIPY or GIPHY (your own free key), or LOY's own library as a guest. Off until you turn it on.
 - Spares the backpack's storage on request: moving covers too long to send at once are cut short instead of saved, and the app counts what it has saved.
-- Live light effects worked out on the phone, so they never repeat: fire, plasma, rain, a starfield, water ripples, falling sand, a lava lamp, liquid that follows how you hold the phone, and the Game of Life. Tap the preview to stir them up. Loops the backpack plays on its own are still there.
+- Live light effects worked out on the phone, so they never repeat: fire, plasma, rain, a starfield, water ripples, falling sand, a lava lamp, liquid that follows how you hold the phone, and the Game of Life. Tap the preview to stir them up. Loops the backpack plays on its own are still there, and any live effect can be saved as one.
 - Shows a QR code: a link, any text, or a Wi-Fi login guests can scan.
-- Party mode: friends join with the app, or from any browser by scanning a QR code, on the same Wi-Fi or your phone's hotspot.
+- Bike signs: turn arrows, hazards and a brake light you hold, with a rear light in between.
+- Fortune ball, coin, dice, slots and a wheel with your own choices.
+- Share a picture or video from any app to show it on the backpack.
+- A picture or emoji with a line of text below it.
+- Party mode: friends join with the app, or from any browser by scanning a QR code, on the same Wi-Fi or your phone's hotspot. A friend with a backpack of their own can show the game on it too.
 - Optionally looks for missing covers online (Deezer, TheAudioDB, MusicBrainz) and animated ones (Apple Music, no account needed; many albums have none). Last.fm is an extra source for animated covers if you have an API key from a paid Last.fm Pro account. All off by default.
 - Sets the brightness, or lets it follow a curve through the day that you draw yourself. Moving the slider holds until the next time point.
 - Shows, deletes and adds pictures saved on the backpack, and chooses which ones loop when nothing is playing. Pictures saved with this app have a preview and can be downloaded again.
