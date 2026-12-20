@@ -74,6 +74,7 @@ internal fun LiveGames.title() = tr(when (this) {
     LiveGames.COLOUR_WORDS -> R.string.live_words_title
     LiveGames.TARGETS -> R.string.live_targets
     LiveGames.MAZE -> R.string.live_maze
+    LiveGames.STAR_SWARM -> R.string.live_star_swarm
     LiveGames.REVERSI -> R.string.live_reversi
     LiveGames.CHECKERS -> R.string.live_checkers
     LiveGames.GO -> R.string.live_go
@@ -117,6 +118,7 @@ internal fun LiveGames.hint() = tr(when (this) {
     LiveGames.COLOUR_WORDS -> R.string.live_words_hint
     LiveGames.TARGETS -> R.string.live_targets_hint
     LiveGames.MAZE -> R.string.live_maze_hint
+    LiveGames.STAR_SWARM -> R.string.live_star_swarm_hint
     LiveGames.REVERSI -> R.string.live_reversi_hint
     LiveGames.CHECKERS -> R.string.live_checkers_hint
     LiveGames.GO -> R.string.live_go_hint
@@ -534,7 +536,7 @@ private fun side(game: LiveGames, player: Int) = tr(when (game) {
 
 /** The banner at the end: who won, or that it is over. */
 private fun outcome(game: LiveGames, result: Int?, vsPhone: Boolean): String {
-    val solo = game == LiveGames.SIMON || game == LiveGames.COLOUR_WORDS || game == LiveGames.TARGETS || game == LiveGames.MAZE
+    val solo = game == LiveGames.SIMON || game == LiveGames.COLOUR_WORDS || game == LiveGames.TARGETS || game == LiveGames.MAZE || game == LiveGames.STAR_SWARM
     return when {
         solo || game == LiveGames.CANVAS || result == null -> tr(R.string.live_over)
         result < 0 -> tr(R.string.live_draw)

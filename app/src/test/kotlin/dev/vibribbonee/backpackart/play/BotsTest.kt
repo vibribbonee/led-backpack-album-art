@@ -79,17 +79,24 @@ class PixelGuessTest {
 }
 
 class RallyTest {
-    @Test fun theBallCrossesToTheOtherBackpack() {
-        val g = Rally(Random(1), 2, 0)
-        var t = 0L; var seenRight = false; var seenLeft = false
-        while (t < 20_000 && !(seenLeft && seenRight)) {
-            t += 20; g.tick(t)
-            val right = g.backpack(1)!!.pixels.any { it == Colours.WHITE }
-            val s = Screen(); g.draw(s)
-            if (right) seenRight = true
-            if (s.pixels.any { it == Colours.WHITE }) seenLeft = true
-        }
-        assertTrue(seenLeft && seenRight)
+    @Test fun twoPhonesHandTheBallOverTheNet() {
+        val toFriend = mutableListOf<String>(); val toHost = mutableListOf<String>()
+        CourtLink.toFriend = { toFriend += it }; CourtLink.toHost = { toHost += it }
+        try {
+            val host = Rally(Random(4), 2, 0); val friend = Rally(Random(5), 2, 0, court = 1)
+            var t = 0L; var friendHad = false
+            while (host.result() == null && t < 600_000) {
+                t += 20; host.tick(t); friend.tick(t)
+                toFriend.toList().also { toFriend.clear() }.forEach(friend::heard)
+                toHost.toList().also { toHost.clear() }.forEach { host.input(Input.Court(it), t) }
+                if (friend.here) friendHad = true
+                assertTrue(!(host.here && friend.here)) // one ball, on one phone
+            }
+            toFriend.forEach(friend::heard) // the last point
+            assertTrue(friendHad)
+            assertEquals(host.score.toList(), friend.score.toList())
+            assertTrue(host.result() != null) // nobody moves a bat: the misses add up
+        } finally { CourtLink.toFriend = null; CourtLink.toHost = null }
     }
 
     @Test fun alonePhoneBatReturnsAndSomeoneWins() {
@@ -99,5 +106,15 @@ class RallyTest {
         var t = 0L
         while (g.result() == null && t < 600_000) { t += 20; g.tick(t) }
         assertEquals(1, g.result()) // nobody moved bat 0
+    }
+}
+
+class StarSwarmTest {
+    @Test fun shotsHitAndStillShipLosesInTheEnd() {
+        val g = StarSwarm(Random(3), 0)
+        var t = 0L
+        while (g.result() == null && t < 600_000) { t += 20; g.tick(t) }
+        assertTrue(g.score > 0) // the ship fires by itself
+        assertEquals(-1, g.result())
     }
 }

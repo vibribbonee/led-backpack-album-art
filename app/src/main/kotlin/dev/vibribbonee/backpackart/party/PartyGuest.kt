@@ -1,5 +1,7 @@
 package dev.vibribbonee.backpackart.party
 
+import dev.vibribbonee.backpackart.play.MirrorSource
+
 import dev.vibribbonee.backpackart.BackpackService
 import android.content.Context
 import android.net.nsd.NsdManager
@@ -119,9 +121,11 @@ object PartyGuest {
                 while (true) {
                     val line = lines.readLine() ?: break
                     if (line == "FULL") { _state.value = State.FULL; return@launch }
+                    // The ball or the score, for this phone's half of a game across backpacks.
+                    if ((line.startsWith("Q ") || line.startsWith("Z ")) && line.length <= 64) { (MirrorSource.local as? dev.vibribbonee.backpackart.play.Rally)?.heard(line); continue }
                     when (val n = PartyWire.decode(line)) {
                         is News2.You -> { _player.value = n.player; _state.value = State.JOINED }
-                        is News2.Game -> { if (n.name != _game.value) { _phone.value = null; _own.value = null }; _game.value = n.name }
+                        is News2.Game -> { if (n.name != _game.value) { _phone.value = null; _own.value = null; ownHalf(n.name) }; _game.value = n.name }
                         is News2.Phone -> _phone.value = BackpackService.Companion.PhoneFrame(n.width, n.height, n.rgb)
                         is News2.Own -> if (n.rgb.size == 64 * 64) _own.value = n.rgb
                         is News2.At -> _stage.value = n.stage
@@ -139,12 +143,36 @@ object PartyGuest {
         }
     }
 
-    fun send(e: Input) { PartyWire.input(e)?.let { outbox.trySend(it) } }
+    /**
+     * Games across backpacks run this phone's half here: Rally's right half, with this phone's bat and the ball
+     * while it is on this side. Ticked here, so the ball comes back even with no backpack showing it.
+     */
+    private fun ownHalf(game: String?) {
+        MirrorSource.local = null
+        dev.vibribbonee.backpackart.play.CourtLink.toHost = null
+        if (game != dev.vibribbonee.backpackart.play.LiveGames.RALLY.name || _player.value != 1) return
+        val half = dev.vibribbonee.backpackart.play.Rally(kotlin.random.Random.Default, 2, System.currentTimeMillis(), court = 1)
+        dev.vibribbonee.backpackart.play.CourtLink.toHost = ::say
+        MirrorSource.local = half
+        scope?.launch {
+            while (MirrorSource.local === half) { synchronized(half) { half.tick(System.currentTimeMillis()) }; kotlinx.coroutines.delay(16) }
+        }
+    }
+
+    fun send(e: Input) {
+        PartyWire.input(e)?.let { outbox.trySend(it) }
+        // This phone's own half, if it runs one, gets the stick at once.
+        MirrorSource.local?.let { g -> synchronized(g) { g.input(e, System.currentTimeMillis()) } }
+    }
+
+    /** A line for the host from this phone's half of a game. */
+    fun say(line: String) { outbox.trySend(line) }
 
     fun leave() {
         runCatching { socket?.close() }; socket = null
         scope?.cancel(); scope = null
         while (outbox.tryReceive().isSuccess) Unit
         _state.value = State.LOOKING; _player.value = -1; _game.value = null; _feedback.value = null
+        MirrorSource.local = null; dev.vibribbonee.backpackart.play.CourtLink.toHost = null
     }
 }

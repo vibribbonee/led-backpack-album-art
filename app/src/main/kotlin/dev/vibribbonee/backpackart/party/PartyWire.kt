@@ -25,6 +25,7 @@ object PartyWire {
         is Input.Shake -> "K ${f(e.amount)}"
         is Input.Colour -> "H ${e.rgb and 0xFFFFFF}"
         Input.Start -> "S"
+        is Input.Court -> e.line
     }
 
     /** Back into input for [player]; null for anything else, so an odd line cannot break the game. */
@@ -41,6 +42,8 @@ object PartyWire {
             "T" -> { val x = n(1); val y = n(2); if (x == null || y == null) null else Input.Tilt(x.coerceIn(-20f, 20f), y.coerceIn(-20f, 20f), player) }
             "K" -> n(1)?.let { Input.Shake(player, it.coerceIn(0f, 100f)) }
             "S" -> Input.Start
+            // The ball handed back over the net, or missed: only short lines of numbers.
+            "Q", "M" -> if (line.length <= 64) Input.Court(line.trim()) else null
             else -> null
         }
     }

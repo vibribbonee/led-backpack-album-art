@@ -8,7 +8,7 @@ import kotlin.random.Random
 val SIMON_COLOURS = intArrayOf(Colours.RED, Colours.GREEN, Colours.BLUE, Colours.YELLOW)
 private val SIMON_WORDS = arrayOf("RED", "GREEN", "BLUE", "YELLOW")
 
-private fun Screen.over(title: String, score: Int) {
+internal fun Screen.over(title: String, score: Int) {
     clear(); centred(title, 14, Colours.WHITE, 2); centred("$score", 32, Colours.YELLOW, 3)
 }
 

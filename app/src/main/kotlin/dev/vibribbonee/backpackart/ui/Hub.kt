@@ -67,7 +67,7 @@ private fun LiveGames.shelf() = when {
 private fun LiveGames.symbol() = when (this) {
     LiveGames.REACTION -> "⚡"; LiveGames.QUICK_DRAW -> "🤠"; LiveGames.TUG_OF_WAR -> "🪢"; LiveGames.CYCLES -> "🏍️"
     LiveGames.TIC_TAC_TOE -> "⭕"; LiveGames.FOUR_IN_A_ROW -> "🔴"; LiveGames.SIMON -> "🟢"; LiveGames.COLOUR_WORDS -> "🎨"
-    LiveGames.TARGETS -> "🎯"; LiveGames.MAZE -> "🌀"; LiveGames.REVERSI -> "⚫"; LiveGames.CHECKERS -> "🏁"; LiveGames.GO -> "⚪"
+    LiveGames.TARGETS -> "🎯"; LiveGames.MAZE -> "🌀"; LiveGames.STAR_SWARM -> "👾"; LiveGames.REVERSI -> "⚫"; LiveGames.CHECKERS -> "🏁"; LiveGames.GO -> "⚪"
     LiveGames.DOTS_AND_BOXES -> "🔲"; LiveGames.SHOOTING_RANGE -> "🔫"; LiveGames.SHAKE_RACE -> "📳"; LiveGames.RAISE_DRAW -> "🙋"
     LiveGames.CANVAS -> "🖍️"; LiveGames.TILE_HOP -> "🟦"; LiveGames.RALLY -> "🏓"; LiveGames.CODE_BREAKER -> "🔐"; LiveGames.WORD_GUESS -> "🔤"
     LiveGames.HANGMAN -> "❓"; LiveGames.LOOKOUT -> "🔍"; LiveGames.COLOUR_HUNT -> "📷"; LiveGames.EVENING -> "🌙"

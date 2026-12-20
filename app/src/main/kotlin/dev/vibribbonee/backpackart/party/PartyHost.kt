@@ -1,5 +1,7 @@
 package dev.vibribbonee.backpackart.party
 
+import dev.vibribbonee.backpackart.play.Input
+
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -69,6 +71,10 @@ object PartyHost {
         val www = runCatching { ServerSocket(WEB_PORT) }.getOrElse { ServerSocket(0) }.also { webServer = it }
         s.launch { serveWeb(www) }
         s.launch { tell() }
+        // A game across backpacks talks to player 1's phone at once, not with the next update.
+        dev.vibribbonee.backpackart.play.CourtLink.toFriend = { line ->
+            synchronized(this) { guests.firstOrNull { it?.player == 1 } }?.let { g -> runCatching { synchronized(g.out) { g.out.println(line); g.out.flush() } } }
+        }
         val info = NsdServiceInfo().apply { serviceName = "Backpack Art ${Build.MODEL}"; serviceType = PartyWire.SERVICE; port = socket.localPort }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(i: NsdServiceInfo) { Log.i(TAG, "announced as ${i.serviceName}") }
@@ -91,6 +97,7 @@ object PartyHost {
         runCatching { webServer?.close() }; webServer = null
         for (i in guests.indices) { guests[i]?.let { runCatching { it.socket.close() } }; guests[i] = null; web[i] = null }
         scope?.cancel(); scope = null
+        dev.vibribbonee.backpackart.play.CourtLink.toFriend = null
         _joined.value = emptyList(); _open.value = false; _address.value = null; _link.value = null
     }
 
@@ -119,7 +126,7 @@ object PartyHost {
             send(g, News2.You(g.player))
             while (true) {
                 val line = lines.readLine() ?: break
-                PartyWire.input(line, g.player)?.let(BackpackService::play)
+                PartyWire.input(line, g.player)?.takeIf { it !is Input.Court || g.player == 1 }?.let(BackpackService::play)
             }
         } catch (_: Exception) {
         } finally {
@@ -157,7 +164,7 @@ object PartyHost {
             "/in" -> {
                 if (me == null) return text("WHO", 409)
                 me.seen = System.currentTimeMillis()
-                r.body.lineSequence().take(64).forEach { line -> PartyWire.input(line, me.player)?.let(BackpackService::play) }
+                r.body.lineSequence().take(64).forEach { line -> PartyWire.input(line, me.player)?.takeIf { it !is Input.Court }?.let(BackpackService::play) }
                 text("OK")
             }
             "/news" -> {
