@@ -12,10 +12,16 @@ class Signs(random: Random, now: Long) : LiveGame(random) {
     private var since = now
     private var braking = false
     private var now = now
+    /** The rider's speed, shown in place of the rear light; null for the rear light. */
+    private var speed: Int? = null
 
     override fun input(e: Input, now: Long) {
         when (e) {
-            is Input.Button -> if (e.button in NONE..REVERSE) { sign = if (sign == e.button) NONE else e.button; since = now }
+            is Input.Button -> when {
+                e.button == SPEED_OFF -> speed = null
+                e.button >= SPEED -> speed = (e.button - SPEED).coerceAtMost(199)
+                e.button in NONE..REVERSE -> { sign = if (sign == e.button) NONE else e.button; since = now }
+            }
             is Input.Down -> braking = true
             is Input.Up -> braking = false
             else -> {}
@@ -32,7 +38,13 @@ class Signs(random: Random, now: Long) : LiveGame(random) {
     override fun draw(s: Screen) {
         val w = s.width; val h = s.height
         if (braking) { s.clear(BRAKE); s.frame(0, 0, w, h, Colours.WHITE); return }
-        // The rear light underneath, always on.
+        // The rear light underneath, always on; when riding with speed on, the speed in its place.
+        val v = speed
+        if (v != null && sign == NONE) {
+            val t = "$v"; val scale = minOf(8, (w - 4) / s.textWidth(t), (h - 8) / 5).coerceAtLeast(1)
+            s.text(t, (w - s.textWidth(t, scale)) / 2, (h - 5 * scale) / 2, SPEED_RED, scale)
+            return
+        }
         s.disc(w / 2, h / 2, minOf(w, h) / 6, REAR)
         // Reversing: two steady white lights either side.
         if (sign == REVERSE) { for (x in listOf(w / 6, w - w / 6 - w / 8)) s.fill(x, h / 2 - h / 8, w / 8, h / 4, Colours.WHITE); return }
@@ -72,6 +84,9 @@ class Signs(random: Random, now: Long) : LiveGame(random) {
             }
         }
 
+        /** Buttons from [SPEED] up carry the speed (SPEED + km/h or mph); [SPEED_OFF] goes back to the rear light. */
+        const val SPEED = 1000; const val SPEED_OFF = 999
+        private const val SPEED_RED = 0xC00000
         const val NONE = 0; const val LEFT = 1; const val RIGHT = 2; const val HAZARD = 3; const val REVERSE = 4
         const val TURN_MS = 20_000L
         const val BLINK_MS = 450L

@@ -730,4 +730,7 @@
     <string name="draw_mirror_y">Mirror ⇅</string>
     <string name="password_to_file">Save to a file</string>
     <string name="password_from_file">From a file</string>
+    <string name="ride">Ride</string>
+    <string name="ride_time">time</string>
+    <string name="ride_speed_on_bag">Speed on the backpack</string>
 </resources>

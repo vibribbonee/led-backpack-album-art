@@ -458,7 +458,61 @@ private fun SignsTool(canShow: Boolean, carSignals: Boolean) {
             Pad(Modifier.weight(1f).fillMaxHeight(), if (sign == 4) Color(0xFFE0E0E0) else off, "R") { send(4) }
         }
     }
+    RideCard()
     OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
+}
+
+/** Ride mode: speed, distance and time from the phone's location, and the speed on the backpack if wanted. Location only while on. */
+@android.annotation.SuppressLint("MissingPermission")
+@Composable
+private fun RideCard() {
+    val context = LocalContext.current
+    var riding by rememberSaveable { mutableStateOf(false) }
+    var onBag by rememberSaveable { mutableStateOf(false) }
+    val miles = remember { dev.vibribbonee.backpackart.play.Ride.miles(java.util.Locale.getDefault().country) }
+    var ride by remember { mutableStateOf<dev.vibribbonee.backpackart.play.Ride?>(null) }
+    var tick by remember { mutableIntStateOf(0) } // redraws as fixes come
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { riding = it }
+    fun allowed() = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr(R.string.ride), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Switch(riding, { on -> if (!on) riding = false else if (allowed()) riding = true else ask.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) })
+    }
+    if (riding) {
+        DisposableEffect(Unit) {
+            val r = dev.vibribbonee.backpackart.play.Ride(System.currentTimeMillis()).also { ride = it }
+            val lm = context.getSystemService(android.location.LocationManager::class.java)
+            val listener = android.location.LocationListener { l ->
+                r.add(dev.vibribbonee.backpackart.play.Ride.Fix(l.latitude, l.longitude, l.time, if (l.hasAccuracy()) l.accuracy else 99f, if (l.hasSpeed()) l.speed else null)); tick++
+            }
+            runCatching { lm.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 1000L, 0f, listener, android.os.Looper.getMainLooper()) }
+            onDispose { lm.removeUpdates(listener); BackpackService.play(dev.vibribbonee.backpackart.play.Input.Button(0, dev.vibribbonee.backpackart.play.Signs.SPEED_OFF)) }
+        }
+        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+        val r = ride
+        val v = r?.let { dev.vibribbonee.backpackart.play.Ride.shown(it.speed, miles) } ?: 0
+        LaunchedEffect(v, onBag, tick) {
+            BackpackService.play(dev.vibribbonee.backpackart.play.Input.Button(0, if (onBag) dev.vibribbonee.backpackart.play.Signs.SPEED + v else dev.vibribbonee.backpackart.play.Signs.SPEED_OFF))
+        }
+        val sec = r?.seconds(now) ?: 0
+        val dist = (r?.metres ?: 0.0) / if (miles) 1609.34 else 1000.0
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            RideFigure("$v", if (miles) "mph" else "km/h")
+            RideFigure("%.1f".format(dist), if (miles) "mi" else "km")
+            RideFigure("%d:%02d".format(sec / 60, sec % 60), tr(R.string.ride_time))
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr(R.string.ride_speed_on_bag), Modifier.weight(1f))
+            Switch(onBag, { onBag = it })
+        }
+    }
+}
+
+@Composable
+private fun RideFigure(value: String, unit: String) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Text(value, style = MaterialTheme.typography.headlineMedium)
+    Text(unit, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Red while held: the brake light. */
