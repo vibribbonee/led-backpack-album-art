@@ -36,6 +36,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -170,7 +171,7 @@ internal fun LiveScreen(game: LiveGames, vsPhone: Boolean, again: () -> Unit, st
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(game.title(), color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 TextButton(again) { Text(tr(R.string.start_over)) }
-                TextButton(stop) { Text("✕", style = MaterialTheme.typography.titleLarge) }
+                TextButton(stop) { Icon(androidx.compose.material.icons.Icons.Filled.Close, tr(R.string.close)) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val stage by BackpackService.liveStage.collectAsState()
@@ -198,6 +199,10 @@ internal fun GameControls(
     when (game.controls) {
         Controls.AIM -> { Sensing(Sensor.TYPE_GYROSCOPE, player = player, send = send); Pad(m, colour, "◎") { send(Input.Button(player, 0)) } }
         Controls.STICK -> Stick(m, colour, player, send)
+        // Short enough for a thumb to reach both ends.
+        Controls.BATS -> Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (p in if (guest || vsPhone || seats < 2) listOf(player) else listOf(0, 1)) SlidePad(p, Modifier.weight(1f).heightIn(max = 420.dp).fillMaxHeight(), send)
+        }
         Controls.TILT -> { Sensing(Sensor.TYPE_GRAVITY, player = player, send = send); Pad(m, colour.copy(alpha = 0.5f), tr(R.string.live_tilt)) { send(Input.Touch(32, 32, player)) } }
         Controls.SHAKE -> { Sensing(Sensor.TYPE_LINEAR_ACCELERATION, player = player, send = send); Pad(m, colour, tr(R.string.live_shake_now)) {} }
         Controls.RAISE -> { Sensing(Sensor.TYPE_GRAVITY, raise = true, player = player, send = send); Pad(m, colour.copy(alpha = 0.5f), tr(R.string.live_raise_now)) {} }
@@ -431,14 +436,14 @@ private fun Grid(g: TapGrid, canPass: Boolean, player: Int, frame: IntArray?, se
 
 /** A big button that reacts on touch, not on release. */
 @Composable
-internal fun Pad(modifier: Modifier, colour: Color, label: String, press: () -> Unit) {
+internal fun Pad(modifier: Modifier, colour: Color, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, press: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     var down by remember { mutableStateOf(false) }
     Box(
         modifier.clip(RoundedCornerShape(20.dp)).background(if (down) colour else colour.copy(alpha = 0.7f))
             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(); down = true; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); press(); waitForUpOrCancellation(); down = false } },
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = Color.White, style = MaterialTheme.typography.displaySmall) }
+    ) { if (icon != null) Icon(icon, label, Modifier.size(48.dp), tint = Color.White) else Text(label, color = Color.White, style = MaterialTheme.typography.displaySmall) }
 }
 
 /** Gyroscope turns become aiming, gravity becomes tilt; only while the game is on screen. */
@@ -546,6 +551,37 @@ private fun outcome(game: LiveGames, result: Int?, vsPhone: Boolean): String {
         game.party -> tr(R.string.party_player_wins, result + 1)
         vsPhone && game.canVsPhone -> tr(if (result == 0) R.string.live_news_won else R.string.live_phone_wins)
         else -> tr(R.string.live_side_wins, side(game, result))
+    }
+}
+
+/** Slide a finger up and down: the bat goes where the finger is. The bar shows it, as high as on the backpack. */
+@Composable
+private fun SlidePad(player: Int, modifier: Modifier, send: (Input) -> Unit) {
+    val colour = PLAYER_COLOURS[player]
+    var at by remember { mutableFloatStateOf(0.5f) }
+    var used by remember { mutableStateOf(false) }
+    val led = remember { intArrayOf(-1) }
+    Box(modifier.clip(RoundedCornerShape(20.dp)).background(colour.copy(alpha = 0.25f)).pointerInput(player) {
+        fun go(y: Float) {
+            at = (y / size.height).coerceIn(0f, 1f); used = true
+            val l = (at * 63).toInt()
+            if (l != led[0]) { led[0] = l; send(Input.Touch(if (player == 0) 0 else 63, l, player)) }
+        }
+        awaitEachGesture {
+            val down = awaitFirstDown(); go(down.position.y)
+            while (true) {
+                val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed) break
+                go(c.position.y); c.consume()
+            }
+        }
+    }) {
+        Canvas(Modifier.fillMaxSize()) {
+            val h = size.height * 12 / 64; val w = size.width * 0.5f
+            val y = (at * size.height - h / 2).coerceIn(0f, size.height - h)
+            drawRoundRect(colour, Offset((size.width - w) / 2, y), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()))
+        }
+        if (!used) Text(tr(R.string.live_slide), color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp), style = MaterialTheme.typography.titleMedium)
     }
 }
 

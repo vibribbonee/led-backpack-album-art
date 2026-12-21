@@ -109,7 +109,7 @@ internal fun PhotoPad(player: Int, colour: Color, send: (Input) -> Unit) {
         last = c; send(Input.Colour(player, c))
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Pad(Modifier.weight(1f).fillMaxWidth(), colour, "📷") { runCatching { snap.launch(null) } }
+        Pad(Modifier.weight(1f).fillMaxWidth(), colour, tr(R.string.picture), dev.vibribbonee.backpackart.play.LiveGames.COLOUR_HUNT.icon) { runCatching { snap.launch(null) } }
         last?.let { c ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(Color(c or 0xFF000000.toInt())))

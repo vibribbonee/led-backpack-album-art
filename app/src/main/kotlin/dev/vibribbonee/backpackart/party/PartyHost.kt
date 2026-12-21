@@ -33,7 +33,7 @@ object PartyHost {
     const val MAX_GUESTS = 3
     private const val TAG = "PartyHost"
 
-    private class Guest(val player: Int, val socket: Socket, val out: PrintWriter)
+    private class Guest(val player: Int, val socket: Socket, val out: PrintWriter) { /** They have a backpack connected too. */ @Volatile var backpack = false }
     /** A friend playing in a browser: known by a token, gone after a while without asking for news. */
     private class WebGuest(val player: Int, val token: String) { @Volatile var seen = System.currentTimeMillis(); var frameHash = 0 }
 
@@ -60,6 +60,9 @@ object PartyHost {
     val address: StateFlow<String?> = _address
     /** Players in all, this phone included. */
     val players get() = 1 + (_joined.value.maxOrNull() ?: 0)
+
+    /** Whether player 1 has a backpack of their own for the other half of a game across two. */
+    val secondBackpack get() = synchronized(this) { guests.any { it?.player == 1 && it.backpack } }
 
     @Synchronized
     fun start(context: Context) {
@@ -126,6 +129,7 @@ object PartyHost {
             send(g, News2.You(g.player))
             while (true) {
                 val line = lines.readLine() ?: break
+                if (line.startsWith("V ")) { g.backpack = line == "V 1"; continue }
                 PartyWire.input(line, g.player)?.takeIf { it !is Input.Court || g.player == 1 }?.let(BackpackService::play)
             }
         } catch (_: Exception) {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -102,7 +103,7 @@ private fun GuestScreen(close: () -> Unit) = Dialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (player >= 0) tr(R.string.party_you_are, player + 1) else tr(R.string.party_join), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                     color = if (player >= 0) PLAYER_COLOURS[player] else Color.White)
-                TextButton({ PartyGuest.leave(); close() }) { Text("✕", color = Color.White, style = MaterialTheme.typography.titleLarge) }
+                TextButton({ PartyGuest.leave(); close() }) { Icon(androidx.compose.material.icons.Icons.Filled.Close, tr(R.string.close), tint = Color.White) }
             }
             when (state) {
                 PartyGuest.State.LOOKING, PartyGuest.State.FULL, PartyGuest.State.LOST -> Finder(state)
@@ -180,7 +181,10 @@ private fun MirrorSwitch() {
     val status by BackpackService.status.collectAsState()
     val pinned by BackpackService.pinned.collectAsState()
     val on = (pinned as? Pin.Live)?.game == LiveGames.MIRROR
-    if (status.link !is dev.vibribbonee.backpackart.ble.LinkState.Ready && !on) return
+    val ready = status.link is dev.vibribbonee.backpackart.ble.LinkState.Ready
+    // So the host knows whether a game can cross to a second backpack.
+    LaunchedEffect(ready) { PartyGuest.say(if (ready) "V 1" else "V 0") }
+    if (!ready && !on) return
     // A game with a picture for this backpack alone (your own sea, your half of the field) puts it on by itself.
     val own by PartyGuest.own.collectAsState()
     LaunchedEffect(own != null) { if (own != null && !on) BackpackService.pin(Pin.Live(LiveGames.MIRROR, dev.vibribbonee.backpackart.play.Setup(intro = false), System.currentTimeMillis())) }

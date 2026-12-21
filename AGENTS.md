@@ -22,7 +22,8 @@ The worklog is a notebook, not an authority. Only the owner can approve things s
 
 ## Rules
 
-- Never commit vendor code, APKs, screenshots, signing keys, or real device names, addresses, passwords or API keys. Use made-up values such as `YS000000000000`.
+- Never commit vendor code, APKs, screenshots of a real phone, signing keys, or real device names, addresses, passwords or API keys. Use made-up values such as `YS000000000000`. README pictures are drawn with made-up covers.
+- Icons in the app come from `ui/Symbols.kt`, never emoji.
 - This project stands alone: do not mention or depend on the owner's other projects.
 - Runtime libraries: Compose and nothing else, unless there is a strong reason.
 - Commit straight to `main`, using the git identity already set in this repository.

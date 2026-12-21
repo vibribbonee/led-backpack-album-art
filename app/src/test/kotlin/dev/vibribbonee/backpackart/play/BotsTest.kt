@@ -83,7 +83,7 @@ class RallyTest {
         val toFriend = mutableListOf<String>(); val toHost = mutableListOf<String>()
         CourtLink.toFriend = { toFriend += it }; CourtLink.toHost = { toHost += it }
         try {
-            val host = Rally(Random(4), 2, 0); val friend = Rally(Random(5), 2, 0, court = 1)
+            val host = Rally(Random(4), 0, apart = true); val friend = Rally(Random(5), 0, apart = true, court = 1)
             var t = 0L; var friendHad = false
             while (host.result() == null && t < 600_000) {
                 t += 20; host.tick(t); friend.tick(t)
@@ -100,12 +100,35 @@ class RallyTest {
     }
 
     @Test fun alonePhoneBatReturnsAndSomeoneWins() {
-        val g = Rally(Random(2), 1, 0)
+        val g = Rally(Random(2), 0, vsPhone = true)
         assertEquals(64, g.width)
         assertEquals(null, g.backpack(1))
         var t = 0L
         while (g.result() == null && t < 600_000) { t += 20; g.tick(t) }
         assertEquals(1, g.result()) // nobody moved bat 0
+    }
+
+    @Test fun twoOnOnePhoneEachMoveTheirOwnBat() {
+        val g = Rally(Random(2), 0)
+        assertEquals(64, g.width)
+        g.input(Input.Touch(0, 10, 0), 0); g.input(Input.Touch(63, 50, 1), 0)
+        var t = 0L
+        repeat(50) { t += 20; g.tick(t) }
+        assertEquals(10f, g.bat[0], 0.5f); assertEquals(50f, g.bat[1], 0.5f)
+        // Both follow the ball: it stays in play for a good while.
+        while (t < 20_000) { t += 20; for (p in 0..1) g.input(Input.Touch(0, (g.y + 1).toInt().coerceIn(0, 63), p), t); g.tick(t) }
+        assertEquals(0, g.score.sum())
+        // Left alone, the misses add up to a winner; nothing waits for another phone.
+        for (p in 0..1) g.input(Input.Touch(0, 0, p), t)
+        while (g.result() == null && t < 900_000) { t += 20; g.tick(t) }
+        assertTrue(g.result() != null)
+    }
+
+    @Test fun againstThePhoneTheOtherBatIsItsOwn() {
+        val g = Rally(Random(2), 0, vsPhone = true)
+        g.input(Input.Touch(63, 0, 1), 0)
+        g.tick(20); g.tick(40)
+        assertEquals(32f, g.bat[1], 2f)
     }
 }
 

@@ -6,7 +6,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.vibribbonee.backpackart.BackpackService
 import dev.vibribbonee.backpackart.Games
 import dev.vibribbonee.backpackart.R
@@ -23,13 +22,13 @@ internal fun <T> TileGrid(items: List<T>, tile: @Composable (T, Modifier) -> Uni
     }
 }
 
-/** A tile: a big symbol, a name, and a line about it. [on] marks the one running now. */
+/** A tile: an icon, a name, and a line about it. [on] marks the one running now. */
 @Composable
-internal fun HubTile(symbol: String, title: String, detail: String, modifier: Modifier, on: Boolean = false, open: () -> Unit) {
+internal fun HubTile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String, modifier: Modifier, on: Boolean = false, open: () -> Unit) {
     val colours = if (on) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors()
     Card(open, modifier.heightIn(min = 112.dp), colors = colours) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(symbol, fontSize = 28.sp)
+            Icon(icon, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -59,20 +58,9 @@ private enum class Shelf(val res: Int) { TOYS(R.string.play_toys), FACE(R.string
 private fun LiveGames.shelf() = when {
     party -> Shelf.PARTY
     this == LiveGames.SAND || this == LiveGames.LIFE -> Shelf.TOYS
-    controls == dev.vibribbonee.backpackart.play.Controls.HALVES || this == LiveGames.CYCLES -> Shelf.FACE
+    controls == dev.vibribbonee.backpackart.play.Controls.HALVES || this == LiveGames.CYCLES || this == LiveGames.RALLY -> Shelf.FACE
     controls == dev.vibribbonee.backpackart.play.Controls.TOUCH || this == LiveGames.EIGHTS || this == LiveGames.SEA_BATTLE -> Shelf.BOARD
     else -> Shelf.SOLO
-}
-
-private fun LiveGames.symbol() = when (this) {
-    LiveGames.REACTION -> "⚡"; LiveGames.QUICK_DRAW -> "🤠"; LiveGames.TUG_OF_WAR -> "🪢"; LiveGames.CYCLES -> "🏍️"
-    LiveGames.TIC_TAC_TOE -> "⭕"; LiveGames.FOUR_IN_A_ROW -> "🔴"; LiveGames.SIMON -> "🟢"; LiveGames.COLOUR_WORDS -> "🎨"
-    LiveGames.TARGETS -> "🎯"; LiveGames.MAZE -> "🌀"; LiveGames.STAR_SWARM -> "👾"; LiveGames.HOT_COLD -> "🌡️"; LiveGames.REVERSI -> "⚫"; LiveGames.CHECKERS -> "🏁"; LiveGames.GO -> "⚪"
-    LiveGames.DOTS_AND_BOXES -> "🔲"; LiveGames.SHOOTING_RANGE -> "🔫"; LiveGames.SHAKE_RACE -> "📳"; LiveGames.RAISE_DRAW -> "🙋"
-    LiveGames.CANVAS -> "🖍️"; LiveGames.TILE_HOP -> "🟦"; LiveGames.RALLY -> "🏓"; LiveGames.CODE_BREAKER -> "🔐"; LiveGames.WORD_GUESS -> "🔤"
-    LiveGames.HANGMAN -> "❓"; LiveGames.LOOKOUT -> "🔍"; LiveGames.COLOUR_HUNT -> "📷"; LiveGames.EVENING -> "🌙"
-    LiveGames.SPOT_THE_DIFFERENCE -> "👀"; LiveGames.MEMORY -> "🃏"; LiveGames.PIXEL_GUESS -> "🖼️"; LiveGames.SLIDING_PUZZLE -> "🧩"; LiveGames.EFFECT -> "✨"; LiveGames.SIGNS -> "🚲"; LiveGames.WHACK -> "🔨"; LiveGames.RHYTHM -> "🥁"; LiveGames.CHAIRS -> "🪑"; LiveGames.MIRROR -> "🪞"
-    LiveGames.LIFE -> "🦠"; LiveGames.EIGHTS -> "🎴"; LiveGames.SEA_BATTLE -> "🚢"; LiveGames.SAND -> "🏖️"
 }
 
 private fun LiveGames.players() = when {
@@ -97,10 +85,10 @@ internal fun PlayHub(status: Status, open: (GameChoice) -> Unit) {
         if (shelf == Shelf.PARTY) PartyCard(status.link is dev.vibribbonee.backpackart.ble.LinkState.Ready)
         if (shelf == Shelf.BACKPACK) {
             TileGrid(Games.entries) { g, m ->
-                HubTile(if (g == Games.TETRIS) "🧱" else "🐍", g.title(), tr(R.string.play_on_the_backpack), m, on = (pinned as? dev.vibribbonee.backpackart.Pin.Game)?.game == g) { open(GameChoice.Own(g)) }
+                HubTile(g.icon, g.title(), tr(R.string.play_on_the_backpack), m, on = (pinned as? dev.vibribbonee.backpackart.Pin.Game)?.game == g) { open(GameChoice.Own(g)) }
             }
         } else TileGrid(LiveGames.entries.filter { !it.hidden && it.shelf() == shelf }) { g, m ->
-            HubTile(g.symbol(), g.title(), g.players(), m, on = (pinned as? dev.vibribbonee.backpackart.Pin.Live)?.game == g) { open(GameChoice.Live(g)) }
+            HubTile(g.icon, g.title(), g.players(), m, on = (pinned as? dev.vibribbonee.backpackart.Pin.Live)?.game == g) { open(GameChoice.Live(g)) }
         }
     }
     val context = androidx.compose.ui.platform.LocalContext.current

@@ -122,10 +122,10 @@ object PartyGuest {
                     val line = lines.readLine() ?: break
                     if (line == "FULL") { _state.value = State.FULL; return@launch }
                     // The ball or the score, for this phone's half of a game across backpacks.
-                    if ((line.startsWith("Q ") || line.startsWith("Z ")) && line.length <= 64) { (MirrorSource.local as? dev.vibribbonee.backpackart.play.Rally)?.heard(line); continue }
+                    if ((line.startsWith("Q ") || line.startsWith("Z ")) && line.length <= 64) { court(line); continue }
                     when (val n = PartyWire.decode(line)) {
                         is News2.You -> { _player.value = n.player; _state.value = State.JOINED }
-                        is News2.Game -> { if (n.name != _game.value) { _phone.value = null; _own.value = null; ownHalf(n.name) }; _game.value = n.name }
+                        is News2.Game -> { if (n.name != _game.value) { _phone.value = null; _own.value = null; if (n.name != dev.vibribbonee.backpackart.play.LiveGames.RALLY.name) noHalf() }; _game.value = n.name }
                         is News2.Phone -> _phone.value = BackpackService.Companion.PhoneFrame(n.width, n.height, n.rgb)
                         is News2.Own -> if (n.rgb.size == 64 * 64) _own.value = n.rgb
                         is News2.At -> _stage.value = n.stage
@@ -147,17 +147,20 @@ object PartyGuest {
      * Games across backpacks run this phone's half here: Rally's right half, with this phone's bat and the ball
      * while it is on this side. Ticked here, so the ball comes back even with no backpack showing it.
      */
-    private fun ownHalf(game: String?) {
-        MirrorSource.local = null
-        dev.vibribbonee.backpackart.play.CourtLink.toHost = null
-        if (game != dev.vibribbonee.backpackart.play.LiveGames.RALLY.name || _player.value != 1) return
-        val half = dev.vibribbonee.backpackart.play.Rally(kotlin.random.Random.Default, 2, System.currentTimeMillis(), court = 1)
+    private fun court(line: String) {
+        if (line == "Z -") return noHalf() // it's all on the host's backpack
+        (MirrorSource.local as? dev.vibribbonee.backpackart.play.Rally)?.let { g -> return synchronized(g) { g.heard(line) } }
+        if (!line.startsWith("Z ") || _player.value != 1) return
+        val half = dev.vibribbonee.backpackart.play.Rally(kotlin.random.Random.Default, System.currentTimeMillis(), apart = true, court = 1)
+        half.heard(line)
         dev.vibribbonee.backpackart.play.CourtLink.toHost = ::say
         MirrorSource.local = half
         scope?.launch {
             while (MirrorSource.local === half) { synchronized(half) { half.tick(System.currentTimeMillis()) }; kotlinx.coroutines.delay(16) }
         }
     }
+
+    private fun noHalf() { MirrorSource.local = null; dev.vibribbonee.backpackart.play.CourtLink.toHost = null }
 
     fun send(e: Input) {
         PartyWire.input(e)?.let { outbox.trySend(it) }
@@ -173,6 +176,6 @@ object PartyGuest {
         scope?.cancel(); scope = null
         while (outbox.tryReceive().isSuccess) Unit
         _state.value = State.LOOKING; _player.value = -1; _game.value = null; _feedback.value = null
-        MirrorSource.local = null; dev.vibribbonee.backpackart.play.CourtLink.toHost = null
+        noHalf()
     }
 }

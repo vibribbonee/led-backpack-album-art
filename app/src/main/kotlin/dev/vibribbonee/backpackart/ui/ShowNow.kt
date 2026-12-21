@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,12 +58,12 @@ private val BACKGROUNDS = listOf(tr(R.string.black) to 0x000000, tr(R.string.red
 private val COLOURS get() = listOf(R.string.white, R.string.red, R.string.orange, R.string.yellow, R.string.green, R.string.blue, R.string.purple, R.string.cyan, R.string.pink)
     .mapIndexed { i, r -> tr(r) to dev.vibribbonee.backpackart.play.Colours.PENS[i] }
 
-/** The things in the Make tab, each with a symbol and a line about it. */
-internal enum class MakeTool(@StringRes private val res: Int, val symbol: String, @StringRes private val about: Int) {
-    FILE(R.string.picture, "🖼️", R.string.make_picture), TEXT(R.string.text, "🔤", R.string.make_text), DRAW(R.string.draw, "✏️", R.string.make_draw),
-    LIBRARY(R.string.library, "📚", R.string.make_library), LIGHT(R.string.light, "✨", R.string.make_light), CLOCK(R.string.clock, "🕒", R.string.make_clock),
-    SIGNS(R.string.signs, "🚲", R.string.make_signs), SCORE(R.string.scoreboard, "🔢", R.string.make_score), TIMER(R.string.timer, "⏱️", R.string.make_timer),
-    FUN(R.string.chance, "🎲", R.string.make_chance), QR(R.string.qr_code, "🔳", R.string.make_qr), SAVED(R.string.saved_on_the_backpack, "💾", R.string.make_saved);
+/** The things in the Make tab, each with an icon and a line about it. */
+internal enum class MakeTool(@StringRes private val res: Int, @StringRes private val about: Int) {
+    FILE(R.string.picture, R.string.make_picture), TEXT(R.string.text, R.string.make_text), DRAW(R.string.draw, R.string.make_draw),
+    LIBRARY(R.string.library, R.string.make_library), LIGHT(R.string.light, R.string.make_light), CLOCK(R.string.clock, R.string.make_clock),
+    SIGNS(R.string.signs, R.string.make_signs), SCORE(R.string.scoreboard, R.string.make_score), TIMER(R.string.timer, R.string.make_timer),
+    FUN(R.string.chance, R.string.make_chance), QR(R.string.qr_code, R.string.make_qr), SAVED(R.string.saved_on_the_backpack, R.string.make_saved);
     val title get() = tr(res)
     val detail get() = tr(about)
 }
@@ -73,7 +74,7 @@ internal fun MakeHub(s: Settings, open: (MakeTool) -> Unit) {
     val pinned by BackpackService.pinned.collectAsState()
     if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
     // Timers and saved pictures are the backpack's own; an LED panel has neither.
-    TileGrid(MakeTool.entries.filter { it != MakeTool.TIMER && it != MakeTool.SAVED || s.backpacks }) { t, m -> HubTile(t.symbol, t.title, t.detail, m) { open(t) } }
+    TileGrid(MakeTool.entries.filter { it != MakeTool.TIMER && it != MakeTool.SAVED || s.backpacks }) { t, m -> HubTile(t.icon, t.title, t.detail, m) { open(t) } }
 }
 
 /** A picture another app shared with this one, waiting for Make → Picture to take it. */
@@ -183,7 +184,7 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
             Box(Modifier.size(64.dp).border(if (on) 4.dp else 2.dp, if (on) MaterialTheme.colorScheme.tertiary else if (f == mine) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small)
                 .combinedClickable(onLongClick = ::pick) { if (picked.isEmpty()) file = f else pick() }.semantics { contentDescription = tr(R.string.your_picture) }) {
                 PanelPreview(small, null, 64.dp)
-                if (f in favourites) Text("★", Modifier.align(Alignment.TopEnd).padding(2.dp), color = Color(0xFFFFC400), style = MaterialTheme.typography.labelLarge)
+                if (f in favourites) Icon(androidx.compose.material.icons.Icons.Filled.Star, null, Modifier.align(Alignment.TopEnd).padding(2.dp).size(16.dp), tint = Color(0xFFFFC400))
             }
         }
         if (picked.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -208,7 +209,7 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
         }, Modifier.fillMaxWidth()) { Text(tr(R.string.put_together, picked.size)) }
         if (mine != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val fav = mine in favourites
-            FilterChip(fav, { library.favourite(mine, !fav) }, { Text(tr(R.string.favourite)) }, leadingIcon = { Text("★") })
+            FilterChip(fav, { library.favourite(mine, !fav) }, { Text(tr(R.string.favourite)) }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Star, null, Modifier.size(18.dp)) })
             TextButton({ library.remove(mine); file = null }) { Text(tr(R.string.remove_this_one_from_the_library)) }
         }
     }

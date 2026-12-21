@@ -170,6 +170,14 @@ function show(spec) {
   switch (controls) {
     case "HALVES": case "RAISE": pad.append(hold(controls === "RAISE" ? "Hold, and let go on DRAW!" : "Tap or hold here", () => send("D"), () => send("U"))); break;
     case "STICK": case "TILT": pad.append(stick((x, y) => send(`T ${(-x * 9.8).toFixed(3)} ${(y * 9.8).toFixed(3)}`))); break;
+    case "BATS": { // the bat follows the finger
+      const b = el("div", "big", "Slide up and down"); let last = -1;
+      const go = e => { const r = b.getBoundingClientRect(), y = Math.max(0, Math.min(63, Math.floor((e.clientY - r.top) / r.height * 64))); if (y !== last) { last = y; send(`P 63 ${y}`); } };
+      b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); b.classList.add("on"); go(e); });
+      b.addEventListener("pointermove", e => { if (b.classList.contains("on")) go(e); });
+      for (const t of ["pointerup", "pointercancel"]) b.addEventListener(t, () => b.classList.remove("on"));
+      pad.append(b); break;
+    }
     case "AIM": pad.append(stick((x, y) => send(`A ${(-x * 0.06).toFixed(4)} ${(-y * 0.06).toFixed(4)}`))); pad.append(hold("Shoot", () => send("B 0"))); pad.lastChild.style.flex = "0.6"; break;
     case "SHAKE": pad.append(hold("Tap as fast as you can", () => send("K 15"))); break;
     case "STEER": { // the way to go, as the backpack sees it: 0 right, 1 down, 2 left, 3 up

@@ -32,8 +32,9 @@ sealed interface Input {
  * [STICK] is a thumb joystick on the screen; it sends [Input.Tilt] as if the phone leaned that way. [LETTERS] is a
  * keyboard: [Input.Button] 0 to 25 for A to Z, [KEY_BACK] and [KEY_ENTER]. [CROWD] shows the game's own phone picture
  * and sends taps on it as [Input.Touch]. [PHOTO] takes a picture and sends its colour.
+ * [BATS] is a strip for each player to slide a finger along, sent as [Input.Touch].
  */
-enum class Controls { HALVES, TOUCH, STEER, COLOURS, AIM, TILT, STICK, SHAKE, RAISE, DRAW, LETTERS, CROWD, PHOTO, CARDS, SAND, SIGNAL }
+enum class Controls { BATS, HALVES, TOUCH, STEER, COLOURS, AIM, TILT, STICK, SHAKE, RAISE, DRAW, LETTERS, CROWD, PHOTO, CARDS, SAND, SIGNAL }
 
 const val KEY_BACK = 26
 const val KEY_ENTER = 27
@@ -81,7 +82,7 @@ internal fun duelNews(player: Int, score: IntArray, round: Int, fault: Int, show
 internal const val FIRST_TO_WIN = 5
 
 /** How a game is set up before it starts. */
-data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1, /** Players sharing this phone, for games played on its halves or corners. */ val seats: Int = 2, /** A word someone typed for the others to guess. */ val word: String? = null, /** Pictures of the player's own for the crowd. */ val faces: List<Face> = emptyList(), /** For light patterns run live: their colour. */ val colour: Int = 0x2070FF, /** For the Game of Life: LEDs per cell side. */ val scale: Int = 1, /** For live light effects: which [Effect]. */ val effect: Int = 0, /** For Pixel guess: 64 × 64 pictures to guess from. */ val pictures: List<IntArray> = emptyList())
+data class Setup(val vsPhone: Boolean = false, val tricky: Boolean = true, /** Explain it on the backpack first. */ val intro: Boolean = true, /** For party games: this phone and the ones that joined. */ val players: Int = 1, /** A friend's own backpack shows the other half. */ val apart: Boolean = false, /** Players sharing this phone, for games played on its halves or corners. */ val seats: Int = 2, /** A word someone typed for the others to guess. */ val word: String? = null, /** Pictures of the player's own for the crowd. */ val faces: List<Face> = emptyList(), /** For light patterns run live: their colour. */ val colour: Int = 0x2070FF, /** For the Game of Life: LEDs per cell side. */ val scale: Int = 1, /** For live light effects: which [Effect]. */ val effect: Int = 0, /** For Pixel guess: 64 × 64 pictures to guess from. */ val pictures: List<IntArray> = emptyList())
 
 /** A picture for the crowd: [small] is [Face.SMALL] square for the phone, [big] [Face.BIG] square for the backpack. */
 class Face(val small: IntArray, val big: IntArray) {
@@ -114,7 +115,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     SHAKE_RACE(Controls.SHAKE, "SHAKE RACE", listOf("SHAKE YOUR PHONE", "TO FILL YOUR BAR", "FIRST TO THE TOP"), party = true, make = { r, s, t -> ShakeRace(r, s.players, t) }),
     RAISE_DRAW(Controls.RAISE, "RAISE DRAW", listOf("POINT PHONES DOWN", "RAISE IT ON", "DRAW!"), party = true, make = { r, s, t -> RaiseDraw(r, s.players, t) }),
     CANVAS(Controls.DRAW, "DRAW TOGETHER", listOf("DRAW ON YOUR", "PHONE, EVERYONE", "ON ONE PICTURE"), hasTricks = true, tricksOn = false, party = true, make = { r, s, t -> Canvas(r, s.tricky, t) }),
-    RALLY(Controls.STICK, "RALLY", listOf("MOVE YOUR BAT", "THE BALL FLIES", "ACROSS BACKPACKS"), party = true, make = { r, s, t -> Rally(r, s.players, t) }),
+    RALLY(Controls.BATS, "RALLY", listOf("SLIDE A FINGER", "TO MOVE YOUR BAT", "FIRST TO 5 WINS"), canVsPhone = true, make = { r, s, t -> Rally(r, t, s.vsPhone, s.apart) }),
     TILE_HOP(Controls.STICK, "TILE HOP", listOf("HOP TILE TO TILE", "3 HOPS: IT IS", "YOURS FOR GOOD"), party = true, make = { r, s, t -> TileHop(r, s.players, t) }),
     CODE_BREAKER(Controls.COLOURS, "CODE BREAKER", listOf("FIND THE HIDDEN", "FOUR COLOURS", "IN EIGHT TRIES"), seats = 4, minSeats = 1, make = { r, s, _ -> CodeBreaker(r, s.seats) }),
     WORD_GUESS(Controls.LETTERS, "WORD GUESS", listOf("GUESS THE FIVE", "LETTER WORD", "IN SIX TRIES"), seats = 4, minSeats = 1, make = { r, s, t -> WordGuess(r, t, s.seats) }),
@@ -145,6 +146,8 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
         Eights(r, humans, if (s.vsPhone) (if (own) 1 else (s.seats - 1).coerceAtLeast(1)) else 0, passAround = !own && humans > 1)
     }),
     ;
+    /** Friends can join in with phones of their own. */
+    val friends get() = party || this == EIGHTS || this == SEA_BATTLE || this == RALLY
     /** Played against the clock, so all start together after a countdown. Board games start at once. */
     val countdown get() = (controls != Controls.TOUCH || this == WHACK || this == CHAIRS) && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS && this != MEMORY && this != SLIDING_PUZZLE && this != LIFE && this != EFFECT && this != SIGNS && this != MIRROR && this != SAND && this != SEA_BATTLE
 }

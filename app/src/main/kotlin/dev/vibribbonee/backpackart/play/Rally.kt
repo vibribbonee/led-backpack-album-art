@@ -12,20 +12,22 @@ object CourtLink {
 }
 
 /**
- * Bat and ball over two backpacks side by side: the field is both screens, so the ball flies from one backpack to
- * the other. Alone, the phone plays the far bat on one backpack. First to [FIRST_TO] points.
+ * Bat and ball. On one backpack: two on this phone, a friend's phone for the right bat, or the phone itself with
+ * [vsPhone]. With a second backpack ([apart]) the field is both screens side by side, and the ball flies from one to
+ * the other. First to [FIRST_TO] points. A bat goes where its player's finger is, no faster than [BAT_SPEED].
  *
- * Together, each phone runs the ball while it is in its own court ([court] 0 is the host, on the left), with its own
+ * Apart, each phone runs the ball while it is in its own court ([court] 0 is the host, on the left), with its own
  * bat, so hits never wait for Wi-Fi. Crossing the net, the ball is handed over: "Q x y dx dy". A miss on the right is
  * "M"; the host keeps the score and tells it: "Z left right".
  */
-class Rally(random: Random, players: Int, now: Long, private val court: Int = 0) : LiveGame(random) {
-    private val apart = players >= 2
-    /** The field: one backpack wide alone, two together. */
+class Rally(random: Random, now: Long, private val vsPhone: Boolean = false, private val apart: Boolean = false, private val court: Int = 0) : LiveGame(random) {
+    /** The field: one backpack wide, or two. */
     val width = if (apart) 128 else 64
     val score = IntArray(2)
     val bat = floatArrayOf(32f, 32f)
     private val push = FloatArray(2)
+    /** Where each finger is; a stick (a friend with an older version) pushes instead. */
+    private val finger = arrayOfNulls<Float>(2)
     var x = 0f; private set
     var y = 0f; private set
     private var dx = 0f; private var dy = 0f
@@ -37,7 +39,8 @@ class Rally(random: Random, players: Int, now: Long, private val court: Int = 0)
 
     init {
         if (court == 0) serve(if (random.nextBoolean()) 1 else -1)
-        if (court == 0 && apart) say("Z 0 0")
+        // On one backpack, the friend's phone runs no half of its own.
+        if (court == 0) say(if (apart) "Z 0 0" else "Z -")
     }
 
     private fun serve(toward: Int) {
@@ -55,12 +58,16 @@ class Rally(random: Random, players: Int, now: Long, private val court: Int = 0)
 
     override fun input(e: Input, now: Long) {
         when (e) {
-            // The stick leans up to about 10, as the phone's gravity would. Each bat is moved where its player is.
-            is Input.Tilt -> if (e.player <= 1 && (apart || e.player == 0)) push[if (court == 1) 1 else e.player] = e.y.coerceIn(-10f, 10f) / 10f
+            is Input.Touch -> mine(e.player)?.let { finger[it] = e.y.toFloat() }
+            // The stick leans up to about 10, as the phone's gravity would.
+            is Input.Tilt -> mine(e.player)?.let { finger[it] = null; push[it] = e.y.coerceIn(-10f, 10f) / 10f }
             is Input.Court -> heard(e.line)
             else -> {}
         }
     }
+
+    /** The bat [player] moves here, if any. */
+    private fun mine(player: Int) = when { player > 1 -> null; court == 1 -> 1; vsPhone && player == 1 -> null; else -> player }
 
     /** A line from the other phone. */
     fun heard(line: String) {
@@ -80,7 +87,8 @@ class Rally(random: Random, players: Int, now: Long, private val court: Int = 0)
         val dt = (now - this.now).coerceIn(0, 100) / 1000f
         this.now = now
         if (result() != null) return
-        if (!apart) {
+        for (p in 0..1) finger[p]?.let { push[p] = if (dt > 0) ((it - bat[p]) / (BAT_SPEED * dt)).coerceIn(-1f, 1f) else 0f }
+        if (vsPhone) {
             // The phone follows the ball, a little slower than it could, and only when the ball comes its way.
             val aim = if (dx > 0) y + 1 else 32f
             push[1] = ((aim - bat[1]) / 6f).coerceIn(-BOT_SPEED / BAT_SPEED, BOT_SPEED / BAT_SPEED)
@@ -152,7 +160,7 @@ class Rally(random: Random, players: Int, now: Long, private val court: Int = 0)
     companion object {
         const val FIRST_TO = 5
         const val BAT = 12
-        const val BAT_SPEED = 70f
+        const val BAT_SPEED = 110f
         const val BOT_SPEED = 38f
         const val SERVE_SPEED = 30f
         const val MOST_SPEED = 70f
