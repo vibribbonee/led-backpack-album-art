@@ -351,6 +351,25 @@ private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
         f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         uri = android.net.Uri.fromFile(f).buildUpon().appendQueryParameter("t", "${System.currentTimeMillis()}").build(); made = null; unreadable = false
     }
+    // A short clip from the camera app, kept in the cache; the backpack then plays it by itself.
+    var noCamera by remember { mutableStateOf(false) }
+    val clipFile = remember { java.io.File(context.cacheDir, "clips/clip.mp4") }
+    val clipUri = remember { androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".clips", clipFile.also { it.parentFile?.mkdirs() }) }
+    // Some camera apps stop at the time limit without saying OK: what they saved is what counts.
+    val record = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
+        if (clipFile.length() > 0) {
+            uri = android.net.Uri.fromFile(clipFile).buildUpon().appendQueryParameter("t", "${System.currentTimeMillis()}").build(); made = null; unreadable = false
+        }
+    }
+    fun recordClip() {
+        clipFile.delete()
+        val i = android.content.Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)
+            .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, clipUri)
+            .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, CLIP_SECONDS)
+            .putExtra(android.provider.MediaStore.EXTRA_VIDEO_QUALITY, 0)
+            .addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        noCamera = runCatching { record.launch(i) }.isFailure
+    }
     // Where it comes from, first: nothing below works without one.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val first = file == null && !searching
@@ -358,11 +377,13 @@ private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
             if (first) Button(go, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(label, maxLines = 1) }
             else OutlinedButton(go, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(label, maxLines = 1) }
         Source(tr(R.string.source_file)) { open.launch(PICTURE_TYPES) }
-        Source(tr(R.string.source_photo)) { runCatching { snap.launch(null) }.onFailure { unreadable = true } }
+        Source(tr(R.string.source_photo)) { noCamera = runCatching { snap.launch(null) }.isFailure }
+        Source(tr(R.string.source_clip)) { recordClip() }
         Source(tr(R.string.source_search)) { searching = !searching }
     }
     if (searching) PictureSearchCard(s, store, size, { searching = false }) { found -> uri = found; made = null; unreadable = false; searching = false }
     if (unreadable) Hint(tr(R.string.that_file_could_not_be_read_try_another))
+    if (noCamera) Hint(tr(R.string.no_camera_app))
     if (file != null) {
         Arrange(file, size, s, { uri = null; unreadable = true }) { made = it }
         status.progress?.let { LinearProgressIndicator({ it }, Modifier.fillMaxWidth()) }
@@ -375,6 +396,9 @@ private fun FileTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
 }
 
 @Composable private fun SlowHint() = Hint(tr(R.string.moving_pictures_can_take_a_while_to_send))
+
+/** How long a clip from the camera may be; the backpack keeps up to 15 s of video. */
+private const val CLIP_SECONDS = 5
 
 /** Frames an animation in Draw may have. */
 private const val MAX_FRAMES = 16

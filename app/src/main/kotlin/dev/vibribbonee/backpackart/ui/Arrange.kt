@@ -52,6 +52,7 @@ internal fun Arrange(uri: Uri, size: Pair<Int, Int>, s: Settings, failed: () -> 
     var long by remember(uri) { mutableLongStateOf(Pictures.LONGEST_MS) }
     var touched by remember(uri) { mutableStateOf(false) }
     var shown by remember(uri) { mutableStateOf<PanelPicture?>(null) }
+    var shades by remember(uri) { mutableStateOf(dev.vibribbonee.backpackart.image.Shades.ALL) }
 
     LaunchedEffect(uri) {
         val m = withContext(Dispatchers.IO) { Media.open(context.contentResolver, uri) }
@@ -68,14 +69,14 @@ internal fun Arrange(uri: Uri, size: Pair<Int, Int>, s: Settings, failed: () -> 
     val b = look
     val sizes = b?.let { Placement.Sizes(it.width, it.height, w, h) }
     LaunchedEffect(sizes) { if (sizes != null) place = (place ?: Placement.start(s.crop, sizes)).within(sizes) }
-    LaunchedEffect(b, clip, place, pictures) {
+    LaunchedEffect(b, clip, place, pictures, shades) {
         val p = place ?: return@LaunchedEffect
         if (b == null) return@LaunchedEffect
         report(null)
-        shown = withContext(Dispatchers.Default) { pictures.arrange(Clip(listOf(b), listOf(0)), p) }
+        shown = withContext(Dispatchers.Default) { shades.apply(pictures.arrange(Clip(listOf(b), listOf(0)), p)) }
         val c = clip ?: return@LaunchedEffect
         delay(250) // not for every step of a finger
-        val all = withContext(Dispatchers.Default) { pictures.arrange(c, p) }
+        val all = withContext(Dispatchers.Default) { shades.apply(pictures.arrange(c, p)) }
         shown = all
         report(Arranged(all, touched, m?.file))
     }
@@ -103,6 +104,11 @@ internal fun Arrange(uri: Uri, size: Pair<Int, Int>, s: Settings, failed: () -> 
             OutlinedButton({ touched = true; place = p.copy(zoom = 1f, x = 0.5f, y = 0.5f) }) { Text(tr(R.string.fill)) }
             OutlinedButton({ touched = true; place = p.copy(zoom = least, x = 0.5f, y = 0.5f) }) { Text(tr(R.string.whole)) }
             OutlinedButton({ touched = true; place = p.turned(sizes) }) { Text(tr(R.string.turn)) }
+        }
+        val all = dev.vibribbonee.backpackart.image.Shades.entries
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr(R.string.shades), Modifier.weight(1f))
+            Choice(listOf(tr(R.string.shades_all), tr(R.string.shades_green), tr(R.string.shades_grey)), all.indexOf(shades), Modifier) { touched = true; shades = all[it] }
         }
         if (m.moving && m.length > SHORTEST_MS) {
             fun text(ms: Long) = if (ms >= 60_000) "%d:%04.1f".format(ms / 60_000, ms % 60_000 / 1000f) else "%.1f s".format(ms / 1000f)

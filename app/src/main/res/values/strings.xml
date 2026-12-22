@@ -735,7 +735,7 @@
     <string name="done">Done</string>
     <string name="put_together">Put %1$d together</string>
     <string name="source_file">Files</string>
-    <string name="source_photo">Camera</string>
+    <string name="source_photo">Photo</string>
     <string name="source_search">Search</string>
     <string name="flash_apps_n">%1$d apps</string>
     <string name="flash_needs_access">Allow notification access</string>
@@ -786,4 +786,10 @@
     <string name="look_winter">Winter</string>
     <string name="text_look_sample">HELLO</string>
     <string name="text_place_above">Above</string>
+    <string name="source_clip">Clip</string>
+    <string name="no_camera_app">No camera app found.</string>
+    <string name="shades">Colours</string>
+    <string name="shades_all">All</string>
+    <string name="shades_green">4 greens</string>
+    <string name="shades_grey">4 greys</string>
 </resources>

@@ -50,6 +50,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Where the camera app puts a clip recorded for Make → Picture: the app's own cache, not the gallery. -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.clips" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/clips" />
+        </provider>
         <service android:name=".BackpackService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service
             android:name=".NowPlayingListener"

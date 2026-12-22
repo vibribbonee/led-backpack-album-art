@@ -42,7 +42,7 @@ object Creatures {
  */
 class Lookout(random: Random, faces: List<Face>, now: Long) : LiveGame(random) {
     private val cast: List<Face> = (faces + (0 until Creatures.KINDS).shuffled(random).map(Creatures::face)).take(maxOf(faces.size, 8).coerceAtMost(24))
-    private class Body(val face: Int, var x: Float, var y: Float, var dx: Float, var dy: Float)
+    private class Body(val face: Int, var x: Float, var y: Float, var dx: Float, var dy: Float) { var gone = 0L }
     private var crowd = listOf<Body>()
     private var target = 0
     private var deadline = now + START_MS
@@ -53,6 +53,9 @@ class Lookout(random: Random, faces: List<Face>, now: Long) : LiveGame(random) {
     private var flashUntil = 0L; private var flashGood = true
     private val over get() = now >= deadline
     private val phoneScreen = Screen(W, H)
+    /** 0 still, 1 and 2 sliding, 3 drifting, 4 swapping places, 5 blinking out. The last two come after a few finds. */
+    var pattern = 0; private set
+    private var nextChange = now
 
     init { level() }
 
@@ -60,7 +63,8 @@ class Lookout(random: Random, faces: List<Face>, now: Long) : LiveGame(random) {
         target = random.nextInt(cast.size)
         val others = cast.indices.filter { it != target }
         val n = (10 + found * 5).coerceAtMost(COLS * ROWS - 1)
-        val pattern = if (found < 2) 0 else if (found < 4) random.nextInt(1, 3) else random.nextInt(0, 4)
+        pattern = if (found < 2) 0 else if (found < 4) random.nextInt(1, 3) else if (found < 6) random.nextInt(0, 4) else random.nextInt(0, 6)
+        nextChange = now + changeMs()
         val speed = (6f + found * 1.5f).coerceAtMost(26f)
         val cells = (0 until COLS * ROWS).shuffled(random).take(n + 1)
         crowd = cells.mapIndexed { i, c ->
@@ -85,6 +89,16 @@ class Lookout(random: Random, faces: List<Face>, now: Long) : LiveGame(random) {
         val dt = (now - last).coerceIn(0, 200) / 1000f
         last = now; this.now = now
         if (over) { best = maxOf(best, found); return }
+        if ((pattern == SWAP || pattern == BLINK) && now >= nextChange) {
+            nextChange = now + changeMs()
+            if (pattern == SWAP) {
+                // Two trade places at once; the one you look for often among them.
+                val a = if (random.nextInt(3) == 0) crowd.indexOfFirst { it.face == target } else random.nextInt(crowd.size)
+                val b = (a + 1 + random.nextInt(crowd.size - 1)) % crowd.size
+                val (ax, ay) = crowd[a].x to crowd[a].y
+                crowd[a].x = crowd[b].x; crowd[a].y = crowd[b].y; crowd[b].x = ax; crowd[b].y = ay
+            } else crowd.shuffled(random).take(maxOf(1, crowd.size / 4)).forEach { it.gone = now + GONE_MS }
+        }
         for (b in crowd) {
             b.x += b.dx * dt; b.y += b.dy * dt
             if (b.dy != 0f) { if (b.x < 0 || b.x > W - Face.SMALL) b.dx = -b.dx; if (b.y < 0 || b.y > H - Face.SMALL) b.dy = -b.dy }
@@ -105,7 +119,7 @@ class Lookout(random: Random, faces: List<Face>, now: Long) : LiveGame(random) {
 
     override fun phone(): Screen {
         val s = phoneScreen; s.clear(0x101018)
-        for (b in crowd) paint(s, cast[b.face].small, Face.SMALL, b.x.toInt(), b.y.toInt())
+        for (b in crowd) if (now >= b.gone) paint(s, cast[b.face].small, Face.SMALL, b.x.toInt(), b.y.toInt())
         if (over) { s.fill(0, H / 2 - 10, W, 20, 0); s.centred("TIME UP", H / 2 - 5, Colours.WHITE, 2) }
         return s
     }
@@ -121,6 +135,12 @@ class Lookout(random: Random, faces: List<Face>, now: Long) : LiveGame(random) {
         s.centred(if (over) "BEST $best" else "FOUND $found", 57, Colours.GREY)
     }
 
+    /** Quicker as you find more. */
+    private fun changeMs() = (1100L - found * 40L).coerceAtLeast(450L)
+
+    /** For tests: as if [n] were found already. */
+    internal fun skipTo(n: Int) { found = n; level() }
+
     private fun paint(s: Screen, px: IntArray, side: Int, x0: Int, y0: Int) {
         for (y in 0 until side) for (x in 0 until side) { val c = px[y * side + x]; if (c >= 0) s.set(x0 + x, y0 + y, c) }
     }
@@ -130,6 +150,8 @@ class Lookout(random: Random, faces: List<Face>, now: Long) : LiveGame(random) {
         const val W = COLS * Face.SMALL; const val H = ROWS * Face.SMALL
         /** How far behind the phone's picture can be, in seconds. */
         private const val LAG_S = 0.18f
+        const val SWAP = 4; const val BLINK = 5
+        private const val GONE_MS = 600L
         const val START_MS = 20_000L; const val BONUS_MS = 5_000L; const val PENALTY_MS = 3_000L; const val MAX_MS = 60_000L
     }
 }

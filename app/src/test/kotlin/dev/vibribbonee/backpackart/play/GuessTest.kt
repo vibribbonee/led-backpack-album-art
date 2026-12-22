@@ -121,4 +121,20 @@ class GuessTest {
         }
         assertEquals(0, e.result()); assertEquals(Evening.STARS, e.stars[0])
     }
+
+    @Test fun `later lookout levels swap places and blink, and the one to find still counts`() {
+        val seen = mutableSetOf<Int>()
+        for (seed in 1..40) {
+            val g = Lookout(Random(seed), emptyList(), 0)
+            g.skipTo(8)
+            seen += g.pattern
+            if (g.pattern == Lookout.SWAP) {
+                val before = (0..40).map { t -> g.tick(t * 100L); g.where() }.toSet()
+                assertTrue(before.size > 1) // it moved by trading places
+            }
+            val (x, y) = g.where(); g.input(Input.Touch(x, y), 5000)
+            assertEquals(9, g.found)
+        }
+        assertTrue(Lookout.SWAP in seen && Lookout.BLINK in seen)
+    }
 }
