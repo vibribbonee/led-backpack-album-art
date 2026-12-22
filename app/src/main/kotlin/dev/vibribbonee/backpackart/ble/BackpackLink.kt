@@ -29,7 +29,7 @@ sealed interface LinkState {
     data object PasswordWrong : LinkState
     /** An LED panel of a [type] nobody has described yet. */
     data class Unknown(val type: Int) : LinkState
-    data class Ready(val width: Int, val height: Int, val brightness: Int, val canHavePassword: Boolean, val on: Boolean = true, /** Quarter turns, or null when it cannot. */ val rotation: Int? = null, /** What it says about itself after hello: version and options, without its id. */ val about: List<String> = emptyList(), /** At power-on: 0 off, 1 on, 2 as last time, with remote-when-off; null when it cannot. */ val powerOn: Pair<Int, Boolean>? = null, /** On by itself between these, in minutes after midnight; null when not set. */ val screenTimes: Pair<Int, Int>? = null) : LinkState {
+    data class Ready(val width: Int, val height: Int, val brightness: Int, val canHavePassword: Boolean, val on: Boolean = true, /** Quarter turns, or null when it cannot. */ val rotation: Int? = null, /** What it says about itself after hello: version and options, without its id. */ val about: List<String> = emptyList(), /** At power-on: 0 off, 1 on, 2 as last time, with remote-when-off; null when it cannot. */ val powerOn: Pair<Int, Boolean>? = null, /** On by itself between these, in minutes after midnight; null when not set. */ val screenTimes: Pair<Int, Int>? = null, /** Minutes after switching on before it hides from scans, 0 never; null when it cannot. */ val hideAfter: Int? = null) : LinkState {
         /** Has an input for a vehicle's turn and brake signals, which plays programs [Packets.SIGNALS]. */
         val carSignals get() = "car_linkage" in about
         /** Pairs with a remote whose keys play programs. */
@@ -100,7 +100,8 @@ class BackpackLink(private val context: Context) {
         val (w, h) = r.size ?: throw BackpackException("No panel size")
         return LinkState.Ready(w, h, r.brightness ?: 8, "pwd" in info, r.power ?: true, try { request(Packets.getRotation()).rotation } catch (e: BackpackException) { if (e.code == null) throw e; null }, info.drop(1).filter { it.isNotBlank() },
             if ("power" !in info) null else try { request(Packets.getPowerOn()).powerOn } catch (e: BackpackException) { if (e.code == null) throw e; null },
-            r.screenTimes)
+            r.screenTimes,
+            try { request(Packets.getHide()).hideAfter } catch (e: BackpackException) { if (e.code == null) throw e; null })
     }
 
     suspend fun setBrightness(level: Int) {
@@ -123,6 +124,11 @@ class BackpackLink(private val context: Context) {
         val remote = (_state.value as? LinkState.Ready)?.powerOn?.second ?: false
         request(Packets.setPowerOn(state, remote))
         (_state.value as? LinkState.Ready)?.let { _state.value = it.copy(powerOn = state to remote) }
+    }
+
+    suspend fun hideAfter(minutes: Int) {
+        request(Packets.hide(minutes))
+        (_state.value as? LinkState.Ready)?.let { _state.value = it.copy(hideAfter = minutes) }
     }
 
     suspend fun rotate(quarters: Int) {

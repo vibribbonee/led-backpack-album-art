@@ -80,9 +80,21 @@ internal fun Panel(status: Status) {
             OutlinedButton({ pick(times.second) { BackpackService.perform(Action.ScreenTimes(times.first to it)) } }, Modifier.weight(1f)) { Text(tr(R.string.screen_off_at, clock(times.second))) }
         }
     }
+    // Others' phones stop seeing it; a phone already connected stays connected.
+    ready.hideAfter?.let { now ->
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(tr(R.string.hide_from_scans))
+            val choices = (HIDE_MINUTES + now).distinct().sorted()
+            Choice(choices.map { if (it == 0) tr(R.string.never) else tr(R.string.after_minutes, it) }, choices.indexOf(now)) { BackpackService.perform(Action.HideAfter(choices[it])) }
+            if (now > 0) Hint(tr(R.string.hide_from_scans_hint))
+        }
+    }
     // Version and options as the backpack reports them; LOY shows remote keys, car signals, clock and voice pages by these.
     if (ready.about.isNotEmpty()) Hint(tr(R.string.backpack_about, ready.about.joinToString(" · ")))
 }
+
+/** Minutes after switching on before the backpack hides from scans; 0 never. */
+private val HIDE_MINUTES = listOf(0, 5, 15, 30)
 
 /** The six digits in a saved password file, or null. */
 internal fun passwordIn(text: String): String? = Regex("(?<![0-9])[0-9]{6}(?![0-9])").find(text)?.value

@@ -87,6 +87,12 @@ class PacketsTest {
         assertTrue(has(Packets.store(3, 64, 64, f, null, seconds = 10), bytes(0x1C, 6, 0, 1, 10, 0, 10, 0)))
     }
 
+    @Test fun `hiding from scans as LOY PLAY sends it, and read back`() {
+        assertEquals(bytes(0x34, 2, 0, 15).toList(), Packets.hide(15).payload.toList())
+        assertEquals(bytes(0x34, 1, 0).toList(), Packets.getHide().payload.toList())
+        assertEquals(30, ReplyReader().feed(reply(0x83, bytes(0x34, 2, 0, 30))).single().hideAfter)
+    }
+
     @Test fun `screen times as LOY sends them, and read back`() {
         assertTrue(Packets.screenTimes(7 * 60 + 30, 23 * 60).payload.toList().windowed(8).any { it == bytes(0x04, 6, 1, 0x7F, 7, 30, 23, 0).toList() })
         val r = ReplyReader().feed(reply(0x83, bytes(0x04, 6, 1, 0x7F, 7, 30, 23, 0))).single()

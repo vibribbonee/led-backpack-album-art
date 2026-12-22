@@ -789,6 +789,9 @@
     <string name="text_place_above">Above</string>
     <string name="source_clip">Clip</string>
     <string name="no_camera_app">No camera app found.</string>
+    <string name="hide_from_scans">Hide from Bluetooth scans</string>
+    <string name="after_minutes">%1$d min</string>
+    <string name="hide_from_scans_hint">To connect again, switch the backpack off and on.</string>
     <string name="loy_pictures">Get pictures from LOY</string>
     <string name="loy_pictures_busy">Getting pictures…</string>
     <string name="loy_pictures_got">%1$d pictures from LOY, also in your library.</string>

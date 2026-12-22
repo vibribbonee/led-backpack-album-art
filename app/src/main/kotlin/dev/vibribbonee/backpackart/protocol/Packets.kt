@@ -74,6 +74,9 @@ object Packets {
     fun getPowerOn() = get(0x04, 1, 0x80)
     /** @param state 0 off, 1 on, 2 as it was last time */
     fun setPowerOn(state: Int, remoteWhenOff: Boolean) = set(0x04, 3, 0x80, state.coerceIn(0, 2), if (remoteWhenOff) 1 else 0)
+    /** Minutes after switching on before it stops showing up in Bluetooth scans; 0 never. Read from LOY PLAY. */
+    fun getHide() = get(0x34, 1, 0)
+    fun hide(minutes: Int) = set(0x34, 2, 0, minutes.coerceIn(0, 255))
     /** @param quarters quarter turns, 0 to 3 */
     fun rotate(quarters: Int) = set(0x2F, 1, quarters.mod(4))
     /** Runs on the backpack, at most 99:59:59. */

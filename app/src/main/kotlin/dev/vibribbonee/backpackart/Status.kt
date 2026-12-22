@@ -42,6 +42,7 @@ sealed interface Action {
     class Rotate(val quarters: Int) : Action
     /** What the screen does when the backpack is switched on: 0 off, 1 on, 2 as last time. */
     class PowerOn(val state: Int) : Action
+    class HideAfter(val minutes: Int) : Action
     /** The screen on by itself between two times each day (minutes after midnight), or null for always on. */
     class ScreenTimes(val between: Pair<Int, Int>?) : Action
     class SaveProgram(val picture: PanelPicture) : Action

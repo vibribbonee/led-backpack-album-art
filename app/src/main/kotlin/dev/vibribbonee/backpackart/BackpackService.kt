@@ -358,6 +358,7 @@ class BackpackService : Service() {
                 is Action.Power -> link.setPower(a.on)
                 is Action.Rotate -> link.rotate(a.quarters)
                 is Action.PowerOn -> link.setPowerOn(a.state)
+                is Action.HideAfter -> link.hideAfter(a.minutes)
                 is Action.ScreenTimes -> link.setScreenTimes(a.between)
                 is Action.UseProgram -> { director.useProgram(a.number); director.forget(); redraw.value++; listPrograms() }
                 is Action.SaveDefault -> {
