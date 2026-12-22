@@ -824,6 +824,17 @@
     <string name="layout_columns">Columns</string>
     <string name="layout_big_left">One big</string>
     <string name="password_recover_loy">Forgot it? Recover from LOY</string>
+    <string name="together">Play together</string>
+    <string name="together_hint">Friends join from Play → Join, with their backpack connected. Their backpacks get copies.</string>
+    <string name="together_playing">%1$s on every backpack</string>
+    <string name="together_joined">%1$d friend backpacks</string>
+    <string name="together_each">Each</string>
+    <string name="together_start">Start</string>
+    <string name="together_stop">Stop</string>
+    <string name="together_no_copies">These pictures have no copy on this phone to send.</string>
+    <string name="together_bad_picture">A picture from the host could not be read.</string>
+    <string name="together_copying">Copying pictures to your backpack: %1$d of %2$d</string>
+    <string name="together_following">Playing along with the host</string>
     <string name="loy_sign_in">Sign in to your LOY account</string>
     <string name="loy_sign_in_go">Sign in</string>
     <string name="loy_sign_out">Sign out</string>

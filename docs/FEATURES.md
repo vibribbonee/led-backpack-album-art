@@ -15,7 +15,7 @@
 
 - **One phone, 2 to 4 people:** reaction duel, quick draw, tug of war, light cycles, rally, rhythm taps. Game night plays several in a row for stars.
 - **A phone each:** shooting range, shake race, raise draw, draw together, tile hop, whack a mole, musical chairs, colour hunt, the maze as a race or guided: you see the map, they roll in the dark.
-- **Two backpacks:** rally, where the ball flies from one to the other, and sea battle.
+- **Two backpacks:** rally, where the ball flies from one to the other, sea battle, and Play together: a play group on every backpack at once, in step.
 - **Board and cards, against a friend or the phone:** tic-tac-toe, four in a row, Reversi, checkers, 9×9 Go, dots and boxes, sea battle, eights.
 - **On your own:** Simon says, colour words, target shooting, tilt maze, star swarm, hot or cold, code breaker, word guess, hangman, lookout, spot the difference, memory, sliding puzzle.
 - **Toys:** a sand box and the Game of Life.

@@ -324,6 +324,18 @@ class Director(
         slot
     }
 
+    /** [p] as a saved program: the one already holding exactly it, else a new one. Its number. */
+    suspend fun findOrSave(p: PanelPicture, gamma: Float, seconds: Int = 0): Int = turn.withLock {
+        val file = p.encode(gamma)
+        val key = MARK + SAVED.toByte() + md5(file)
+        storedKeys().entries.firstOrNull { it.value.contentEquals(key) }?.let { return@withLock it.key }
+        val slot = (Packets.PROGRAMS downTo 1).firstOrNull { it !in storedKeys() } ?: throw BackpackException("The backpack has no free program left")
+        forget()
+        store(slot, p, file, key, stay = false, seconds = seconds)
+        memory.update { it.copy(slotOnShow = slot - 1) }
+        slot
+    }
+
     /** Saves [p] as program [slot], whatever was there: for the fixed programs such as [Packets.SIGNALS]. */
     suspend fun saveProgramAt(p: PanelPicture, gamma: Float, slot: Int, seconds: Int = 0) = turn.withLock {
         val file = p.encode(gamma)

@@ -33,7 +33,10 @@ object PartyHost {
     const val MAX_GUESTS = 3
     private const val TAG = "PartyHost"
 
-    private class Guest(val player: Int, val socket: Socket, val out: PrintWriter) { /** They have a backpack connected too. */ @Volatile var backpack = false }
+    private class Guest(val player: Int, val socket: Socket, val out: PrintWriter) {
+        /** They have a backpack connected too. */ @Volatile var backpack = false
+        /** The [Together] round they were sent, so its pictures go once. */ @Volatile var round = 0L
+    }
     /** A friend playing in a browser: known by a token, gone after a while without asking for news. */
     private class WebGuest(val player: Int, val token: String) { @Volatile var seen = System.currentTimeMillis(); var frameHash = 0; var phoneHash = 0 }
 
@@ -60,6 +63,15 @@ object PartyHost {
     val address: StateFlow<String?> = _address
     /** Players in all, this phone included. */
     val players get() = 1 + (_joined.value.maxOrNull() ?: 0)
+
+    /** Joined phones with a backpack of their own, for playing a group on every backpack. */
+    val backpacks get() = synchronized(this) { guests.count { it?.backpack == true } }
+
+    /** "Now this picture" to every phone in [r], at once. */
+    fun together(r: Together.Round, index: Int) {
+        val line = Together.step(r, index)
+        for (g in synchronized(this) { guests.filterNotNull() }) if (g.round == r.id) runCatching { synchronized(g.out) { g.out.println(line); g.out.flush() } }
+    }
 
     /** Whether player 1 has a backpack of their own for the other half of a game across two. */
     val secondBackpack get() = synchronized(this) { guests.any { it?.player == 1 && it.backpack } }
@@ -256,8 +268,14 @@ object PartyHost {
             val stage = BackpackService.liveStage.value
             val feedback = BackpackService.liveFeedback.value
             val count = players
+            val group = Together.hosting.value
             for (g in synchronized(this@PartyHost) { guests.filterNotNull() }) {
                 runCatching {
+                    // A group playing on every backpack: its pictures once to each phone with a backpack.
+                    if (group != null && g.backpack && g.round != group.id) {
+                        synchronized(g.out) { for (l in Together.lines(group)) g.out.println(l); g.out.flush() }
+                        g.round = group.id
+                    } else if (group == null && g.round != 0L) { synchronized(g.out) { g.out.println(Together.STOP); g.out.flush() }; g.round = 0L }
                     send(g, News2.Players(count), News2.Game(live?.game?.name), News2.At(stage), News2.Doing(feedback.getOrNull(g.player)))
                     BackpackService.liveHands.value.getOrNull(g.player)?.let { send(g, News2.Cards(it)) }
                     if (sendFrame) send(g, News2.Frame(frame!!))

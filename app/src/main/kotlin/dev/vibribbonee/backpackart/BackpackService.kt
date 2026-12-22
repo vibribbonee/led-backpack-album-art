@@ -115,6 +115,7 @@ class BackpackService : Service() {
             scope.launch { endCountdown() }
             scope.launch { manageTempo() }
             scope.launch { manageHeart() }
+            scope.launch { playTogether() }
             scope.launch { BatteryTracker.get(this@BackpackService).run(_status) }
             // Left behind when the app stopped while showing a long one. Not if one was chosen just now.
             if (_pinned.value == null) director.dropSaved(Director.PINNED)
@@ -329,6 +330,26 @@ class BackpackService : Service() {
         if (keep) _status.update { it.copy(message = tr(if (ok) R.string.password_kept_loy else R.string.password_not_kept_loy)) }
     }
 
+    /**
+     * On the host: a group on every backpack. Each step this backpack shows the next picture and every joined phone is
+     * told to show its copy at once. Anything else shown here ends it.
+     */
+    private suspend fun playTogether() {
+        val together = dev.vibribbonee.backpackart.party.Together
+        together.hosting.collectLatest { r ->
+            if (r == null) return@collectLatest
+            var k = 0
+            while (true) {
+                val p = Pin.Program(r.numbers[k])
+                pin(p)
+                dev.vibribbonee.backpackart.party.PartyHost.together(r, k)
+                delay(r.stepMs)
+                if (_pinned.value != p || together.hosting.value !== r) { if (together.hosting.value === r) together.host(null); return@collectLatest }
+                k = (k + 1) % r.numbers.size
+            }
+        }
+    }
+
     /** The watch is followed while the Heart light shows on the backpack or its page is open, and only then. */
     private suspend fun manageHeart() {
         val heart = dev.vibribbonee.backpackart.play.Effect.HEART.ordinal
@@ -439,6 +460,32 @@ class BackpackService : Service() {
                 Action.UseNormal -> {
                     director.removeDefault()
                     redraw.value++
+                }
+                is Action.PlayTogether -> {
+                    val backpack = store.now.address ?: return
+                    val ready = link.state.value as? LinkState.Ready ?: return
+                    val keys = director.programs().associate { it.number to it.key }
+                    // Only pictures this phone has a copy of can travel; the backpack cannot send them.
+                    val sent = withContext(Dispatchers.IO) {
+                        a.numbers.mapNotNull { n -> keys[n]?.let { k -> programs.read(backpack, k, ready.width, ready.height) }?.let { n to ProgramStore.file(it) } }
+                    }.take(dev.vibribbonee.backpackart.party.Together.MAX_PICTURES)
+                    if (sent.isEmpty()) _status.update { it.copy(message = tr(R.string.together_no_copies)) }
+                    else {
+                        dev.vibribbonee.backpackart.party.PartyHost.start(this)
+                        dev.vibribbonee.backpackart.party.Together.host(dev.vibribbonee.backpackart.party.Together.Round(System.currentTimeMillis(), a.name, sent.map { it.first }, sent.map { it.second }, a.stepMs))
+                    }
+                }
+                is Action.Follow -> {
+                    val ready = link.state.value as? LinkState.Ready ?: return
+                    val s = store.now
+                    val pictures = dev.vibribbonee.backpackart.image.Pictures(ready.width, ready.height, s.crop, s.scaling, s.autoContrast)
+                    val numbers = a.files.mapIndexed { i, f ->
+                        dev.vibribbonee.backpackart.party.Together.copied(a.round, i, a.files.size)
+                        val p = withContext(Dispatchers.Default) { pictures.decode(f) } ?: throw BackpackException(tr(R.string.together_bad_picture))
+                        director.findOrSave(p, s.gamma)
+                    }
+                    listPrograms()
+                    dev.vibribbonee.backpackart.party.Together.ready(a.round, numbers) { n -> pin(n?.let { Pin.Program(it) }) }
                 }
                 is Action.SetPassword -> {
                     link.request(Packets.setPassword(a.password))

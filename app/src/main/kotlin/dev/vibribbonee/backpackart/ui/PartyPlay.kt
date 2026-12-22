@@ -142,8 +142,13 @@ private fun Controller(player: Int) {
     val feedback by PartyGuest.feedback.collectAsState()
     val game = name?.let { n -> LiveGames.entries.firstOrNull { it.name == n } }
     val colour = PLAYER_COLOURS[player]
+    val together by dev.vibribbonee.backpackart.party.Together.following.collectAsState()
     if (game == null) return Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(tr(R.string.party_wait_for_game), textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
+        Text(when (val f = together) {
+            is dev.vibribbonee.backpackart.party.Together.Follow.Copying -> tr(R.string.together_copying, f.done, f.of)
+            dev.vibribbonee.backpackart.party.Together.Follow.Playing -> tr(R.string.together_following)
+            null -> tr(R.string.party_wait_for_game)
+        }, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
     }
     Text(game.title(), style = MaterialTheme.typography.headlineSmall)
     Text(listOfNotNull(feedback?.let { tr(R.string.party_score, it.score) }, feedback?.news?.let(::newsText)).joinToString("  ·  "),

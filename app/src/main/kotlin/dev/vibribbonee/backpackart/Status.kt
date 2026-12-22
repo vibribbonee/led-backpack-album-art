@@ -53,6 +53,11 @@ sealed interface Action {
     class DeleteProgram(val number: Int) : Action
     /** Makes a saved program the one for when nothing is playing. */
     class UseProgram(val number: Int) : Action
+    /** Plays saved programs [numbers] on every backpack in the party, [stepMs] each, in step ([party.Together]). */
+    class PlayTogether(val name: String, val numbers: List<Int>, val stepMs: Long) : Action
+    /** Keeps the host's pictures of round [round] on this backpack, to follow it. */
+    class Follow(val round: Long, val files: List<ByteArray>) : Action
+
     /** With [loyContact], it is also kept on LOY's server to get back with that phone or email. */
     class SetPassword(val password: String, val loyContact: String? = null) : Action
     data object RemovePassword : Action

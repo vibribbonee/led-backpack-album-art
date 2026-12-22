@@ -123,6 +123,8 @@ object PartyGuest {
                     if (line == "FULL") { _state.value = State.FULL; return@launch }
                     // The ball or the score, for this phone's half of a game across backpacks.
                     if ((line.startsWith("Q ") || line.startsWith("Z ")) && line.length <= 64) { court(line); continue }
+                    // A play group on every backpack: copy its pictures, then show each when the host says.
+                    if (Together.heard(line, { id, files -> BackpackService.perform(dev.vibribbonee.backpackart.Action.Follow(id, files)) }, ::showTogether)) continue
                     when (val n = PartyWire.decode(line)) {
                         is News2.You -> { _player.value = n.player; _state.value = State.JOINED }
                         is News2.Game -> { if (n.name != _game.value) { _phone.value = null; _own.value = null; if (n.name != dev.vibribbonee.backpackart.play.LiveGames.RALLY.name) noHalf() }; _game.value = n.name }
@@ -160,6 +162,8 @@ object PartyGuest {
         }
     }
 
+    private fun showTogether(number: Int?) = BackpackService.pin(number?.let { dev.vibribbonee.backpackart.Pin.Program(it) })
+
     private fun noHalf() { MirrorSource.local = null; dev.vibribbonee.backpackart.play.CourtLink.toHost = null }
 
     fun send(e: Input) {
@@ -177,5 +181,6 @@ object PartyGuest {
         while (outbox.tryReceive().isSuccess) Unit
         _state.value = State.LOOKING; _player.value = -1; _game.value = null; _feedback.value = null
         noHalf()
+        Together.left(::showTogether)
     }
 }

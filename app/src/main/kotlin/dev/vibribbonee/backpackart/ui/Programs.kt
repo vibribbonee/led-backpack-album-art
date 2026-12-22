@@ -210,6 +210,7 @@ private fun Groups(s: Settings, backpack: String, saved: List<Int>, chosen: List
             })
         }
     }
+    if (chosen == null && groups.isNotEmpty()) PlayTogether(groups, saved)
     if (chosen != null && chosen.isNotEmpty()) {
         var name by remember { mutableStateOf("") }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -217,4 +218,48 @@ private fun Groups(s: Settings, backpack: String, saved: List<Int>, chosen: List
             OutlinedButton({ store.update { it.copy(playGroups = PlayGroups.with(it.playGroups, backpack, PlayGroups.Group(name, chosen))) }; name = "" }, enabled = name.isNotBlank()) { Text(tr(R.string.keep_group)) }
         }
     }
+}
+
+/** A group on every backpack in the party, in step: friends' phones join from Play → Join with their backpack. */
+@Composable
+private fun PlayTogether(groups: List<PlayGroups.Group>, saved: List<Int>) {
+    val hosting by dev.vibribbonee.backpackart.party.Together.hosting.collectAsState()
+    val joined by dev.vibribbonee.backpackart.party.PartyHost.joined.collectAsState()
+    hosting?.let { r ->
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr(R.string.together_playing, r.name))
+                Hint(tr(R.string.together_joined, dev.vibribbonee.backpackart.party.PartyHost.backpacks))
+            }
+            OutlinedButton({ dev.vibribbonee.backpackart.party.Together.host(null); BackpackService.pin(null) }) { Text(tr(R.string.together_stop)) }
+        }
+        return
+    }
+    var open by remember { mutableStateOf(false) }
+    TextButton({ open = true }) { Text(tr(R.string.together)) }
+    if (!open) return
+    var pick by remember { mutableIntStateOf(0) }
+    var each by remember { mutableIntStateOf(1) }
+    val steps = listOf(5, 10, 30)
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(tr(R.string.together)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ScrollRow { groups.forEachIndexed { i, g -> FilterChip(pick == i, { pick = i }, { Text(g.name) }) } }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr(R.string.together_each), Modifier.weight(1f))
+                    Choice(steps.map { "$it s" }, each, Modifier) { each = it }
+                }
+                Hint(tr(R.string.together_hint))
+                if (joined.isNotEmpty()) Text(tr(R.string.together_joined, dev.vibribbonee.backpackart.party.PartyHost.backpacks))
+            }
+        },
+        confirmButton = {
+            val g = groups.getOrNull(pick)
+            val plays = g?.let { PlayGroups.playable(it, saved) }.orEmpty()
+            TextButton({ BackpackService.perform(Action.PlayTogether(g!!.name, plays, steps[each] * 1000L)); open = false }, enabled = plays.isNotEmpty()) { Text(tr(R.string.together_start)) }
+        },
+        dismissButton = { TextButton({ open = false }) { Text(tr(R.string.cancel)) } },
+    )
 }
