@@ -169,6 +169,17 @@ class LoyLibrary(val guest: String) {
     fun search(words: String): Results =
         Results(parseMaterials(call("query_material_list_by_tag_diy", mapOf("page_count" to "100", "page_index" to "0", "w" to "64", "h" to "64", "tag_diy" to words.trim(), "lang" to "2"))), false)
 
+    /**
+     * The pictures behind programs LOY SPACE saved on the backpack, by their keys (hex, as [Program] has them). LOY
+     * SPACE uploads each picture with its key when it saves one, and asks `query_pgm_log` for them back, as the backpack
+     * cannot send pictures. Only the keys go out. Keys LOY does not know are left out of the answer.
+     */
+    fun programs(keys: List<String>): Map<String, String> {
+        val asked = keys.filter { it.length == 40 && "0000000000" !in it }.distinct()
+        if (asked.isEmpty()) return emptyMap()
+        return asked.chunked(20).flatMap { some -> parseProgramLog(call("query_pgm_log", mapOf("key" to some.joinToString(",")))).toList() }.toMap()
+    }
+
     private fun login() {
         val pass = md5(guest)
         var o = JSONObject(post("login", mapOf("user" to guest, "pwd" to pass)))
@@ -213,16 +224,28 @@ class LoyLibrary(val guest: String) {
             }
         }
 
+        /** `query_pgm_log`'s answer: key to the picture's address, for those whose address is a file we can fetch. */
+        internal fun parseProgramLog(o: JSONObject): Map<String, String> {
+            val data = o.optJSONArray("data") ?: return emptyMap()
+            return (0 until data.length()).mapNotNull { data.optJSONObject(it) }.mapNotNull { m ->
+                val key = m.optString("key").lowercase().ifEmpty { return@mapNotNull null }
+                val url = fix(m.optString("url")) ?: return@mapNotNull null
+                key to url
+            }.toMap()
+        }
+
+        /** LOY SPACE swaps this host for its CDN in every answer; so do we. Plain http and paths are made whole and secure. */
+        private fun fix(u: String) = when {
+            u.isBlank() -> ""
+            u.startsWith("/") -> PUBLIC.trimEnd('/') + u
+            u.startsWith("http://") -> "https://" + u.removePrefix("http://")
+            else -> u
+        }.replace("https://lmq6store.popled.cn", "https://store-cdn.popled.cn").takeIf { it.startsWith("https://") }
+
         internal fun parseMaterials(o: JSONObject): List<Found> {
             val data = o.optJSONArray("data") ?: return emptyList()
             return (0 until data.length()).mapNotNull { data.optJSONObject(it) }.mapNotNull { m ->
-                // LOY SPACE swaps this host for its CDN in every answer; so do we.
-                // The picture itself is `url`, also LOY SPACE's preview; plain http and paths are made whole and secure.
-                fun fix(u: String) = when {
-                    u.startsWith("/") -> PUBLIC.trimEnd('/') + u
-                    u.startsWith("http://") -> "https://" + u.removePrefix("http://")
-                    else -> u
-                }.replace("https://lmq6store.popled.cn", "https://store-cdn.popled.cn").takeIf { it.startsWith("https://") }
+                // The picture itself is `url`, also LOY SPACE's preview.
                 val file = fix(m.optString("url")) ?: return@mapNotNull null
                 Found(m.optString("id"), m.optString("name_en").ifEmpty { m.optString("m_name") }.ifEmpty { m.optString("name") }, file, file)
             }

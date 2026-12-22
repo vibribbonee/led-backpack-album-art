@@ -76,6 +76,7 @@ internal fun Programs(s: Settings, status: Status) {
         Text(tr(R.string.of_in_use, all.size, Packets.PROGRAMS), style = MaterialTheme.typography.titleMedium)
         Hint(tr(R.string.the_backpack_cannot_send_its_pictures_ba))
         note?.let { Text(it) }
+        LoyPictures(s, all, ready, backpack, copies) { note = it }
         BackToCovers()
         val chosen = looping
         if (chosen == null) OutlinedButton({
@@ -135,6 +136,40 @@ internal fun Programs(s: Settings, status: Status) {
             dismissButton = { TextButton({ deleting = null }) { Text(tr(R.string.cancel)) } },
         )
     }
+}
+
+/**
+ * Pictures LOY SPACE saved on the backpack, fetched from LOY's server by their keys: each becomes the program's
+ * preview here and goes into the library. Behind the one LOY consent.
+ */
+@Composable
+private fun LoyPictures(s: Settings, all: List<Program>, ready: LinkState.Ready, backpack: String, copies: ProgramStore, said: (String) -> Unit) {
+    val others = all.filter { it.kind == Program.Kind.OTHER_APP }
+    if (others.isEmpty()) return
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var asking by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    if (asking && s.loyGuest.isEmpty()) return LoyConsent(dev.vibribbonee.backpackart.SettingsStore.get(context))
+    OutlinedButton({
+        if (s.loyGuest.isEmpty()) { asking = true; return@OutlinedButton }
+        busy = true
+        scope.launch {
+            val got = withContext(Dispatchers.IO) {
+                runCatching {
+                    val urls = dev.vibribbonee.backpackart.art.LoyLibrary(s.loyGuest).programs(others.map { it.key })
+                    val pictures = Pictures(ready.width, ready.height, s.crop, s.scaling, s.autoContrast)
+                    val library = dev.vibribbonee.backpackart.Library.get(context)
+                    others.count { p ->
+                        val picture = urls[p.key]?.let { u -> runCatching { pictures.decode(dev.vibribbonee.backpackart.art.PictureSearch.download(u)) }.getOrNull() }
+                        picture?.also { copies.keep(backpack, p.key, it); library.add(it) } != null
+                    }
+                }
+            }
+            said(got.fold({ if (it == 0) tr(R.string.loy_pictures_none) else tr(R.string.loy_pictures_got, it) }, { tr(R.string.search_unreachable) }))
+            busy = false
+        }
+    }, Modifier.fillMaxWidth(), enabled = !busy) { Text(if (busy) tr(R.string.loy_pictures_busy) else tr(R.string.loy_pictures)) }
 }
 
 /** Once through, or for so many seconds: for pictures saved from then on. */

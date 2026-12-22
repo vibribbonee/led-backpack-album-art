@@ -103,4 +103,5 @@ Read from LOY SPACE 1.2.19, not yet tried. Requests are form posts to `https://w
 
 - `query_material_count_groupby_tags`: `w`, `h`, `lang` (1 Chinese, 2 other), `shape` (1 round panels). Categories.
 - `query_material_list`: `page_count`, `page_index`, `w`, `h`, `type`, `tags`, `sort`, `lang`. Items have `id`, `url` (the file), `name_en`, `m_name`. LOY SPACE swaps `https://lmq6store.popled.cn` for `https://store-cdn.popled.cn` in every answer.
+- `query_pgm_log`: `key` = the backpack's program keys, each the 20 key bytes as lowercase hex, joined by commas (no `userid` in LOY SPACE's own call; it skips keys containing `0000000000`). Items have `key`, `url` (the picture LOY SPACE uploaded with `material_upload` when it saved the program) and `data`, the program as JSON (`program_type`: `material` for pictures and GIFs, `textpic`, …; empty means unknown). LOY SPACE adds each saved program with `pgm_log_add` (`userid`, `url`, `key`, `data`), so the keys work for anyone who has them. Read from LOY SPACE 1.2.19; Backpack Art uses it on the Saved page ("Get pictures from LOY"), not yet tried.
 
