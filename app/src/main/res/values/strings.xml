@@ -777,4 +777,13 @@
     <string name="live_players_with_phone">Players, phone included</string>
     <string name="flip_across">Flip ⇆</string>
     <string name="flip_down">Flip ⇅</string>
+    <string name="look_neon">Neon</string>
+    <string name="look_ticker">Ticker</string>
+    <string name="look_alert">Alert</string>
+    <string name="look_party">Party</string>
+    <string name="look_typewriter">Typewriter</string>
+    <string name="look_cosy">Cosy</string>
+    <string name="look_winter">Winter</string>
+    <string name="text_look_sample">HELLO</string>
+    <string name="text_place_above">Above</string>
 </resources>

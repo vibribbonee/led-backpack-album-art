@@ -40,4 +40,14 @@ class ZonesTest {
         val columns = TextPicture.fill(white, TextFill.COLUMNS).frames[0].rgb
         assertTrue(columns[0] == columns[20 * 64] && columns[0] != columns[20])
     }
+
+    @Test fun `text above puts the strip on top and the picture under it`() {
+        val p = Zones.stack(solid(48, 48, 5), solid(64, Zones.STRIP, 7), 64, 64, above = true)
+        val px = p.frames[0].rgb
+        assertEquals(7, px[0])
+        assertEquals(7, px[(Zones.STRIP - 1) * 64 + 10])
+        assertEquals(5, px[(Zones.STRIP) * 64 + 32])
+        assertEquals(5, px[63 * 64 + 32])
+        assertEquals(0, px[63 * 64 + 2])
+    }
 }

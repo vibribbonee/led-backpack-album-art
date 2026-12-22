@@ -22,8 +22,7 @@ Everything is drawn on the phone and sent as a picture, so these mostly need a s
 - A visualiser that follows the music. The backpack accepts levels and draws them itself (`ani_num` type 4). Levels can come from the phone's own sound, or the microphone for songs playing nearby; a BPM alone does not say when the beat falls
 - Remote: pair (long-press a key), choose what each key does (a picture, a number of plays or seconds, brightness, next, screen, day/night). The owner's backpack came without one
 - Signal wires: pair the wired box ("connect the line and press the brake"); our signs already go to programs 67–71
-- Combination: more layouts and text zones (we have picture with text below or over, halves and quarters)
-- Text templates with moving letters (LOY PLAY "Text animation")
+- Combination: more layouts (we have picture with text below, above or over, halves and quarters)
 - Play groups and energy saving (LOY PLAY play mode); sync play across backpacks
 - Hide the backpack from Bluetooth scans
 

@@ -147,19 +147,21 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
     var emoji by rememberSaveable { mutableStateOf(EMOJI[0]) }
     var effect by rememberSaveable { mutableStateOf(TextEffect.STILL) }
     var below by rememberSaveable { mutableStateOf("") }
-    // The text below the picture, or over it with the picture dimmed behind.
-    var over by rememberSaveable { mutableStateOf(false) }
+    // The text below the picture, above it, or over it with the picture dimmed behind.
+    var place by rememberSaveable { mutableIntStateOf(0) }
+    val over = place == 2
+    var ink by rememberSaveable { mutableIntStateOf(0xFFFFFF) }
     val mine = file
     // Several picked with a long press, to save on the backpack in one go.
     var picked by remember { mutableStateOf(listOf<String>()) }
-    val p by produceState<PanelPicture?>(null, mine, emoji, effect, size, below, over) {
+    val p by produceState<PanelPicture?>(null, mine, emoji, effect, size, below, place, ink) {
         delay(150)
         value = withContext(Dispatchers.Default) {
             // With text below, the picture shrinks to the space above it.
             val caption = below.trim()
             if (over && caption.isNotEmpty()) {
                 val picture = if (mine != null) library.read(mine, size.first, size.second) else emoji.ifBlank { null }?.let { TextPicture.draw(it.trim(), 0xFFFFFF, effect, size.first, size.second) }
-                val letters = TextPicture.draw(caption, 0xFFFFFF, if (caption.length > 8) TextEffect.SCROLL else TextEffect.STILL, size.first, size.second)
+                val letters = TextPicture.draw(caption, ink, if (caption.length > 8) TextEffect.SCROLL else TextEffect.STILL, size.first, size.second)
                 return@withContext picture?.let { dev.vibribbonee.backpackart.image.Zones.over(letters, it) }
             }
             val side = if (caption.isEmpty()) size.second else size.second - dev.vibribbonee.backpackart.image.Zones.STRIP
@@ -169,8 +171,8 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
             if (caption.isEmpty() || picture == null) picture
             else {
                 // A word or two stands still; more scrolls past, so the letters stay readable.
-                val strip = TextPicture.draw(caption, 0xFFFFFF, if (caption.length > 8) TextEffect.SCROLL else TextEffect.STILL, size.first, dev.vibribbonee.backpackart.image.Zones.STRIP)
-                dev.vibribbonee.backpackart.image.Zones.stack(picture, strip, size.first, size.second)
+                val strip = TextPicture.draw(caption, ink, if (caption.length > 8) TextEffect.SCROLL else TextEffect.STILL, size.first, dev.vibribbonee.backpackart.image.Zones.STRIP)
+                dev.vibribbonee.backpackart.image.Zones.stack(picture, strip, size.first, size.second, above = place == 1)
             }
         }
     }
@@ -220,9 +222,10 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
     }
     OutlinedTextField(emoji, { emoji = it.take(24); file = null }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.or_type_any_emoji)) }, singleLine = true)
     if (mine == null) Effects(listOf(TextEffect.STILL, TextEffect.PULSE, TextEffect.WAVE, TextEffect.BLINK, TextEffect.SCROLL), effect) { effect = it }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(below, { below = it.take(60) }, Modifier.weight(1f), label = { Text(tr(R.string.text_caption)) }, singleLine = true)
-        Choice(listOf(tr(R.string.text_place_below), tr(R.string.text_place_over)), if (over) 1 else 0, Modifier.width(150.dp)) { over = it == 1 }
+    OutlinedTextField(below, { below = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.text_caption)) }, singleLine = true)
+    if (below.isNotBlank()) {
+        Choice(listOf(tr(R.string.text_place_below), tr(R.string.text_place_above), tr(R.string.text_place_over)), place, Modifier.fillMaxWidth()) { place = it }
+        Colours(ink) { ink = it }
     }
 }
 
@@ -298,6 +301,12 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     // The text field right under the preview, so you see what you type; the buttons come after the choices.
     PanelPreview(remember(words, s.gamma) { words?.asSeen(s.gamma) }, status.progress, 240.dp)
     OutlinedTextField(text, { text = it.take(100) }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.text)) })
+    // Ready-made looks: one tap sets everything below, which can still be changed after.
+    Chips(TextLook.entries, null, { it.title }) { l ->
+        colour = l.colour; effect = l.effect; font = l.font; fill = l.fill; background = l.background
+        moving = if (size == 64 to 64) l.behind?.ordinal ?: -1 else -1
+        if (text.isBlank()) text = tr(R.string.text_look_sample)
+    }
     if (effect != TextEffect.RAINBOW && fill == dev.vibribbonee.backpackart.image.TextFill.ONE) Colours(colour) { colour = it }
     if (effect != TextEffect.RAINBOW) Chips(dev.vibribbonee.backpackart.image.TextFill.entries, fill, { it.title }) { fill = it }
     Effects(TextEffect.entries, effect) { effect = it }
@@ -684,3 +693,20 @@ private fun ChanceTool(s: Settings, status: Status, canShow: Boolean, size: Pair
 }
 
 private fun Chance.title() = tr(when (this) { Chance.BALL -> R.string.chance_ball; Chance.COIN -> R.string.chance_coin; Chance.DIE -> R.string.chance_die; Chance.SLOTS -> R.string.chance_slots; Chance.WHEEL -> R.string.chance_wheel })
+
+/** Ready-made text looks, like LOY PLAY's text animations: a colour, a movement, a font and what is behind. */
+private enum class TextLook(
+    @androidx.annotation.StringRes private val res: Int, val colour: Int, val effect: TextEffect,
+    val font: dev.vibribbonee.backpackart.image.TextFont, val fill: dev.vibribbonee.backpackart.image.TextFill = dev.vibribbonee.backpackart.image.TextFill.ONE,
+    val background: Int = 0, val behind: dev.vibribbonee.backpackart.play.Effect? = null,
+) {
+    NEON(R.string.look_neon, 0xFF40B0, TextEffect.PULSE, dev.vibribbonee.backpackart.image.TextFont.NARROW),
+    TICKER(R.string.look_ticker, 0xFFE000, TextEffect.SCROLL, dev.vibribbonee.backpackart.image.TextFont.PIXEL),
+    ALERT(R.string.look_alert, 0xFF2020, TextEffect.BLINK, dev.vibribbonee.backpackart.image.TextFont.BLACK),
+    PARTY(R.string.look_party, 0xFFFFFF, TextEffect.WAVE, dev.vibribbonee.backpackart.image.TextFont.BOLD, behind = dev.vibribbonee.backpackart.play.Effect.PLASMA),
+    TYPEWRITER(R.string.look_typewriter, 0x20E040, TextEffect.TYPE, dev.vibribbonee.backpackart.image.TextFont.MONO),
+    COSY(R.string.look_cosy, 0xFF8000, TextEffect.RISE, dev.vibribbonee.backpackart.image.TextFont.SCRIPT, behind = dev.vibribbonee.backpackart.play.Effect.FIRE),
+    WINTER(R.string.look_winter, 0xFFFFFF, TextEffect.SNOW, dev.vibribbonee.backpackart.image.TextFont.SERIF, background = 0x001048),
+    ;
+    val title get() = tr(res)
+}

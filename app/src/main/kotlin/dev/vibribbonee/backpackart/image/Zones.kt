@@ -5,17 +5,19 @@ object Zones {
     const val STRIP = 16
     private const val MAX_FRAMES = 120
 
-    /** [picture] should be square, [STRIP] rows shorter than the screen; [strip] the full width and [STRIP] high. */
-    fun stack(picture: PanelPicture, strip: PanelPicture, width: Int, height: Int): PanelPicture {
+    /** [picture] should be square, [STRIP] rows shorter than the screen; [strip] the full width and [STRIP] high, below it or, with [above], on top. */
+    fun stack(picture: PanelPicture, strip: PanelPicture, width: Int, height: Int, above: Boolean = false): PanelPicture {
         val left = (width - picture.width) / 2
-        val top = (height - STRIP - picture.height).coerceAtLeast(0) / 2
+        val gap = (height - STRIP - picture.height).coerceAtLeast(0) / 2
+        val pictureTop = if (above) STRIP + gap else gap
+        val stripTop = if (above) 0 else height - STRIP
         return merge(picture, strip, width, height) { a, b ->
             val px = IntArray(width * height)
             for (y in 0 until picture.height) for (x in 0 until picture.width) {
-                val xx = left + x; val yy = top + y
-                if (xx in 0 until width && yy in 0 until height - STRIP) px[yy * width + xx] = a[y * picture.width + x]
+                val xx = left + x; val yy = pictureTop + y
+                if (xx in 0 until width && yy in 0 until height && (yy < stripTop || yy >= stripTop + STRIP)) px[yy * width + xx] = a[y * picture.width + x]
             }
-            for (y in 0 until minOf(STRIP, strip.height)) for (x in 0 until minOf(width, strip.width)) px[(height - STRIP + y) * width + x] = b[y * strip.width + x]
+            for (y in 0 until minOf(STRIP, strip.height)) for (x in 0 until minOf(width, strip.width)) px[(stripTop + y) * width + x] = b[y * strip.width + x]
             px
         }
     }
