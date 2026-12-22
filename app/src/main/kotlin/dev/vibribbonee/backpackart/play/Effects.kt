@@ -1,5 +1,6 @@
 package dev.vibribbonee.backpackart.play
 
+import dev.vibribbonee.backpackart.image.Rgb
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -19,6 +20,46 @@ enum class Effect(val takesColour: Boolean, val tilts: Boolean = false, val make
     SAND(false, make = { r, _, t -> Sand(r, t) }),
     LAVA_LAMP(true, make = { r, c, t -> LavaLamp(r, c, t) }),
     LIQUID(true, tilts = true, make = { r, c, t -> Liquid(r, c, t) }),
+    BEAT(true, make = { r, c, t -> BeatPulse(r, c, t) }),
+}
+
+/**
+ * Pulses to the song's tempo ([Tempo]): a ring of colour grows out from the middle on each beat and fades, so the
+ * backpack throbs in time with the music. With no tempo known it keeps a steady 120. A tap drops a beat of its own.
+ */
+internal class BeatPulse(random: Random, private val colour: Int, now: Long) : LiveGame(random) {
+    private var now = now
+    private var tapAt = -10_000L
+    private var lastBeat = -1L
+    private var flash = 0f // 0..1, 1 right on a beat
+
+    override fun input(e: Input, now: Long) { if (e is Input.Touch || e is Input.Down) tapAt = now }
+    override fun tick(now: Long) {
+        this.now = now
+        // A new beat whenever the phase wraps; a tap counts as one too.
+        val period = Tempo.periodMs()
+        val beat = (now - Tempo.anchorMs).floorDiv(period)
+        if (beat != lastBeat) { lastBeat = beat; flash = 1f }
+        if (now - tapAt in 0..60) flash = 1f
+        flash = (flash - (now - this.pLast).coerceIn(0, 200) / period.toFloat()).coerceAtLeast(0f)
+        pLast = now
+    }
+    private var pLast = now
+
+    // A few brightness steps, dark to full, so the pulse keeps to a handful of colours like the other effects.
+    private val ramp = shades(colour, STEPS)
+
+    override fun draw(s: Screen) {
+        // A disc the size of the beat, brightest in the middle, over the darkest step so it is never fully dark.
+        val r = (4 + (1f - flash) * 40).let { it * it }
+        for (y in 0 until 64) for (x in 0 until 64) {
+            val dx = x - 31.5f; val dy = y - 31.5f; val d = dx * dx + dy * dy
+            val lit = (1f - d / r).coerceIn(0f, 1f) * flash
+            s.pixels[y * 64 + x] = ramp[(lit * (STEPS - 1)).toInt().coerceIn(0, STEPS - 1)]
+        }
+    }
+
+    private companion object { const val STEPS = 7 }
 }
 
 /** Shades of [c] from dark to full and on towards white, [n] of them. */

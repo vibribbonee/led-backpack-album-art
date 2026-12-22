@@ -797,6 +797,8 @@
     <string name="loy_on">On, as a guest.</string>
     <string name="loy_used_for">Used by picture search and Saved → Get pictures from LOY.</string>
     <string name="backpack_page_offline">Connect to change these.</string>
+    <string name="effect_beat">Beat</string>
+    <string name="effect_beat_hint">Pulses to the song’s tempo. Turn on online covers so it can look the tempo up.</string>
     <string name="layout_auto">Auto</string>
     <string name="layout_rows">Rows</string>
     <string name="layout_columns">Columns</string>

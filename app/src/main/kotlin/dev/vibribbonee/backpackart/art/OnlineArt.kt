@@ -86,6 +86,20 @@ class OnlineArt(private val lastFmKey: String, private val log: (String) -> Unit
         log("Lookup failed: ${e.javaClass.simpleName} ${e.message.orEmpty().takeIf { it.startsWith("HTTP ") || it.startsWith("Unexpected") }.orEmpty()}"); null
     } catch (e: org.json.JSONException) { log("Lookup failed: unexpected answer"); null }
 
+    /** The song's beats per minute from Deezer (it tags most tracks), or null when it is not known. Blocking. */
+    fun bpm(title: String, artist: String, album: String): Int? {
+        if (title.isBlank() || artist.isBlank()) return null
+        for (a in artists(artist)) {
+            val track = attempt {
+                json("https://api.deezer.com/search?limit=10&q=${enc("$a ${plain(title)}")}").optJSONArray("data").rows()
+                    .firstOrNull { same(it.optJSONObject("artist")?.optString("name"), a) && sameTitle(it.optString("title"), title) }
+            }
+            val value = track?.optDouble("bpm", 0.0)?.toInt() ?: 0
+            if (value in 40..300) return value
+        }
+        return null
+    }
+
     private fun deezer(title: String, artist: String, album: String): ByteArray? {
         for (a in artists(artist)) {
             val rows = json("https://api.deezer.com/search?limit=10&q=${enc("$a ${plain(title)}")}").optJSONArray("data").rows()

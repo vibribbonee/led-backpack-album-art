@@ -17,6 +17,7 @@ import android.text.format.DateFormat
 import android.util.Log
 import dev.vibribbonee.backpackart.ble.BackpackException
 import dev.vibribbonee.backpackart.ble.BackpackLink
+import dev.vibribbonee.backpackart.art.OnlineArt
 import dev.vibribbonee.backpackart.ble.LinkState
 import dev.vibribbonee.backpackart.ble.MatrixLink
 import dev.vibribbonee.backpackart.image.Faces
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -110,6 +112,7 @@ class BackpackService : Service() {
             scope.launch { manageCast() }
             scope.launch { manageBrightness() }
             scope.launch { endCountdown() }
+            scope.launch { manageTempo() }
             scope.launch { BatteryTracker.get(this@BackpackService).run(_status) }
             // Left behind when the app stopped while showing a long one. Not if one was chosen just now.
             if (_pinned.value == null) director.dropSaved(Director.PINNED)
@@ -272,6 +275,20 @@ class BackpackService : Service() {
     private val dayLevel = MutableStateFlow<Int?>(null)
     /** Goes up when an alarm says the brightness is due, as [delay] stands still while the phone sleeps. */
     private val due = MutableStateFlow(0)
+
+    /**
+     * Keeps [Tempo] on the current song's beat, for the Beat light effect. Looks the tempo up online, so only when
+     * online covers are allowed; nothing extra is sent (just title and artist, as the cover lookup already sends).
+     */
+    private suspend fun manageTempo() {
+        combine(Songs.track, store.flow) { t, s -> t?.takeIf { it.playing && s.findMissing }?.let { Triple(it.title, it.artist, it.album) } to s.lastFmKey }
+            .distinctUntilChanged().collectLatest { (song, key) ->
+                if (song == null) { dev.vibribbonee.backpackart.play.Tempo.clear(); return@collectLatest }
+                val (title, artist, album) = song
+                val bpm = withContext(Dispatchers.IO) { runCatching { OnlineArt(key).bpm(title, artist, album) }.getOrNull() }
+                dev.vibribbonee.backpackart.play.Tempo.set(bpm ?: 0, android.os.SystemClock.elapsedRealtime())
+            }
+    }
 
     private suspend fun manageBrightness() {
         val ready = link.state.map { (it as? LinkState.Ready)?.brightness }.distinctUntilChanged()

@@ -48,6 +48,7 @@ internal fun Effect?.title() = tr(when (this) {
     Effect.SAND -> R.string.effect_sand
     Effect.LAVA_LAMP -> R.string.effect_lava
     Effect.LIQUID -> R.string.effect_liquid
+    Effect.BEAT -> R.string.effect_beat
     null -> R.string.pattern_life
 })
 
@@ -120,5 +121,5 @@ internal fun LiveLight(canShow: Boolean, colours: @Composable (Int, (Int) -> Uni
     }
     // The liquid follows the phone while this page is open.
     if (running && effect?.tilts == true && live?.game == LiveGames.EFFECT) { Sensing(Sensor.TYPE_GRAVITY); Sensing(Sensor.TYPE_LINEAR_ACCELERATION) }
-    Hint(tr(when (effect) { null -> R.string.life_live_hint; Effect.LIQUID -> R.string.effect_liquid_hint; else -> R.string.effects_live_hint }))
+    Hint(tr(when (effect) { null -> R.string.life_live_hint; Effect.LIQUID -> R.string.effect_liquid_hint; Effect.BEAT -> R.string.effect_beat_hint; else -> R.string.effects_live_hint }))
 }
