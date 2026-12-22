@@ -197,19 +197,29 @@ private fun LibraryTool(s: Settings, status: Status, canShow: Boolean, size: Pai
             }, Modifier.weight(1f), enabled = canShow && status.progress == null) { Text(tr(R.string.save_all_in_turn, picked.size)) }
             OutlinedButton({ picked = emptyList() }) { Text(tr(R.string.cancel)) }
         }
-        // Two side by side, or up to four in quarters: one new picture in the library.
+        // Several pictures made into one, in a layout you pick: side by side, stacked, strips, or one big.
         val scope = rememberCoroutineScope()
-        if (picked.size in 2..4) OutlinedButton({
-            val chosen = picked; picked = emptyList()
-            scope.launch {
-                val made = withContext(Dispatchers.Default) {
-                    val cells = dev.vibribbonee.backpackart.image.Zones.cells(chosen.size, size.first, size.second)
-                    val parts = chosen.mapIndexedNotNull { i, f -> library.read(f, cells[i][2], cells[i][3]) }
-                    parts.takeIf { it.size == chosen.size }?.let { dev.vibribbonee.backpackart.image.Zones.grid(it, size.first, size.second) }
+        if (picked.size in 2..4) {
+            val layouts = dev.vibribbonee.backpackart.image.Zones.Layout.forCount(picked.size)
+            var layout by remember(picked.size) { mutableStateOf(layouts.first()) }
+            if (layout !in layouts) layout = layouts.first()
+            val combined by produceState<PanelPicture?>(null, picked, layout) {
+                value = withContext(Dispatchers.Default) {
+                    val cells = dev.vibribbonee.backpackart.image.Zones.cells(picked.size, size.first, size.second, layout)
+                    val parts = picked.mapIndexedNotNull { i, f -> library.read(f, cells[i][2], cells[i][3]) }
+                    parts.takeIf { it.size == picked.size }?.let { dev.vibribbonee.backpackart.image.Zones.grid(it, size.first, size.second, layout) }
                 }
-                if (made != null) { library.add(made); file = library.files.value.firstOrNull { it !in favourites } }
             }
-        }, Modifier.fillMaxWidth()) { Text(tr(R.string.put_together, picked.size)) }
+            if (layouts.size > 1) Chips(layouts, layout, { it.title() }) { layout = it }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(72.dp)) { PanelPreview(combined) }
+                Button({
+                    val made = combined ?: return@Button
+                    picked = emptyList()
+                    scope.launch { library.add(made); file = library.files.value.firstOrNull { it !in favourites } }
+                }, Modifier.weight(1f), enabled = combined != null) { Text(tr(R.string.put_together, picked.size)) }
+            }
+        }
         if (mine != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val fav = mine in favourites
             FilterChip(fav, { library.favourite(mine, !fav) }, { Text(tr(R.string.favourite)) }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Star, null, Modifier.size(18.dp)) })

@@ -31,15 +31,51 @@ object Zones {
             }
         }
 
-    /** Where each of up to four pictures goes in [grid]: two side by side, three or four in quarters. */
-    fun cells(count: Int, width: Int, height: Int): List<IntArray> =
-        if (count <= 2) listOf(intArrayOf(0, 0, width / 2, height), intArrayOf(width / 2, 0, width - width / 2, height)).take(count.coerceAtLeast(1))
-        else listOf(intArrayOf(0, 0, width / 2, height / 2), intArrayOf(width / 2, 0, width - width / 2, height / 2),
-            intArrayOf(0, height / 2, width / 2, height - height / 2), intArrayOf(width / 2, height / 2, width - width / 2, height - height / 2)).take(count)
+    /** The ways up to four pictures can be laid out together. [fits] says for how many pictures it makes sense. */
+    enum class Layout(val fits: IntRange) {
+        /** Two side by side, three or four in quarters. The old default. */
+        AUTO(2..4),
+        /** Stacked top to bottom. */
+        ROWS(2..4),
+        /** Side by side in strips. */
+        COLUMNS(2..4),
+        /** One tall on the left, the rest stacked on the right. */
+        BIG_LEFT(3..3);
+
+        fun title() = dev.vibribbonee.backpackart.tr(when (this) {
+            AUTO -> dev.vibribbonee.backpackart.R.string.layout_auto
+            ROWS -> dev.vibribbonee.backpackart.R.string.layout_rows
+            COLUMNS -> dev.vibribbonee.backpackart.R.string.layout_columns
+            BIG_LEFT -> dev.vibribbonee.backpackart.R.string.layout_big_left
+        })
+
+        companion object { fun forCount(count: Int) = entries.filter { count in it.fits } }
+    }
+
+    /** Where each of up to four pictures goes in [grid], in the chosen [layout]. */
+    fun cells(count: Int, width: Int, height: Int, layout: Layout = Layout.AUTO): List<IntArray> {
+        val n = count.coerceIn(1, 4)
+        // Evenly split rectangles cut from [whole] along one axis.
+        fun strips(vertical: Boolean): List<IntArray> = (0 until n).map { i ->
+            if (vertical) intArrayOf(0, i * height / n, width, (i + 1) * height / n - i * height / n)
+            else intArrayOf(i * width / n, 0, (i + 1) * width / n - i * width / n, height)
+        }
+        return when {
+            layout == Layout.ROWS -> strips(vertical = true)
+            layout == Layout.COLUMNS -> strips(vertical = false)
+            layout == Layout.BIG_LEFT && n == 3 -> listOf(
+                intArrayOf(0, 0, width / 2, height),
+                intArrayOf(width / 2, 0, width - width / 2, height / 2),
+                intArrayOf(width / 2, height / 2, width - width / 2, height - height / 2))
+            n <= 2 -> listOf(intArrayOf(0, 0, width / 2, height), intArrayOf(width / 2, 0, width - width / 2, height)).take(n)
+            else -> listOf(intArrayOf(0, 0, width / 2, height / 2), intArrayOf(width / 2, 0, width - width / 2, height / 2),
+                intArrayOf(0, height / 2, width / 2, height - height / 2), intArrayOf(width / 2, height / 2, width - width / 2, height - height / 2)).take(n)
+        }
+    }
 
     /** [parts] made to [cells]' sizes, each moving in its own time, as one picture. */
-    fun grid(parts: List<PanelPicture>, width: Int, height: Int): PanelPicture {
-        val at = cells(parts.size, width, height)
+    fun grid(parts: List<PanelPicture>, width: Int, height: Int, layout: Layout = Layout.AUTO): PanelPicture {
+        val at = cells(parts.size, width, height, layout)
         return mergeAll(parts, width, height) { frames ->
             val px = IntArray(width * height)
             frames.forEachIndexed { i, f ->
