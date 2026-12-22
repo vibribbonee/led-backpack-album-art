@@ -144,11 +144,24 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
             TextButton({ saveFile.launch("backpack-password.txt") }) { Text(tr(R.string.password_to_file)) }
         }
     }
+    var contact by remember { mutableStateOf("") }
+    var withLoy by remember { mutableStateOf(false) }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text(tr(R.string.set_password_2, typed)) },
-        text = { Text(tr(R.string.write_it_down_there_is_no_known_way_to_r)) },
-        confirmButton = { TextButton({ confirm = false; BackpackService.perform(Action.SetPassword(typed)); typed = ""; changing = false }) { Text(tr(R.string.set_password)) } },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr(if (s.loyGuest.isNotEmpty() && contact.isNotBlank()) R.string.password_loy_back else R.string.write_it_down_there_is_no_known_way_to_r))
+                // Kept with LOY, as LOY SPACE does, it can be got back with the same phone or email.
+                if (s.loyGuest.isNotEmpty() && s.name != null) {
+                    OutlinedTextField(contact, { contact = it.trim().take(60) }, singleLine = true, label = { Text(tr(R.string.password_loy_contact)) })
+                    Hint(tr(R.string.password_loy_open))
+                } else if (s.name != null) {
+                    if (!withLoy) TextButton({ withLoy = true }) { Text(tr(R.string.password_loy_keep)) } else LoyConsent(store)
+                }
+            }
+        },
+        confirmButton = { TextButton({ confirm = false; BackpackService.perform(Action.SetPassword(typed, contact.takeIf { s.loyGuest.isNotEmpty() && it.isNotBlank() })); typed = ""; changing = false }) { Text(tr(R.string.set_password)) } },
         dismissButton = { TextButton({ confirm = false }) { Text(tr(R.string.cancel)) } },
     )
 }

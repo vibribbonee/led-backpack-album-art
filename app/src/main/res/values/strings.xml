@@ -808,7 +808,7 @@
     <string name="online_all_off">Each is off until you turn it on.</string>
     <string name="online_keys">Your keys</string>
     <string name="loy_on">On, as a guest.</string>
-    <string name="loy_used_for">Used by picture search and Saved → Get pictures from LOY.</string>
+    <string name="loy_used_for">Used by picture search, password recovery and Saved → Get pictures from LOY.</string>
     <string name="backpack_page_offline">Connect to change these.</string>
     <string name="effect_beat">Beat</string>
     <string name="effect_heart">Heart</string>
@@ -824,7 +824,15 @@
     <string name="layout_columns">Columns</string>
     <string name="layout_big_left">One big</string>
     <string name="password_recover_loy">Forgot it? Recover from LOY</string>
-    <string name="password_recover_hint">If the password was set in LOY SPACE with a phone or email, enter the same one.</string>
+    <string name="loy_keep_pictures">Keep saved pictures with LOY</string>
+    <string name="loy_keep_pictures_hint">Other phones get them with Get pictures from LOY. LOY\'s server isn\'t private.</string>
+    <string name="password_loy_keep">Keep it with LOY too</string>
+    <string name="password_loy_contact">Phone or email, to get it back (optional)</string>
+    <string name="password_loy_open">LOY\'s server isn\'t private: others could read it.</string>
+    <string name="password_loy_back">Kept with LOY: get it back with that phone or email.</string>
+    <string name="password_kept_loy">Password set and kept with LOY.</string>
+    <string name="password_not_kept_loy">Password set. LOY did not take it.</string>
+    <string name="password_recover_hint">If it was kept with LOY (here or in LOY SPACE), enter the same phone or email.</string>
     <string name="password_recover_contact">Phone or email</string>
     <string name="password_recover_get">Recover</string>
     <string name="password_recover_busy">Checking…</string>

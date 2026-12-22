@@ -143,7 +143,13 @@ internal fun Programs(s: Settings, status: Status) {
  */
 @Composable
 private fun LoyPictures(s: Settings, all: List<Program>, ready: LinkState.Ready, backpack: String, copies: ProgramStore, said: (String) -> Unit) {
-    val others = all.filter { it.kind == Program.Kind.OTHER_APP }
+    // Those from LOY SPACE, and this app's own this phone has no copy of (saved from another phone, or before a reinstall).
+    val changes by copies.changes.collectAsState()
+    val others by produceState(emptyList<Program>(), all, changes) {
+        value = withContext(Dispatchers.IO) {
+            all.filter { it.kind == Program.Kind.OTHER_APP || (it.kind == Program.Kind.SAVED && copies.read(backpack, it.key, ready.width, ready.height) == null) }
+        }
+    }
     if (others.isEmpty()) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

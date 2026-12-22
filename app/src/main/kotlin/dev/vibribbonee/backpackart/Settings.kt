@@ -55,6 +55,10 @@ data class Settings(
     /** The watch or strap the Heart light follows, and its name. */
     val heartWatch: String? = null,
     val heartWatchName: String = "",
+    /** The password is kept on LOY's server too, so a new one (or none) is passed on there. */
+    val loyKeepsPassword: Boolean = false,
+    /** Pictures saved on the backpack also go to LOY's server, so other phones can get them back ([art.LoyLibrary.keepProgram]). */
+    val loyKeepsPictures: Boolean = false,
     /** How many pictures this app has written to the backpack's storage, to keep an eye on its wear. */
     val storageWrites: Int = 0,
     /** Go dark when nothing is playing, instead of showing the default picture. */
@@ -162,6 +166,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             hotNear = prefs.getInt("hotNear", -45), hotRange = prefs.getInt("hotRange", 35), hotSteady = prefs.getFloat("hotSteady", 0.3f),
             safetyNet = prefs.getBoolean("safetyNet", d.safetyNet), playGroups = prefs.getString("playGroups", "").orEmpty(), beatOffsetMs = prefs.getInt("beatOffsetMs", 0),
             heartWatch = prefs.getString("heartWatch", null), heartWatchName = prefs.getString("heartWatchName", "").orEmpty(),
+            loyKeepsPassword = prefs.getBoolean("loyKeepsPassword", false), loyKeepsPictures = prefs.getBoolean("loyKeepsPictures", false),
             storageWrites = prefs.getInt("storageWrites", 0),
             blankWhenIdle = prefs.getBoolean("blankWhenIdle", d.blankWhenIdle),
             defaultSlot = prefs.getInt("defaultSlot", 0).takeIf { it > 0 },
@@ -208,7 +213,7 @@ class SettingsStore private constructor(context: Context) : Memory {
             putBoolean("findMissing", s.findMissing); putBoolean("findAnimated", s.findAnimated)
             putString("lastFmKey", s.lastFmKey); putString("giphyKey", s.giphyKey); putString("klipyKey", s.klipyKey); putBoolean("pictureSearch", s.pictureSearch); putString("loyGuest", s.loyGuest); putBoolean("spareStorage", s.spareStorage); putInt("playSeconds", s.playSeconds); putBoolean("phoneHowTo", s.phoneHowTo); putInt("hotNear", s.hotNear); putInt("hotRange", s.hotRange); putFloat("hotSteady", s.hotSteady); putInt("storageWrites", s.storageWrites); putInt("defaultSlot", s.defaultSlot ?: 0)
             putString("normalPlayback", s.normalPlayback); putInt("slotOnShow", s.slotOnShow)
-            putString("coverSlots", s.coverSlots.joinToString(",")); putBoolean("safetyNet", s.safetyNet); putString("playGroups", s.playGroups); putInt("beatOffsetMs", s.beatOffsetMs); putString("heartWatch", s.heartWatch); putString("heartWatchName", s.heartWatchName)
+            putString("coverSlots", s.coverSlots.joinToString(",")); putBoolean("safetyNet", s.safetyNet); putString("playGroups", s.playGroups); putInt("beatOffsetMs", s.beatOffsetMs); putString("heartWatch", s.heartWatch); putString("heartWatchName", s.heartWatchName); putBoolean("loyKeepsPassword", s.loyKeepsPassword); putBoolean("loyKeepsPictures", s.loyKeepsPictures)
             putStringSet("seenApps", s.seenApps); putStringSet("flashApps", s.flashApps); putStringSet("ignoredApps", s.ignoredApps)
             putBoolean("nearby", s.nearby); putBoolean("cast", s.cast); putBoolean("autoContrast", s.autoContrast)
             putBoolean("clockWhenIdle", s.clockWhenIdle); putInt("clockColour", s.clockColour); putBoolean("clockDate", s.clockDate)

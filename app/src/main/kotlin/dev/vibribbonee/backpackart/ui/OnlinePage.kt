@@ -27,6 +27,7 @@ internal fun OnlinePage(s: Settings, status: Status, store: SettingsStore) {
     else {
         Text(tr(R.string.loy_on))
         Hint(tr(R.string.loy_used_for))
+        Toggle(tr(R.string.loy_keep_pictures), tr(R.string.loy_keep_pictures_hint), s.loyKeepsPictures) { on -> store.update { it.copy(loyKeepsPictures = on) } }
         OutlinedButton({ store.update { it.copy(loyGuest = "") }; Searched.reset(); Searched.loy = null }, Modifier.fillMaxWidth()) { Text(tr(R.string.search_loy_stop)) }
     }
     if (s.klipyKey.isNotBlank() || s.giphyKey.isNotBlank()) {

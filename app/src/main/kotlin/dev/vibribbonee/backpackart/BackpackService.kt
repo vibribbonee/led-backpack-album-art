@@ -74,7 +74,7 @@ class BackpackService : Service() {
                 override suspend fun storedKeys() = link.storedKeys()
             },
             covers,
-            store, _status, keep = { key, p -> store.now.address?.let { programs.keep(it, key, p) } },
+            store, _status, keep = { key, p -> store.now.address?.let { programs.keep(it, key, p) }; toLoy(key, p) },
             hold = { if (store.now.safetyNet) Director.SAFETY_HOLD_S else Packets.LONGEST },
         ) { Log.i(TAG, it) }
     }
@@ -302,6 +302,30 @@ class BackpackService : Service() {
             }
     }
 
+    /** A picture just saved by hand goes to LOY too, when the user wants that. Quietly: a failure only leaves it off LOY. */
+    private fun toLoy(key: String, p: PanelPicture) {
+        val s = store.now
+        if (!s.loyKeepsPictures || s.loyGuest.isEmpty() || !director.savedByHand(key)) return
+        scope.launch(Dispatchers.IO) {
+            runCatching { dev.vibribbonee.backpackart.art.LoyLibrary(s.loyGuest).keepProgram(key, ProgramStore.file(p), p.width, p.height, p.animated) }
+                .onFailure { Log.i(TAG, "LOY did not keep a picture: ${it.message}") }
+        }
+    }
+
+    /**
+     * Keeps a just-set password on LOY's server with [contact], when asked and LOY is allowed. Without a contact, one
+     * kept there before is blanked, so LOY never hands back an old password.
+     */
+    private suspend fun tellLoy(password: String, contact: String?) {
+        val s = store.now
+        val name = s.name ?: return
+        if (s.loyGuest.isEmpty() || (contact.isNullOrBlank() && !s.loyKeepsPassword)) return
+        val keep = !contact.isNullOrBlank() && password.isNotEmpty()
+        val ok = withContext(Dispatchers.IO) { runCatching { dev.vibribbonee.backpackart.art.LoyLibrary.savePassword(name, if (keep) password else "", contact.orEmpty()) }.getOrDefault(false) }
+        if (ok) store.update { it.copy(loyKeepsPassword = keep) }
+        if (keep) _status.update { it.copy(message = tr(if (ok) R.string.password_kept_loy else R.string.password_not_kept_loy)) }
+    }
+
     /** The watch is followed while the Heart light shows on the backpack or its page is open, and only then. */
     private suspend fun manageHeart() {
         val heart = dev.vibribbonee.backpackart.play.Effect.HEART.ordinal
@@ -418,12 +442,14 @@ class BackpackService : Service() {
                     justSet = a.password
                     store.update { it.copy(password = a.password) }
                     _status.update { it.copy(message = tr(R.string.password_set)) }
+                    tellLoy(a.password, a.loyContact)
                 }
                 Action.RemovePassword -> {
                     link.request(Packets.removePassword())
                     justSet = ""
                     store.update { it.copy(password = "") }
                     _status.update { it.copy(message = tr(R.string.password_removed)) }
+                    tellLoy("", null)
                 }
             }
         } catch (e: CancellationException) {

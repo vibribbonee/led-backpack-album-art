@@ -39,4 +39,24 @@ class LoyRecoverTest {
         assertEquals(null, LoyLibrary.matchPassword(answer, "wrong@example.test"))
         assertEquals(null, LoyLibrary.matchPassword("""{"data":{}}""", "x"))
     }
+
+    /** What is kept comes back from LOY's answer (as its server wraps it) to the same contact only; blanked keeps none. */
+    @Test fun aKeptPasswordComesBack() {
+        fun answer(kept: String) = org.json.JSONObject().put("status", 1).put("data", org.json.JSONObject().put("device", "0000000001").put("type", 1).put("data", kept)).toString()
+        val kept = LoyLibrary.keptPassword("135790", " someone@example.test ")
+        assertEquals("135790", LoyLibrary.matchPassword(answer(kept), "someone@example.test"))
+        assertEquals(null, LoyLibrary.matchPassword(answer(kept), "other@example.test"))
+        assertEquals("{}", LoyLibrary.keptPassword("", "someone@example.test"))
+        assertEquals(null, LoyLibrary.matchPassword(answer("{}"), "someone@example.test"))
+    }
+
+    /** The upload is a browser's: each field, then the file with its name and type, between one boundary. */
+    @Test fun anUploadIsAFormWithTheFile() {
+        val (type, body) = PictureSearch.multipart(linkedMapOf("w" to "64", "name" to ""), "picture.gif", "image/gif", byteArrayOf(0x47, 0x49, 0x46))
+        val b = type.substringAfter("boundary=")
+        assertEquals(true, type.startsWith("multipart/form-data; boundary=") && b.length > 10)
+        assertEquals("--$b\r\nContent-Disposition: form-data; name=\"w\"\r\n\r\n64\r\n" +
+            "--$b\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\n\r\n" +
+            "--$b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"picture.gif\"\r\nContent-Type: image/gif\r\n\r\nGIF\r\n--$b--\r\n", String(body))
+    }
 }

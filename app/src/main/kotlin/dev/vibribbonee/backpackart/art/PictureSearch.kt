@@ -90,7 +90,24 @@ object PictureSearch {
 
     internal fun text(url: String) = String(get(url, MAX_ANSWER), Charsets.UTF_8)
 
-    internal fun get(start: String, limit: Int, form: String? = null): ByteArray {
+    /** POSTs [fields] and one [file] as a form with a file in it, as a browser uploads one. */
+    internal fun upload(url: String, fields: Map<String, String>, fileName: String, type: String, file: ByteArray, limit: Int = MAX_ANSWER): ByteArray {
+        val (contentType, body) = multipart(fields, fileName, type, file)
+        return get(url, limit, body = body, type = contentType)
+    }
+
+    internal fun multipart(fields: Map<String, String>, fileName: String, type: String, file: ByteArray): Pair<String, ByteArray> {
+        val b = "----bpa" + java.util.UUID.randomUUID().toString().replace("-", "")
+        val out = ByteArrayOutputStream()
+        fun w(s: String) = out.write(s.toByteArray())
+        for ((k, v) in fields) w("--$b\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n")
+        w("--$b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$fileName\"\r\nContent-Type: $type\r\n\r\n")
+        out.write(file)
+        w("\r\n--$b--\r\n")
+        return "multipart/form-data; boundary=$b" to out.toByteArray()
+    }
+
+    internal fun get(start: String, limit: Int, form: String? = null, body: ByteArray? = form?.toByteArray(), type: String = "application/x-www-form-urlencoded"): ByteArray {
         var url = URL(start)
         repeat(4) {
             if (url.protocol != "https") throw SearchException("Not a secure address")
@@ -99,10 +116,10 @@ object PictureSearch {
                 c.connectTimeout = 8000; c.readTimeout = 15000
                 c.instanceFollowRedirects = false
                 c.setRequestProperty("User-Agent", AGENT)
-                if (form != null) {
+                if (body != null) {
                     c.requestMethod = "POST"; c.doOutput = true
-                    c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-                    c.outputStream.use { it.write(form.toByteArray()) }
+                    c.setRequestProperty("Content-Type", type)
+                    c.outputStream.use { it.write(body) }
                 }
                 when (val status = c.responseCode) {
                     in 300..399 -> { url = URL(url, c.getHeaderField("Location") ?: throw SearchException("HTTP $status")); return@repeat }
@@ -180,6 +197,22 @@ class LoyLibrary(val guest: String) {
         return asked.chunked(20).flatMap { some -> parseProgramLog(call("query_pgm_log", mapOf("key" to some.joinToString(",")))).toList() }.toMap()
     }
 
+    /**
+     * Puts a picture saved on the backpack on LOY's server under its program [programKey], as LOY SPACE does when it
+     * saves one: the file goes up (`material_upload`), then its address is logged against the key (`pgm_log_add`).
+     * [programs] then finds it for any phone, this app's or LOY SPACE's. The file is LOY's to keep from then on.
+     */
+    fun keepProgram(programKey: String, file: ByteArray, width: Int, height: Int, gif: Boolean, again: Boolean = true) {
+        if (user.isEmpty()) login()
+        val fields = mapOf("userid" to user, "w" to "$width", "h" to "$height", "name" to "", "mark" to "", "resize" to "1", "nodb" to "1", "ts" to System.currentTimeMillis().toString())
+        val answer = JSONObject(String(PictureSearch.upload(BASE + "material_upload", fields + ("token" to sign(fields, key)),
+            if (gif) "picture.gif" else "picture.png", if (gif) "image/gif" else "image/png", file), Charsets.UTF_8))
+        if (answer.optInt("status") in 101..103 && again) { user = ""; return keepProgram(programKey, file, width, height, gif, false) }
+        val url = answer.optJSONObject("data")?.optString("url")?.takeIf { answer.optInt("status", -1) == 0 && it.startsWith("http") }
+            ?: throw SearchException("LOY's server did not take the picture (${answer.optInt("status", -1)})")
+        call("pgm_log_add", mapOf("url" to url, "key" to programKey, "data" to JSONObject().put("id_res", programKey).toString()))
+    }
+
     private fun login() {
         val pass = md5(guest)
         var o = JSONObject(post("login", mapOf("user" to guest, "pwd" to pass)))
@@ -212,6 +245,7 @@ class LoyLibrary(val guest: String) {
 
         /** Where LOY SPACE keeps a password against the contact set with it. Static key, no guest login. */
         private const val DEVICE_INFO = PUBLIC + "api/device/get_device_info"
+        private const val SAVE_DEVICE_INFO = PUBLIC + "api/device/save_device_info"
         private const val INFO_KEY = "REMOVED"
 
         /**
@@ -227,6 +261,22 @@ class LoyLibrary(val guest: String) {
             val form = "device=${PictureSearch.enc(device)}&type=1&ts=$ts&token=${md5(INFO_KEY + ts)}"
             return matchPassword(String(PictureSearch.get(DEVICE_INFO, 64 * 1024, form), Charsets.UTF_8), contact)
         }
+
+        /**
+         * Keeps [password] on LOY's server for the backpack named [bleName], with [contact] to get it back by, as LOY
+         * SPACE does when a password is set there: so [recoverPassword] (and LOY SPACE's own) can find it. An empty
+         * [password] blanks what was kept. True when LOY took it. Note LOY's server gives it to any signed request.
+         */
+        fun savePassword(bleName: String, password: String, contact: String): Boolean {
+            val device = deviceId(bleName) ?: return false
+            val ts = System.currentTimeMillis().toString()
+            val form = "device=${PictureSearch.enc(device)}&type=1&data=${PictureSearch.enc(keptPassword(password, contact))}&ts=$ts&token=${md5(INFO_KEY + ts)}"
+            return JSONObject(String(PictureSearch.get(SAVE_DEVICE_INFO, 64 * 1024, form), Charsets.UTF_8)).optInt("error", -1) == 0
+        }
+
+        /** What LOY SPACE stores: `{"pwd":…,"phone":…}`, or `{}` to blank it. */
+        internal fun keptPassword(password: String, contact: String) =
+            if (password.isEmpty()) "{}" else JSONObject().put("pwd", password).put("phone", contact.trim()).toString()
 
         /** The 10-digit id LOY addresses the backpack by: the digits after its name prefix ("YS", "TL"). */
         internal fun deviceId(bleName: String) = bleName.dropWhile { !it.isDigit() }.take(10).takeIf { it.length >= 6 }

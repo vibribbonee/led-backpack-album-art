@@ -53,7 +53,8 @@ sealed interface Action {
     class DeleteProgram(val number: Int) : Action
     /** Makes a saved program the one for when nothing is playing. */
     class UseProgram(val number: Int) : Action
-    class SetPassword(val password: String) : Action
+    /** With [loyContact], it is also kept on LOY's server to get back with that phone or email. */
+    class SetPassword(val password: String, val loyContact: String? = null) : Action
     data object RemovePassword : Action
     /** Only sent by the debug build. */
     class Raw(val commands: List<Packets.Command>) : Action

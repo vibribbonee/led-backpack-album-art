@@ -300,6 +300,9 @@ class Director(
         memory.update { it.copy(defaultSlot = slot, slotOnShow = slot - 1) }
     }
 
+    /** A picture saved with this app, not a cover or a normal one: what may go to LOY when the user wants. */
+    fun savedByHand(key: String) = key.startsWith((MARK + SAVED.toByte()).hex())
+
     suspend fun programs(): List<Program> = turn.withLock {
         storedKeys().toSortedMap().map { (number, key) ->
             Program(number, key = key.hex(), kind = when {
