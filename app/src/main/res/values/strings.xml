@@ -788,6 +788,7 @@
     <string name="text_place_above">Above</string>
     <string name="source_clip">Clip</string>
     <string name="no_camera_app">No camera app found.</string>
+    <string name="colour_from_camera">Colour from the camera</string>
     <string name="shades">Colours</string>
     <string name="shades_all">All</string>
     <string name="shades_green">4 greens</string>

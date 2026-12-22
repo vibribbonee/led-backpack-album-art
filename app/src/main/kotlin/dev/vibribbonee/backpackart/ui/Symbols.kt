@@ -63,8 +63,9 @@ internal val MakeTool.icon get() = with(Icons.Filled) {
     }
 }
 
-/** The drawing page's actions. */
-internal object DrawSymbols {
+/** The Make pages' small actions. */
+internal object ToolSymbols {
+    val CAMERA = Icons.Filled.PhotoCamera
     val UNDO = Icons.AutoMirrored.Filled.Undo
     val CLEAR = Icons.Filled.DeleteOutline
     val FILL = Icons.Filled.FormatColorFill

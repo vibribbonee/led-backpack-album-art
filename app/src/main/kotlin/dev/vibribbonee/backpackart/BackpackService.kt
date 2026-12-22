@@ -439,20 +439,31 @@ class BackpackService : Service() {
             // The backpack gets the newest frame whenever it is ready for one, skipping any it was too slow for:
             // the game, the phone's picture and taps keep their own pace however slow the link is.
             launch {
+                val diff = dev.vibribbonee.backpackart.play.LiveDiff
+                // What the backpack shows, as far as we know. Each burst carries only what fits in about a frame's
+                // time (`LiveBudget`); the rest of a big frame follows in the next bursts, part by part. Sending a
+                // whole colourful frame at once took seconds and froze the game on the backpack.
                 var before: IntArray? = null
                 var entered = false
                 var failed = 0
+                val budget = dev.vibribbonee.backpackart.play.LiveBudget()
                 _liveFrame.collect { frame ->
                     if (frame == null) return@collect
                     if (link.state.value !is LinkState.Ready) { entered = false; before = null; return@collect }
                     try {
                         if (!entered) { link.request(Packets.liveDrawing()); entered = true; before = null }
-                        val ok = link.burst(dev.vibribbonee.backpackart.play.LiveDiff.commands(before, frame))
-                        // After a slow burst, carry on from the last whole frame: starting the screen over is even
-                        // more to send, and could go round for ever. Only after a few in a row start afresh.
-                        // Part of a failed burst may have arrived: what it changed is not known, so it goes again.
-                        if (ok) { before = frame; failed = 0 } else if (++failed >= 3) { before = null; failed = 0 } else before = before?.let { dev.vibribbonee.backpackart.play.LiveDiff.unsure(it, frame) }
-                        if (!ok) delay(500) // let it catch up rather than pile more on
+                        val all = diff.pieces(before, diff.thin(frame, budget.levels))
+                        if (all.isEmpty()) return@collect
+                        val sent = diff.pick(all, budget.packets, budget.turn)
+                        val t = clock()
+                        val ok = link.burst(sent.map { it.command })
+                        budget.after(sent.size, clock() - t, ok, all.size)
+                        // Part of a failed burst may have arrived: its LEDs are not known, so they go again.
+                        // Only after a few failures in a row start the screen afresh.
+                        if (ok) { before = diff.applied(before, sent, frame.size); failed = 0 }
+                        else if (++failed >= 3) { before = null; failed = 0 }
+                        else before = before?.let { diff.unsure(it, sent) }
+                        if (!ok) delay(300) // let it catch up rather than pile more on
                     } catch (e: CancellationException) { throw e } catch (_: Exception) { entered = false; before = null }
                 }
             }

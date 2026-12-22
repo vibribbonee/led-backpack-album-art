@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -325,7 +326,7 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
         FilterChip(sideways, { sideways = !sideways }, { Text(tr(R.string.text_sideways)) })
     }
     Heading(tr(R.string.text_background))
-    Colours(if (moving < 0) background else null, BACKGROUNDS) { background = it; moving = -1 }
+    Colours(if (moving < 0) background else null, BACKGROUNDS, camera = false) { background = it; moving = -1 }
     // Moving backgrounds: the light effects that look good behind words.
     val behind = listOf(dev.vibribbonee.backpackart.play.Effect.FIRE, dev.vibribbonee.backpackart.play.Effect.PLASMA, dev.vibribbonee.backpackart.play.Effect.RAIN,
         dev.vibribbonee.backpackart.play.Effect.STARFIELD, dev.vibribbonee.backpackart.play.Effect.RIPPLES, dev.vibribbonee.backpackart.play.Effect.LAVA_LAMP)
@@ -432,11 +433,11 @@ private fun DrawTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     DrawPad(px, w, h, if (erase) 0 else colour, brush, mode, acrossX, acrossY, picked = { if (it != 0) colour = it; erase = it == 0; mode = DrawMode.PEN }) { change(it) }
     // Five icons fit one row on any phone; their names are read out and shown on a long press.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        DrawAction(DrawSymbols.UNDO, tr(R.string.undo), undo.isNotEmpty()) { set(undo.last()); undo = undo.dropLast(1) }
-        DrawAction(DrawSymbols.CLEAR, tr(R.string.clear), px.any { it != 0 }) { change(IntArray(w * h)) }
-        DrawAction(DrawSymbols.FILL, tr(R.string.fill_behind)) { change(IntArray(w * h) { if (px[it] == 0) colour else px[it] }) }
-        DrawAction(DrawSymbols.FLIP, tr(R.string.flip_across)) { change(flipped(px, w, h, true)) }
-        DrawAction(DrawSymbols.FLIP, tr(R.string.flip_down), turn = 90f) { change(flipped(px, w, h, false)) }
+        DrawAction(ToolSymbols.UNDO, tr(R.string.undo), undo.isNotEmpty()) { set(undo.last()); undo = undo.dropLast(1) }
+        DrawAction(ToolSymbols.CLEAR, tr(R.string.clear), px.any { it != 0 }) { change(IntArray(w * h)) }
+        DrawAction(ToolSymbols.FILL, tr(R.string.fill_behind)) { change(IntArray(w * h) { if (px[it] == 0) colour else px[it] }) }
+        DrawAction(ToolSymbols.FLIP, tr(R.string.flip_across)) { change(flipped(px, w, h, true)) }
+        DrawAction(ToolSymbols.FLIP, tr(R.string.flip_down), turn = 90f) { change(flipped(px, w, h, false)) }
     }
     // The pen next to the canvas; the button after it, the rarer choices last.
     Colours(if (erase) null else colour) { colour = it; erase = false }
@@ -653,17 +654,33 @@ private fun Side(name: String, score: Int, rgb: Int, set0: (Int) -> Unit, colour
 }
 
 @Composable
-internal fun Colours(chosen: Int?, all: List<Pair<String, Int>> = COLOURS, choose: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-    for ((name, rgb) in all) Box(
-        Modifier.size(36.dp).clip(CircleShape)
-            .border(3.dp, if (rgb == chosen) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
-            .selectable(rgb == chosen) { choose(rgb) }.semantics { contentDescription = name }.padding(6.dp)
-            .background(Color(0xFF000000 or rgb.toLong()), CircleShape)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-    )
+internal fun Colours(chosen: Int?, all: List<Pair<String, Int>> = COLOURS, camera: Boolean = true, choose: (Int) -> Unit) {
+    // The last one takes a quick photo and uses the colour in its middle, made as bright as an LED goes.
+    val snap = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { b -> b?.let { choose(dev.vibribbonee.backpackart.image.Rgb.vivid(middleColour(it))) } }
+    var noCamera by remember { mutableStateOf(false) }
+    val own = camera && chosen != null && all.none { it.second == chosen }
+    // Each swatch shares the width, so any phone fits the row without wrapping.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        for ((name, rgb) in all) Swatch(rgb, rgb == chosen, name) { choose(rgb) }
+        if (camera) Swatch(if (own) chosen else null, own, tr(R.string.colour_from_camera), camera = true) { noCamera = runCatching { snap.launch(null) }.isFailure }
+    }
+    if (noCamera) Hint(tr(R.string.no_camera_app))
 }
 
-/** A fortune ball, a coin or a die, straight onto the backpack. */
+/** One colour to pick; the [camera] one shows its icon over the colour it took, or over grey before. */
+@Composable
+private fun RowScope.Swatch(rgb: Int?, chosen: Boolean, name: String, camera: Boolean = false, pick: () -> Unit) = Box(
+    Modifier.weight(1f, fill = false).sizeIn(maxWidth = 40.dp, maxHeight = 40.dp).aspectRatio(1f).clip(CircleShape)
+        .border(3.dp, if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
+        .selectable(chosen, onClick = pick).semantics { contentDescription = name }.padding(5.dp)
+        .background(if (rgb != null) Color(0xFF000000 or rgb.toLong()) else MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+    contentAlignment = Alignment.Center,
+) {
+    if (camera) Icon(ToolSymbols.CAMERA, null, Modifier.fillMaxSize(0.6f),
+        tint = when { rgb == null -> MaterialTheme.colorScheme.onSurfaceVariant; Color(0xFF000000 or rgb.toLong()).luminance() > 0.5f -> Color.Black; else -> Color.White })
+}
+
 /** A QR code on the backpack: a link or any text, or a Wi-Fi login people can scan to join. */
 @Composable
 private fun QrTool(s: Settings, status: Status, canShow: Boolean, size: Pair<Int, Int>) {
