@@ -826,6 +826,9 @@
     <string name="password_recover_loy">Forgot it? Recover from LOY</string>
     <string name="loy_keep_pictures">Keep saved pictures with LOY</string>
     <string name="loy_keep_pictures_hint">Other phones get them with Get pictures from LOY. LOY\'s server isn\'t private.</string>
+    <string name="loy_key_needed">Needs LOY SPACE or LOY PLAY on this phone.</string>
+    <string name="loy_key_pick">Or pick LOY\'s APK file</string>
+    <string name="loy_key_wrong_file">That isn\'t LOY SPACE or LOY PLAY.</string>
     <string name="password_loy_keep">Keep it with LOY too</string>
     <string name="password_loy_contact">Phone or email, to get it back (optional)</string>
     <string name="password_loy_open">LOY\'s server isn\'t private: others could read it.</string>

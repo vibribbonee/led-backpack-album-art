@@ -154,8 +154,11 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
                 Text(tr(if (s.loyGuest.isNotEmpty() && contact.isNotBlank()) R.string.password_loy_back else R.string.write_it_down_there_is_no_known_way_to_r))
                 // Kept with LOY, as LOY SPACE does, it can be got back with the same phone or email.
                 if (s.loyGuest.isNotEmpty() && s.name != null) {
-                    OutlinedTextField(contact, { contact = it.trim().take(60) }, singleLine = true, label = { Text(tr(R.string.password_loy_contact)) })
-                    Hint(tr(R.string.password_loy_open))
+                    if (rememberLoyKey(s) == null) LoyKeyNeeded(store)
+                    else {
+                        OutlinedTextField(contact, { contact = it.trim().take(60) }, singleLine = true, label = { Text(tr(R.string.password_loy_contact)) })
+                        Hint(tr(R.string.password_loy_open))
+                    }
                 } else if (s.name != null) {
                     if (!withLoy) TextButton({ withLoy = true }) { Text(tr(R.string.password_loy_keep)) } else LoyConsent(store)
                 }
@@ -180,22 +183,26 @@ private fun LoyRecover(s: Settings, store: SettingsStore, found: (String) -> Uni
     var note by remember { mutableStateOf<String?>(null) }
     if (!asking) { TextButton({ asking = true }) { Text(tr(R.string.password_recover_loy)) }; return }
     if (s.loyGuest.isEmpty()) { LoyConsent(store); return }
+    val key = rememberLoyKey(s)
     AlertDialog(
         onDismissRequest = { if (!busy) asking = false },
         title = { Text(tr(R.string.password_recover_loy)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr(R.string.password_recover_hint))
-                OutlinedTextField(contact, { contact = it.trim().take(60) }, singleLine = true, label = { Text(tr(R.string.password_recover_contact)) })
+                if (key == null) LoyKeyNeeded(store)
+                else {
+                    Text(tr(R.string.password_recover_hint))
+                    OutlinedTextField(contact, { contact = it.trim().take(60) }, singleLine = true, label = { Text(tr(R.string.password_recover_contact)) })
+                }
                 note?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            TextButton(enabled = contact.isNotBlank() && !busy, onClick = {
+            TextButton(enabled = key != null && contact.isNotBlank() && !busy, onClick = {
                 busy = true; note = null
                 scope.launch {
                     val pwd = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching { dev.vibribbonee.backpackart.art.LoyLibrary.recoverPassword(s.name!!, contact) }.getOrNull()
+                        runCatching { dev.vibribbonee.backpackart.art.LoyLibrary.recoverPassword(s.name!!, contact, key!!) }.getOrNull()
                     }
                     busy = false
                     if (pwd != null) { found(pwd); asking = false } else note = tr(R.string.password_recover_none)
@@ -204,6 +211,32 @@ private fun LoyRecover(s: Settings, store: SettingsStore, found: (String) -> Uni
         },
         dismissButton = { TextButton({ if (!busy) asking = false }) { Text(tr(R.string.cancel)) } },
     )
+}
+
+/** LOY's key, read from LOY's app on this phone the first time; null when there is none. Updates when one is picked. */
+@Composable
+private fun rememberLoyKey(s: Settings): String? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return produceState<String?>(null, s.loyKey) {
+        value = withContext(kotlinx.coroutines.Dispatchers.IO) { dev.vibribbonee.backpackart.art.LoyKey.known(context) }
+    }.value
+}
+
+/** Without LOY's app here: what is missing, and a way to pick LOY's install file instead. */
+@Composable
+private fun LoyKeyNeeded(store: SettingsStore) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var wrong by remember { mutableStateOf(false) }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val k = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(uri)!!.use(dev.vibribbonee.backpackart.art.LoyKey::fromApk) }.getOrNull() }
+            if (k != null) store.update { it.copy(loyKey = k) } else wrong = true
+        }
+    }
+    Text(tr(R.string.loy_key_needed))
+    if (wrong) Text(tr(R.string.loy_key_wrong_file), color = MaterialTheme.colorScheme.error)
+    TextButton({ pick.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*")) }) { Text(tr(R.string.loy_key_pick)) }
 }
 
 @Composable

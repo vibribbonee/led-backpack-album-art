@@ -243,10 +243,9 @@ class LoyLibrary(val guest: String) {
         const val PRIVACY = "https://app.popled.cn/loy/privacy/en-US/index.html"
         private const val PUBLIC = "https://store-cdn.popled.cn/"
 
-        /** Where LOY SPACE keeps a password against the contact set with it. Static key, no guest login. */
+        /** Where LOY SPACE keeps a password against the contact set with it. Signed with LOY's fixed key ([LoyKey]), no guest login. */
         private const val DEVICE_INFO = PUBLIC + "api/device/get_device_info"
         private const val SAVE_DEVICE_INFO = PUBLIC + "api/device/save_device_info"
-        private const val INFO_KEY = "REMOVED"
 
         /**
          * The Bluetooth password LOY SPACE saved for the backpack named [bleName] (e.g. "YS1234567890"), but only to
@@ -254,11 +253,11 @@ class LoyLibrary(val guest: String) {
          * the contact does not match. This is LOY SPACE's own "retrieve password": the server hands back the stored
          * phone and password to any signed request for the id, and the match is checked here, exactly as LOY SPACE does.
          */
-        fun recoverPassword(bleName: String, contact: String): String? {
+        fun recoverPassword(bleName: String, contact: String, loyKey: String): String? {
             val device = deviceId(bleName) ?: return null
             if (contact.isBlank()) return null
             val ts = System.currentTimeMillis().toString()
-            val form = "device=${PictureSearch.enc(device)}&type=1&ts=$ts&token=${md5(INFO_KEY + ts)}"
+            val form = "device=${PictureSearch.enc(device)}&type=1&ts=$ts&token=${md5(loyKey + ts)}"
             return matchPassword(String(PictureSearch.get(DEVICE_INFO, 64 * 1024, form), Charsets.UTF_8), contact)
         }
 
@@ -267,10 +266,10 @@ class LoyLibrary(val guest: String) {
          * SPACE does when a password is set there: so [recoverPassword] (and LOY SPACE's own) can find it. An empty
          * [password] blanks what was kept. True when LOY took it. Note LOY's server gives it to any signed request.
          */
-        fun savePassword(bleName: String, password: String, contact: String): Boolean {
+        fun savePassword(bleName: String, password: String, contact: String, loyKey: String): Boolean {
             val device = deviceId(bleName) ?: return false
             val ts = System.currentTimeMillis().toString()
-            val form = "device=${PictureSearch.enc(device)}&type=1&data=${PictureSearch.enc(keptPassword(password, contact))}&ts=$ts&token=${md5(INFO_KEY + ts)}"
+            val form = "device=${PictureSearch.enc(device)}&type=1&data=${PictureSearch.enc(keptPassword(password, contact))}&ts=$ts&token=${md5(loyKey + ts)}"
             return JSONObject(String(PictureSearch.get(SAVE_DEVICE_INFO, 64 * 1024, form), Charsets.UTF_8)).optInt("error", -1) == 0
         }
 

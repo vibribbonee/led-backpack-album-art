@@ -7,19 +7,26 @@ import org.junit.Test
 
 /**
  * Against LOY's real server, only when asked (`LOY_LIVE=1`), with made-up ids: a kept password comes back, and a kept
- * picture is found again by its key, byte for byte.
+ * picture is found again by its key, byte for byte. LOY's key is read from a LOY install file given as `LOY_APK`.
  */
 class LoyLiveTest {
     private val live = System.getenv("LOY_LIVE") == "1"
+    private val key by lazy { System.getenv("LOY_APK")?.let { java.io.File(it).inputStream().use(LoyKey::fromApk) } }
+
+    @Test fun theKeyIsReadFromLoysApp() {
+        assumeTrue(live && System.getenv("LOY_APK") != null)
+        assertTrue(key != null)
+    }
 
     @Test fun aPasswordKeptIsGotBack() {
-        assumeTrue(live)
+        assumeTrue(live && key != null)
+        val k = key!!
         val name = "YS0000004243"
-        assertTrue(LoyLibrary.savePassword(name, "864202", "nobody@example.test"))
-        assertEquals("864202", LoyLibrary.recoverPassword(name, "nobody@example.test"))
-        assertEquals(null, LoyLibrary.recoverPassword(name, "else@example.test"))
-        assertTrue(LoyLibrary.savePassword(name, "", ""))
-        assertEquals(null, LoyLibrary.recoverPassword(name, "nobody@example.test"))
+        assertTrue(LoyLibrary.savePassword(name, "864202", "nobody@example.test", k))
+        assertEquals("864202", LoyLibrary.recoverPassword(name, "nobody@example.test", k))
+        assertEquals(null, LoyLibrary.recoverPassword(name, "else@example.test", k))
+        assertTrue(LoyLibrary.savePassword(name, "", "", k))
+        assertEquals(null, LoyLibrary.recoverPassword(name, "nobody@example.test", k))
     }
 
     @Test fun aPictureKeptIsFoundByItsKey() {

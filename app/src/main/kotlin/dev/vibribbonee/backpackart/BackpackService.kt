@@ -321,7 +321,10 @@ class BackpackService : Service() {
         val name = s.name ?: return
         if (s.loyGuest.isEmpty() || (contact.isNullOrBlank() && !s.loyKeepsPassword)) return
         val keep = !contact.isNullOrBlank() && password.isNotEmpty()
-        val ok = withContext(Dispatchers.IO) { runCatching { dev.vibribbonee.backpackart.art.LoyLibrary.savePassword(name, if (keep) password else "", contact.orEmpty()) }.getOrDefault(false) }
+        val ok = withContext(Dispatchers.IO) {
+            val key = dev.vibribbonee.backpackart.art.LoyKey.known(this@BackpackService) ?: return@withContext false
+            runCatching { dev.vibribbonee.backpackart.art.LoyLibrary.savePassword(name, if (keep) password else "", contact.orEmpty(), key) }.getOrDefault(false)
+        }
         if (ok) store.update { it.copy(loyKeepsPassword = keep) }
         if (keep) _status.update { it.copy(message = tr(if (ok) R.string.password_kept_loy else R.string.password_not_kept_loy)) }
     }

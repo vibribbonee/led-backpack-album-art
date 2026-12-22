@@ -23,6 +23,9 @@
     <queries>
         <package android:name="com.google.android.as" />
         <package android:name="com.google.android.apps.pixel.nowplaying" />
+        <!-- LOY SPACE and LOY PLAY: LOY's key for password keeping is read from their install files. -->
+        <package android:name="com.yskd.loywf" />
+        <package android:name="com.yskj.loy" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
