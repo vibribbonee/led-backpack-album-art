@@ -109,7 +109,7 @@ object PartyGuest {
         leave()
         stopLooking()
         _state.value = State.JOINING
-        val s = CoroutineScope(SupervisorJob() + Dispatchers.IO); scope = s
+        val s = CoroutineScope(SupervisorJob() + Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.w("BackpackArt", "Background work failed", e) }); scope = s
         s.launch {
             try {
                 val c = Socket().apply { tcpNoDelay = true; connect(InetSocketAddress(address, port), 4000) }

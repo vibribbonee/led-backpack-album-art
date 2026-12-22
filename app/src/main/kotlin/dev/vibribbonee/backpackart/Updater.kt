@@ -35,7 +35,7 @@ data class UpdateStatus(val newer: Release? = null, val checking: Boolean = fals
  */
 class Updater private constructor(private val context: Context) {
     private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.w("BackpackArt", "Background work failed", e) })
     private val _status = MutableStateFlow(UpdateStatus())
     val status: StateFlow<UpdateStatus> = _status
     private val _automatic = MutableStateFlow(prefs.getBoolean("automatic", true))

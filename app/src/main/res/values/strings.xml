@@ -29,7 +29,7 @@
     <string name="crisper_edges_faces_and_text">Crisper edges, faces and text.</string>
     <string name="keeps_hard_edges_best_for_pixel_art">Keeps hard edges. Best for pixel art.</string>
     <string name="auto_contrast">Auto contrast</string>
-    <string name="brightens_dull_covers_so_they_stand_out">Brightens dull covers so they stand out more</string>
+    <string name="brightens_dull_covers_so_they_stand_out">Brightens dull covers.</string>
     <string name="contrast">Contrast</string>
     <string name="higher_makes_colours_deeper_lower_makes">Higher: deeper colours. Lower: paler.</string>
     <string name="an_impression_the_real_leds_are_brighter">An impression. The real LEDs are brighter.</string>
@@ -65,7 +65,6 @@
     <string name="show">Show</string>
     <string name="unlock">Unlock</string>
     <string name="set_password">Set password</string>
-    <string name="remove_password">Remove password</string>
     <string name="hide_password">Hide password</string>
     <string name="show_password">Show password</string>
     <string name="set_password_2">Set password %1$s?</string>
@@ -154,15 +153,13 @@
     <string name="showing_the_time">Showing the time</string>
     <string name="nothing_sent_yet">Nothing sent yet</string>
     <string name="drawing_area">Drawing area</string>
-    <string name="where_should_your_album_art_go">Where should your album art go?</string>
+    <string name="where_should_your_album_art_go">Connect your display</string>
     <string name="use_your_backpack">Use your backpack</string>
     <string name="choose_an_led_panel">Choose an LED panel</string>
     <string name="use_your_led_panel">Use your LED panel</string>
     <string name="show_album_art">Show album art</string>
     <string name="turn_the_screen_on">Turn the screen on</string>
     <string name="back_to_album_art">Back to album art</string>
-    <string name="on_show_now">On show now</string>
-    <string name="text_emoji_pictures_light_a_clock_and_mo">Text, emoji, pictures, light, a clock and more</string>
     <string name="play_a_song_to_choose_one">Play a song to choose one</string>
     <string name="in_use_for">In use for %1$s</string>
     <string name="choose_one_for">Choose one for %1$s</string>
@@ -173,7 +170,6 @@
     <string name="display">Display</string>
     <string name="none_chosen_yet">None chosen yet</string>
     <string name="on_time_points">On, %1$s time points</string>
-    <string name="see_show_and_delete_pictures">See, show and delete pictures</string>
     <string name="clock">Clock</string>
     <string name="dark_screen">Dark screen</string>
     <string name="your_own_picture">Your own picture</string>
@@ -187,7 +183,7 @@
     <string name="backpack_connected">Backpack connected</string>
     <string name="its_screen_is_off">Its screen is off</string>
     <string name="looking_for_the_backpack">Looking for the backpack</string>
-    <string name="turn_it_on_and_close_loy_space_only_one">Turn it on and close LOY SPACE.</string>
+    <string name="turn_it_on_and_close_loy_space_only_one">Turn it on. Close LOY SPACE and LOY PLAY.</string>
     <string name="turn_it_on_to_reach_your_backpack">Turn it on to reach your backpack.</string>
     <string name="backpack_locked">Backpack locked</string>
     <string name="enter_its_password_below">Enter its password below.</string>
@@ -227,7 +223,6 @@
     <string name="the_backpack_stays_on_and_lights_up_with">Stays on; lights up with the next song.</string>
     <string name="your_own_picture_saved_on_the_backpack_p">Your picture (program %1$s).</string>
     <string name="whatever_the_backpack_normally_shows">The backpack\'s own picture.</string>
-    <string name="pick_image_gif_or_video">Pick image, GIF or video</string>
     <string name="save_on_the_backpack">Save on the backpack?</string>
     <string name="save">Save</string>
     <string name="getting_the_picture">Getting the picture…</string>
@@ -281,7 +276,7 @@
     <string name="green">Green</string>
     <string name="blue">Blue</string>
     <string name="pink">Pink</string>
-    <string name="connect_your_backpack_or_led_panel_to_sh">Connect a backpack or LED panel first.</string>
+    <string name="connect_your_backpack_or_led_panel_to_sh">No backpack or panel connected.</string>
     <string name="on_show">On show</string>
     <string name="show_now">Show now</string>
     <string name="save_on_the_backpack_2">Save on the backpack</string>
@@ -294,7 +289,6 @@
     <string name="or_type_any_emoji">Or type any emoji</string>
     <string name="it_moves_by_itself_and_does_not_follow_t">Moves by itself, not to the music.</string>
     <string name="text">Text</string>
-    <string name="pick_another_one">Pick another one</string>
     <string name="moving_pictures_can_take_a_while_to_send">Moving pictures are slow to send.</string>
     <string name="clear">Clear</string>
     <string name="fill_behind">Fill behind</string>
@@ -302,7 +296,7 @@
     <string name="eraser">Eraser</string>
     <string name="follows_your_drawing">Follows your drawing</string>
     <string name="show_the_date">Show the date</string>
-    <string name="your_phone_sends_the_time_every_minute_w">Sent every minute; uses a little battery.</string>
+    <string name="your_phone_sends_the_time_every_minute_w">Sent each minute.</string>
     <string name="the_backpack_counts_by_itself_a_lost_con">Counts on the backpack.</string>
     <string name="these_run_on_the_backpack_so_they_need_o">Needs a backpack.</string>
     <string name="countdown">Countdown</string>
@@ -319,7 +313,7 @@
     <string name="plus_one">%1$s plus one</string>
     <string name="back">Back</string>
     <string name="turn_the_panel_on_and_disconnect_it_ever">Turn the panel on and disconnect it elsewhere.</string>
-    <string name="turn_the_backpack_on_and_disconnect_it_i">Turn the backpack on and close LOY SPACE.</string>
+    <string name="turn_the_backpack_on_and_disconnect_it_i">Turn the backpack on. Close LOY SPACE and LOY PLAY.</string>
     <string name="saved_as_program">Saved as program %1$s</string>
     <string name="saved_on_the_backpack">Saved on the backpack</string>
     <string name="password_set">Password set</string>
@@ -383,7 +377,6 @@
     <string name="look_for_a_new_version">Look for a new version</string>
     <string name="n_saved">%1$s saved</string>
     <string name="list_and">" and "</string>
-    <string name="n_pictures">%1$s pictures</string>
     <string name="games">Games</string>
     <string name="game_tetris">Tetris</string>
     <string name="game_snake">Snake</string>
@@ -394,18 +387,12 @@
     <string name="game_left">Left</string>
     <string name="game_right">Right</string>
     <string name="game_hint">Your phone is the gamepad.</string>
-    <string name="search_giphy">Search pictures and GIFs online</string>
-    <string name="giphy_title">GIF search on GIPHY</string>
     <string name="giphy_key_explained">Needs your own free GIPHY key.</string>
-    <string name="giphy_get_key">Get a free key from GIPHY</string>
-    <string name="giphy_api_key">GIPHY API key</string>
     <string name="giphy_use_key">Use this key</string>
     <string name="giphy_search_words">Search words</string>
     <string name="giphy_search">Search</string>
     <string name="giphy_more">More</string>
     <string name="giphy_nothing_found">Nothing found. Try other words.</string>
-    <string name="giphy_key_refused">GIPHY refused the key.</string>
-    <string name="giphy_unreachable">Could not reach GIPHY. Try again later.</string>
     <string name="giphy_powered">Powered by GIPHY</string>
     <string name="giphy_forget_key">Forget key</string>
     <string name="close">Close</string>
@@ -434,7 +421,7 @@
     <string name="live_words_hint">Press the ink colour, not the word.</string>
     <string name="live_red">Red</string>
     <string name="live_blue">Blue</string>
-    <string name="live_without_backpack">Connect a backpack first.</string>
+    <string name="live_without_backpack">No backpack connected.</string>
     <string name="live_reversi">Reversi</string>
     <string name="live_reversi_hint">Trap discs to flip them. Dots show moves.</string>
     <string name="live_checkers">Checkers</string>
@@ -475,7 +462,6 @@
     <string name="chance_flip">Flip</string>
     <string name="chance_roll">Roll</string>
     <string name="chance_rolled">Rolled %1$s</string>
-    <string name="take_photo">Take a photo</string>
     <string name="pattern_life">Life</string>
     <string name="live_range">Shooting range</string>
     <string name="live_range_hint">Aim with your phone. Most birds wins.</string>
@@ -487,7 +473,6 @@
     <string name="live_tile_hop_hint">Hop to colour tiles. Most tiles wins.</string>
     <string name="live_shake_now">Shake!</string>
     <string name="live_raise_now">Point the phone down, raise it on DRAW!</string>
-    <string name="party_title">Party: more phones</string>
     <string name="party_let_join">Let friends join</string>
     <string name="party_waiting">Waiting for friends…</string>
     <string name="party_count">%1$d players</string>
@@ -505,7 +490,6 @@
     <string name="party_host_starts">The host starts the game.</string>
     <string name="party_host_plays">Played on the host\'s phone. Watch the backpack.</string>
     <string name="party_player_wins">Player %1$d wins!</string>
-    <string name="party_game_hint">Works alone too.</string>
     <string name="party_address_here">If they can\'t find it: address %1$s</string>
     <string name="live_canvas">Draw together</string>
     <string name="live_canvas_hint">Everyone draws on one picture. Black erases.</string>
@@ -569,7 +553,6 @@
     <string name="effects_live">Live from your phone</string>
     <string name="effects_live_on">Keep the app connected.</string>
     <string name="effects_live_off">A loop the backpack plays by itself.</string>
-    <string name="effects_press_show">Press Show now</string>
     <string name="effects_live_hint">Tap the picture to stir it up.</string>
     <string name="effect_liquid_hint">Tilt to pour, shake to splash.</string>
     <string name="effect_fire">Fire</string>
@@ -644,21 +627,19 @@
     <string name="play_board">Board and card games</string>
     <string name="play_solo">Puzzles and on your own</string>
     <string name="play_backpack">Built into the backpack</string>
-    <string name="play_everyones_phone">A phone each</string>
+    <string name="play_everyones_phone">Alone or a phone each</string>
     <string name="play_on_one_phone">1–%1$d players</string>
     <string name="play_vs_phone_or_two">Vs phone or 2</string>
     <string name="play_two_on_one_phone">2 players</string>
     <string name="play_sand">Pour and mix</string>
-    <string name="play_life">Watch it grow</string>
     <string name="play_one_player">Solo</string>
     <string name="play_on_the_backpack">On the backpack</string>
     <string name="tab_now">Now</string>
     <string name="tab_play">Play</string>
     <string name="tab_make">Make</string>
     <string name="tab_settings">Settings</string>
-    <string name="settings_own_covers">Covers you chose for songs and albums</string>
     <string name="spare_storage">Spare the backpack\'s storage</string>
-    <string name="spare_storage_detail">Long moving covers are cut short. %1$d so far.</string>
+    <string name="spare_storage_detail">Long moving covers are cut short (%1$d so far).</string>
     <string name="connect">Connect</string>
     <string name="disconnect">Disconnect</string>
     <string name="album_art_on">Covers of what\'s playing</string>
@@ -690,7 +671,6 @@
     <string name="live_whack">Whack a mole</string>
     <string name="live_whack_hint">Tap the moles. Gold 3, bomb −1.</string>
     <string name="party_mirror">Show it on my backpack too</string>
-    <string name="text_below">Text below</string>
     <string name="effect_rise">Rise</string>
     <string name="effect_snow">Snow</string>
     <string name="effect_bubbles">Bubbles</string>
@@ -744,9 +724,9 @@
     <string name="search_keep_n">Add %1$d to library</string>
     <string name="search_kept">%1$d added to library</string>
     <string name="live_rhythm">Rhythm taps</string>
-    <string name="live_rhythm_hint">Tap as each note hits the line</string>
+    <string name="live_rhythm_hint">Tap as each note hits the line.</string>
     <string name="live_chairs">Musical chairs</string>
-    <string name="live_chairs_hint">When it stops, tap a lit chair</string>
+    <string name="live_chairs_hint">When it stops, tap a lit chair.</string>
     <string name="sun_follow">With sunrise and sunset</string>
     <string name="sun_no_place">Location unknown</string>
     <string name="flash_heading">Notification flashes</string>
@@ -773,14 +753,14 @@
     <string name="live_pixel_guess">Pixel guess</string>
     <string name="live_pixel_guess_hint">Tap the picture you see. Sooner is more points.</string>
     <string name="live_rally">Rally</string>
-    <string name="live_rally_hint">Slide to move your bat. First to 5 wins. If a friend with a backpack joins, the ball flies across both.</string>
+    <string name="live_rally_hint">Slide to move your bat. First to 5 wins. With a friend\'s backpack, the ball crosses both.</string>
     <string name="live_star_swarm">Star swarm</string>
     <string name="live_star_swarm_hint">Steer with the stick. Your ship fires by itself.</string>
     <string name="screen_times">Screen on at set times</string>
     <string name="screen_on_at">On %1$s</string>
     <string name="screen_off_at">Off %1$s</string>
     <string name="live_hot_cold">Hot or cold</string>
-    <string name="live_hot_cold_hint">Someone hides the backpack. Walk about: the picture gets clearer as you get closer.</string>
+    <string name="live_hot_cold_hint">Hide the backpack, then find it: the picture clears as you get closer.</string>
     <string name="hot_hot">Hot!</string>
     <string name="hot_warm">Warm</string>
     <string name="hot_cool">Cool</string>
@@ -789,4 +769,12 @@
     <string name="hot_range">Range</string>
     <string name="hot_here_is_close">Close is here</string>
     <string name="hot_dark">Keep the backpack dark</string>
+    <string name="game_stopped">The game stopped. Try again.</string>
+    <string name="nothing_found_yet">Nothing yet. Keep it close, or switch it off and on.</string>
+    <string name="play_hot_cold">One hides, one seeks</string>
+    <string name="enter_password">Password</string>
+    <string name="choose">Choose</string>
+    <string name="live_players_with_phone">Players, phone included</string>
+    <string name="flip_across">Flip ⇆</string>
+    <string name="flip_down">Flip ⇅</string>
 </resources>

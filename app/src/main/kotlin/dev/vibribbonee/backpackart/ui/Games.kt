@@ -52,7 +52,7 @@ internal fun BackpackGamePage(game: Games, status: Status) {
     val ready = status.link is LinkState.Ready
     val on = (pinned as? Pin.Game)?.takeIf { it.game == game }
     KeepScreenOn(on != null)
-    if (!ready) Hint(tr(R.string.these_run_on_the_backpack_so_they_need_o))
+    if (!ready) NotConnected(status)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ BackpackService.pin(Pin.Game(game, System.currentTimeMillis())) }, Modifier.weight(1f), enabled = ready) {
             Text(if (on != null) tr(R.string.start_over) else tr(R.string.game_play))
@@ -75,41 +75,38 @@ internal fun LiveGamePage(g: LiveGames, status: Status) {
     var vsPhone by rememberSaveable { mutableStateOf(live?.setup?.vsPhone ?: true) }
     var tricky by rememberSaveable(g) { mutableStateOf(if (live?.game == g) live.setup.tricky else g.tricksOn) }
     KeepScreenOn(live != null)
+    // What is missing comes first, then friends, then the game.
+    if (!ready && live?.game != g) NotConnected(status)
     if (g.friends) PartyCard(ready)
-    LiveTool(g, live, ready, vsPhone, tricky, { vsPhone = it }, { tricky = it })
+    LiveTool(g, status, live, ready, vsPhone, tricky, { vsPhone = it }, { tricky = it })
 }
 
 @Composable
-private fun LiveTool(g: LiveGames, live: Pin.Live?, ready: Boolean, vsPhone: Boolean, tricky: Boolean, setVs: (Boolean) -> Unit, setTricky: (Boolean) -> Unit) {
+private fun LiveTool(g: LiveGames, status: Status, live: Pin.Live?, ready: Boolean, vsPhone: Boolean, tricky: Boolean, setVs: (Boolean) -> Unit, setTricky: (Boolean) -> Unit) {
     val playing = live?.game == g
     val context = androidx.compose.ui.platform.LocalContext.current
     var seats by rememberSaveable(g) { mutableStateOf(live?.setup?.seats?.takeIf { live.game == g } ?: g.minSeats) }
-    var word by remember { mutableStateOf("") }
-    var lifeScale by rememberSaveable { mutableStateOf(live?.setup?.scale ?: 2) }
+    var word by rememberSaveable(g) { mutableStateOf("") }
     var faces by remember { mutableStateOf(live?.setup?.faces ?: emptyList()) }
     // A friend who joined Rally takes the other bat.
     val joined by dev.vibribbonee.backpackart.party.PartyHost.joined.collectAsState()
     val friend = g == LiveGames.RALLY && 1 in joined
     fun start(vs: Boolean = vsPhone, tr: Boolean = tricky, n: Int = seats) = BackpackService.pin(Pin.Live(g, Setup(vs && !friend, tr, needsIntro(context, g), players = if (g.friends) dev.vibribbonee.backpackart.party.PartyHost.players else 1,
         apart = friend && dev.vibribbonee.backpackart.party.PartyHost.secondBackpack, seats = if (friend) 1 else n.coerceAtMost(g.seats),
-        word = word.takeIf { g == LiveGames.HANGMAN && it.length >= 2 }, faces = if (g == LiveGames.LOOKOUT) faces else emptyList(), scale = lifeScale,
+        word = word.takeIf { g == LiveGames.HANGMAN && it.length >= 2 }, faces = if (g == LiveGames.LOOKOUT) faces else emptyList(),
         pictures = if (g == LiveGames.PIXEL_GUESS || g == LiveGames.HOT_COLD) guessPictures() else emptyList()), System.currentTimeMillis()))
-    if (!ready && !playing) Hint(tr(R.string.live_without_backpack))
     Hint(g.hint())
-    if (g.party) Hint(tr(R.string.party_game_hint))
     if (g == LiveGames.HANGMAN) SecretWord(word) { word = it }
     if (g == LiveGames.LOOKOUT) FacePicker(faces) { faces = it }
-    if (g == LiveGames.LIFE) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr(R.string.life_cell_size), Modifier.weight(1f))
-        val sizes = listOf(1, 2, 4)
-        Choice(sizes.map { "$it" }, sizes.indexOf(lifeScale), Modifier) { lifeScale = sizes[it]; if (playing) start() }
-    }
-    if (g.seats > g.minSeats) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr(if (g.minSeats == 1 && g != LiveGames.RHYTHM) R.string.live_players_turns else R.string.live_players_here), Modifier.weight(1f))
-        val counts = (g.minSeats..g.seats).toList()
-        Choice(counts.map { "$it" }, counts.indexOf(seats), Modifier) { seats = counts[it]; if (playing) start(n = counts[it]) }
-    }
+    // Against the phone first: it decides whether the player count matters (duels are you against one bot).
+    val vs = vsPhone && g.canVsPhone && !friend
     if (g.canVsPhone && !friend) Toggle(tr(R.string.live_vs_phone), null, vsPhone) { setVs(it); if (playing) start(vs = it) }
+    val countMatters = !vs || g == LiveGames.CYCLES || g == LiveGames.EIGHTS
+    if (g.seats > g.minSeats && countMatters) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr(when { vs -> R.string.live_players_with_phone; g.minSeats == 1 && g != LiveGames.RHYTHM -> R.string.live_players_turns; else -> R.string.live_players_here }), Modifier.weight(1f))
+        val counts = (g.minSeats..g.seats).toList()
+        Choice(counts.map { "$it" }, counts.indexOf(seats).coerceAtLeast(0), Modifier) { seats = counts[it]; if (playing) start(n = counts[it]) }
+    }
     if (g.hasTricks) Toggle(tr(when (g) { LiveGames.SIMON -> R.string.live_simon_hard; LiveGames.MAZE -> R.string.live_maze_hard; LiveGames.CANVAS -> R.string.live_canvas_place; LiveGames.HOT_COLD -> R.string.hot_dark; else -> R.string.live_fake_outs }), null, tricky) { setTricky(it); if (playing) start(tr = it) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button({ start() }, Modifier.weight(1f), enabled = ready || playing) { Text(if (playing) tr(R.string.start_over) else tr(R.string.game_play)) }

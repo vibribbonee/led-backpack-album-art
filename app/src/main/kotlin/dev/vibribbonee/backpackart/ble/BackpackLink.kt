@@ -96,6 +96,7 @@ class BackpackLink(private val context: Context) {
         val r = request(Packets.hello(password))
         val info = r.info ?: throw BackpackException("No device info")
         session?.fast = info.any { it.startsWith("HS") }
+        session?.window = inFlight(info)
         val (w, h) = r.size ?: throw BackpackException("No panel size")
         return LinkState.Ready(w, h, r.brightness ?: 8, "pwd" in info, r.power ?: true, try { request(Packets.getRotation()).rotation } catch (e: BackpackException) { if (e.code == null) throw e; null }, info.drop(1).filter { it.isNotBlank() },
             if ("power" !in info) null else try { request(Packets.getPowerOn()).powerOn } catch (e: BackpackException) { if (e.code == null) throw e; null },
@@ -195,7 +196,7 @@ class BackpackLink(private val context: Context) {
             val t = now()
             if (t - lastReply > 10_000) throw BackpackException("The backpack stopped answering")
             val flying = rest.indices.count { !done[it] && sentAt[it] != 0L && t - sentAt[it] < RESEND_MS }
-            val next = if (flying >= WINDOW) -1 else rest.indices.firstOrNull { !done[it] && (sentAt[it] == 0L || t - sentAt[it] >= RESEND_MS) } ?: -1
+            val next = if (flying >= s.window) -1 else rest.indices.firstOrNull { !done[it] && (sentAt[it] == 0L || t - sentAt[it] >= RESEND_MS) } ?: -1
             if (next >= 0) {
                 s.write(rest[next].frame((first + next) and 0xFFFF))
                 sentAt[next] = now()
@@ -217,12 +218,18 @@ class BackpackLink(private val context: Context) {
         try {
             val first = sno
             repeat(commands.size) { nextSno() }
-            commands.forEachIndexed { i, c -> s.write(c.frame((first + i) and 0xFFFF)) }
-            var left = commands.size
-            withTimeoutOrNull(1500) {
-                while (left > 0) { val r = s.receive(); if (!r.unsolicited && ((r.sno - first) and 0xFFFF) < commands.size) left-- }
+            // No more in flight than the backpack says it can hold: a flood of packets is what made it drop
+            // the link under heavy sending (live games with many colours).
+            var sent = 0
+            var answered = 0
+            withTimeoutOrNull(BURST_MS + PER_PACKET_MS * commands.size) {
+                while (answered < commands.size) {
+                    while (sent < commands.size && sent - answered < s.window) { s.write(commands[sent].frame((first + sent) and 0xFFFF)); sent++ }
+                    val r = s.receive()
+                    if (!r.unsolicited && ((r.sno - first) and 0xFFFF) < sent) answered++
+                }
             }
-            left == 0
+            answered == commands.size
         } finally {
             s.highSpeed(false)
         }
@@ -237,6 +244,8 @@ class BackpackLink(private val context: Context) {
 
     private class Session(context: Context, device: BluetoothDevice) : GattSession(context, device, WRITE, NOTIFY, TAG) {
         var fast = false
+        /** Packets it can take before answering: its `HS:n`, else one at a time. */
+        var window = 1
         private val replies = Channel<Reply>(Channel.UNLIMITED)
         private val reader = ReplyReader()
 
@@ -250,9 +259,17 @@ class BackpackLink(private val context: Context) {
     private companion object {
         /** `adb shell setprop log.tag.BackpackLink DEBUG` logs every packet. */
         const val TAG = "BackpackLink"
+        /** The most in flight even when a backpack says it takes more. */
         const val WINDOW = 5
+        const val BURST_MS = 1500L
+        const val PER_PACKET_MS = 40L
         const val RESEND_MS = 3000L
         val NOTIFY: UUID = UUID.fromString("0000fff1-0000-1000-8000-00805f9b34fb")
         val WRITE: UUID = UUID.fromString("0000fff2-0000-1000-8000-00805f9b34fb")
     }
 }
+
+/** How many packets the backpack takes before it must answer: `HS:n` in its hello, at most [WINDOW]-ish 5; 1 without. */
+internal fun inFlight(info: List<String>): Int =
+    info.firstNotNullOfOrNull { o -> o.trim().takeIf { it.startsWith("HS") }?.substringAfter(':', "")?.toIntOrNull() ?: if (o.trim() == "HS") 2 else null }
+        ?.coerceIn(1, 5) ?: 1

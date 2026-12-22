@@ -142,7 +142,9 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
 internal fun Picker(display: String, names: List<String>, hint: String, close: () -> Unit, pick: (String, String) -> Unit) {
     val context = LocalContext.current
     val found by remember { scanForDisplays(context, names) }.collectAsState(emptyList())
-    val off = remember(found) { context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled != true }
+    // Checked every second, so turning Bluetooth on while this is open just works.
+    val off by produceState(false) { while (true) { value = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled != true; kotlinx.coroutines.delay(1000) } }
+    val slow by produceState(false) { kotlinx.coroutines.delay(NOTHING_YET_MS); value = true }
     AlertDialog(
         onDismissRequest = close,
         title = { Text(tr(R.string.choose_your, display)) },
@@ -151,6 +153,7 @@ internal fun Picker(display: String, names: List<String>, hint: String, close: (
                 if (found.isEmpty()) {
                     if (!off) LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(if (off) tr(R.string.bluetooth_is_off_turn_it_on_then_choose, display) else hint, Modifier.padding(top = 12.dp))
+                    if (!off && slow) Text(tr(R.string.nothing_found_yet), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 found.forEach { b ->
                     Text(b.name, Modifier.fillMaxWidth().clickable { pick(b.name, b.address) }.padding(vertical = 14.dp), style = MaterialTheme.typography.bodyLarge)
@@ -161,6 +164,7 @@ internal fun Picker(display: String, names: List<String>, hint: String, close: (
     )
 }
 
+private const val NOTHING_YET_MS = 15_000L
 private const val DEFAULT_ON = 7 * 60
 private const val DEFAULT_OFF = 23 * 60
 private fun clock(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)

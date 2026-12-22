@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import dev.vibribbonee.backpackart.ble.BACKPACK_NAMES
 import dev.vibribbonee.backpackart.ble.PanelKind
 import dev.vibribbonee.backpackart.ui.About
+import dev.vibribbonee.backpackart.ui.Connect
+import dev.vibribbonee.backpackart.ui.LocalConnect
 import dev.vibribbonee.backpackart.ui.BatteryPage
 import dev.vibribbonee.backpackart.ui.DayPage
 import dev.vibribbonee.backpackart.ui.DefaultPicture
@@ -163,7 +165,7 @@ private fun App(resumed: Int) {
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
-    ) { pad ->
+    ) { pad -> CompositionLocalProvider(LocalConnect provides Connect({ choose(it) }, { tab = Tab.NOW; page = null })) {
         // A tab keeps its place; a page opens at its top.
         val scroll = if (!inner) scrolls.getValue(tab) else key(tab, page, tool, gameKey) { rememberScrollState() }
         Column(
@@ -193,7 +195,7 @@ private fun App(resumed: Int) {
                 else -> Home(settings, status, matrix, track, store, nearby, canSeeMusic, { choose(matrix = settings.activeBackpack == null && settings.hasDisplay) }, open)
             }
         }
-    }
+    } }
     if (picking && pickMatrix) Picker(tr(R.string.led_panel), PanelKind.entries.flatMap { it.names }, tr(R.string.turn_the_panel_on_and_disconnect_it_ever), { picking = false }) { _, address ->
         picking = false
         store.update { it.copy(panels = true, matrix = address, enabled = true) }

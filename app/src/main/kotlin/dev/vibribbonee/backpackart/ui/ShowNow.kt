@@ -86,7 +86,7 @@ internal fun ShowNow(s: Settings, status: Status, matrix: Status, store: Setting
     val backpack = status.link as? LinkState.Ready
     val ready = backpack ?: matrix.link as? LinkState.Ready // made for the larger one; the panel makes it fit
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (ready == null) Hint(tr(R.string.connect_your_backpack_or_led_panel_to_sh))
+        if (ready == null && tool != MakeTool.TIMER) NotConnected(status, panelToo = true) // the timer says it itself: it needs the backpack
         val size = (ready?.width ?: 64) to (ready?.height ?: 64)
         when (tool) {
             MakeTool.SAVED -> Programs(s, status)
@@ -399,8 +399,8 @@ private fun DrawTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
         OutlinedButton({ set(undo.last()); undo = undo.dropLast(1) }, enabled = undo.isNotEmpty()) { Text(tr(R.string.undo)) }
         OutlinedButton({ change(IntArray(w * h)) }) { Text(tr(R.string.clear)) }
         OutlinedButton({ change(IntArray(w * h) { if (px[it] == 0) colour else px[it] }) }) { Text(tr(R.string.fill_behind)) }
-        OutlinedButton({ change(flipped(px, w, h, true)) }) { Text("⇆") }
-        OutlinedButton({ change(flipped(px, w, h, false)) }) { Text("⇅") }
+        OutlinedButton({ change(flipped(px, w, h, true)) }) { Text(tr(R.string.flip_across)) }
+        OutlinedButton({ change(flipped(px, w, h, false)) }) { Text(tr(R.string.flip_down)) }
     }
     Colours(if (erase) null else colour) { colour = it; erase = false }
     ScrollRow {
@@ -478,7 +478,7 @@ private fun TimerTool(status: Status) {
         Hint(tr(R.string.the_backpack_counts_by_itself_a_lost_con))
     }
     if (on != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
-    if (!ready) Hint(tr(R.string.these_run_on_the_backpack_so_they_need_o))
+    if (!ready) NotConnected(status)
     Heading(tr(R.string.countdown))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((label, value, set) in listOf(Triple(tr(R.string.minutes), minutes) { v: String -> minutes = v }, Triple(tr(R.string.seconds), seconds) { v: String -> seconds = v }))

@@ -53,7 +53,8 @@ import java.time.LocalTime
 @OptIn(ExperimentalCoroutinesApi::class) // transformLatest
 /** Runs while the switch is on: keeps the displays connected and decides what they show. */
 class BackpackService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // Anything that slips through is logged, not a crash of the whole app.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> Log.w(TAG, "Background work failed", e) })
     private val store by lazy { SettingsStore.get(this) }
     private val link by lazy { BackpackLink(this) }
     private var started = false
@@ -403,6 +404,15 @@ class BackpackService : Service() {
     private suspend fun playLive() = pinned.map { it as? Pin.Live }.distinctUntilChanged().collectLatest { pin ->
         _liveFrame.value = null
         if (pin == null) return@collectLatest
+        // A game with a bug stops with a message instead of taking the app down.
+        try { runLive(pin) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            Log.w(TAG, "Game ${pin.game} failed", e)
+            _status.update { it.copy(message = tr(R.string.game_stopped)) }
+            if (_pinned.value == pin) _pinned.value = null
+        }
+    }
+
+    private suspend fun runLive(pin: Pin.Live) {
         val clock = { android.os.SystemClock.elapsedRealtime() }
         val game = dev.vibribbonee.backpackart.play.Staged(pin.game, pin.setup, kotlin.random.Random.Default, clock())
         val screen = dev.vibribbonee.backpackart.play.Screen()

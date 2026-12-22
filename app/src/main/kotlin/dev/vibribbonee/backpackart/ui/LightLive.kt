@@ -70,17 +70,30 @@ internal fun LiveLight(canShow: Boolean, colours: @Composable (Int, (Int) -> Uni
         else Pin.Live(LiveGames.EFFECT, Setup(intro = false, colour = c, effect = e.ordinal), System.currentTimeMillis())
     )
     val frame by BackpackService.liveFrame.collectAsState()
-    val picture = remember(frame) { frameImage(frame) }
+    // Until it is on the backpack, the phone plays it by itself: you see what you pick before showing it.
+    val tryOut = remember { arrayOfNulls<dev.vibribbonee.backpackart.play.LiveGame>(1) }
+    val trial by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, choice, colour, scale, running) {
+        if (running) return@produceState
+        val clock = { android.os.SystemClock.elapsedRealtime() }
+        val g = effect?.make?.invoke(kotlin.random.Random.Default, colour, clock()) ?: dev.vibribbonee.backpackart.play.Life(kotlin.random.Random.Default, colour, clock(), scale)
+        val sc = dev.vibribbonee.backpackart.play.Screen()
+        tryOut[0] = g
+        try {
+            while (true) { synchronized(g) { g.tick(clock()); sc.clear(); g.draw(sc) }; value = frameImage(sc.pixels.copyOf()); kotlinx.coroutines.delay(66) }
+        } finally { tryOut[0] = null }
+    }
+    val picture = if (running) remember(frame) { frameImage(frame) } else trial
+    // Pick first, then see it, then show it.
+    ScrollRow { LIVE_CHOICES.forEachIndexed { i, e -> FilterChip(choice == i, { choice = i; if (running) start(e = e) }, { Text(e.title()) }) } }
     Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
         Box(Modifier.size(240.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black).pointerInput(running) {
-            if (!running) return@pointerInput
             awaitEachGesture {
                 val p = awaitFirstDown().position
-                BackpackService.play(Input.Touch((p.x / size.width * 64).toInt().coerceIn(0, 63), (p.y / size.height * 64).toInt().coerceIn(0, 63)))
+                val touch = Input.Touch((p.x / size.width * 64).toInt().coerceIn(0, 63), (p.y / size.height * 64).toInt().coerceIn(0, 63))
+                if (running) BackpackService.play(touch) else tryOut[0]?.let { g -> synchronized(g) { g.input(touch, android.os.SystemClock.elapsedRealtime()) } }
             }
         }, contentAlignment = Alignment.Center) {
-            if (running && picture != null) Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None)
-            else Text(tr(R.string.effects_press_show), color = Color.Gray)
+            picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None) }
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,7 +115,6 @@ internal fun LiveLight(canShow: Boolean, colours: @Composable (Int, (Int) -> Uni
             saving = false
         }
     }, enabled = status.link is LinkState.Ready && status.progress == null && !saving) { Text(tr(R.string.effect_save_loop)) }
-    ScrollRow { LIVE_CHOICES.forEachIndexed { i, e -> FilterChip(choice == i, { choice = i; if (running) start(e = e) }, { Text(e.title()) }) } }
     if (effect == null || effect.takesColour) colours(colour) { colour = it; if (running) start(c = it) }
     if (effect == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(tr(R.string.life_cell_size), Modifier.weight(1f))

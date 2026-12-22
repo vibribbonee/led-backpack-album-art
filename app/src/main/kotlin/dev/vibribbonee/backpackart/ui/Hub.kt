@@ -26,11 +26,11 @@ internal fun <T> TileGrid(items: List<T>, tile: @Composable (T, Modifier) -> Uni
 @Composable
 internal fun HubTile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String, modifier: Modifier, on: Boolean = false, open: () -> Unit) {
     val colours = if (on) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors()
-    Card(open, modifier.heightIn(min = 112.dp), colors = colours) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(icon, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+    Card(open, modifier.heightIn(min = 84.dp), colors = colours) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Icon(icon, null, Modifier.size(24.dp).padding(bottom = 2.dp), tint = MaterialTheme.colorScheme.primary)
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -57,8 +57,8 @@ private enum class Shelf(val res: Int) { TOYS(R.string.play_toys), FACE(R.string
 
 private fun LiveGames.shelf() = when {
     party -> Shelf.PARTY
-    this == LiveGames.SAND || this == LiveGames.LIFE -> Shelf.TOYS
-    controls == dev.vibribbonee.backpackart.play.Controls.HALVES || this == LiveGames.CYCLES || this == LiveGames.RALLY -> Shelf.FACE
+    this == LiveGames.SAND -> Shelf.TOYS
+    controls == dev.vibribbonee.backpackart.play.Controls.HALVES || this == LiveGames.CYCLES || this == LiveGames.RALLY || this == LiveGames.HOT_COLD -> Shelf.FACE
     controls == dev.vibribbonee.backpackart.play.Controls.TOUCH || this == LiveGames.EIGHTS || this == LiveGames.SEA_BATTLE -> Shelf.BOARD
     else -> Shelf.SOLO
 }
@@ -67,7 +67,7 @@ private fun LiveGames.players() = when {
     party -> tr(R.string.play_everyones_phone)
     this == LiveGames.RHYTHM -> tr(R.string.play_on_one_phone, seats)
     this == LiveGames.SAND -> tr(R.string.play_sand)
-    this == LiveGames.LIFE -> tr(R.string.play_life)
+    this == LiveGames.HOT_COLD -> tr(R.string.play_hot_cold)
     minSeats == 1 && seats > 1 -> tr(R.string.play_alone_or_turns, seats)
     seats > 2 -> tr(R.string.play_on_one_phone, seats)
     canVsPhone -> tr(R.string.play_vs_phone_or_two)

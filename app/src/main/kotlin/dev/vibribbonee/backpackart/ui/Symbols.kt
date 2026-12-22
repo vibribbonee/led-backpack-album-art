@@ -50,7 +50,7 @@ internal val LiveGames.icon get() = with(Icons.Filled) {
         LiveGames.SPOT_THE_DIFFERENCE -> Visibility; LiveGames.MEMORY -> TwoCards; LiveGames.PIXEL_GUESS -> BlurOn; LiveGames.SLIDING_PUZZLE -> Extension
         LiveGames.EFFECT -> AutoAwesome; LiveGames.SIGNS -> Icons.AutoMirrored.Filled.DirectionsBike; LiveGames.WHACK -> Hardware
         LiveGames.RHYTHM -> GraphicEq; LiveGames.CHAIRS -> Chair; LiveGames.MIRROR -> Flip
-        LiveGames.LIFE -> Grain; LiveGames.EIGHTS -> Style; LiveGames.SEA_BATTLE -> DirectionsBoat; LiveGames.SAND -> BeachAccess
+        LiveGames.LIFE -> Grain; LiveGames.EIGHTS -> Style; LiveGames.SEA_BATTLE -> DirectionsBoat; LiveGames.SAND -> HourglassBottom
     }
 }
 

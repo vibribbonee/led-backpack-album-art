@@ -67,7 +67,7 @@ object PartyHost {
     @Synchronized
     fun start(context: Context) {
         if (scope != null) return
-        val s = CoroutineScope(SupervisorJob() + Dispatchers.IO); scope = s
+        val s = CoroutineScope(SupervisorJob() + Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.w("BackpackArt", "Background work failed", e) }); scope = s
         val socket = ServerSocket(0).also { server = it }
         s.launch { accept(socket) }
         page = runCatching { context.assets.open("party.html").use { it.readBytes() } }.getOrDefault(ByteArray(0))

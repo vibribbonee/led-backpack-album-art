@@ -97,3 +97,40 @@ internal fun bitmapOf(p: PanelPicture, frame: Int) = rgbBitmap(p.frames[frame].r
 
 /** LED colours, 0xRRGGBB, as an opaque picture: the one way the app turns pixels into something to show. */
 internal fun rgbBitmap(px: IntArray, width: Int, height: Int): Bitmap = Bitmap.createBitmap(IntArray(px.size) { px[it] or (255 shl 24) }, width, height, Bitmap.Config.ARGB_8888)
+
+/** Ways back to a display from any page: pick one, or go to Now (password, status). */
+internal class Connect(val choose: (matrix: Boolean) -> Unit, val home: () -> Unit)
+internal val LocalConnect = staticCompositionLocalOf { Connect({}, {}) }
+
+/**
+ * Shown where something needs the backpack and it is not there: what is wrong, and the one button that fixes it.
+ * One place for this, so every page says it the same way.
+ */
+@Composable
+internal fun NotConnected(status: dev.vibribbonee.backpackart.Status, panelToo: Boolean = false) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val store = remember { dev.vibribbonee.backpackart.SettingsStore.get(context) }
+    val s by store.flow.collectAsState()
+    val connect = LocalConnect.current
+    val link = status.link
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val searching = link == dev.vibribbonee.backpackart.ble.LinkState.Searching
+            if (searching) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Text(when {
+                searching -> tr(R.string.looking_for_the_backpack)
+                link == dev.vibribbonee.backpackart.ble.LinkState.BluetoothOff -> tr(R.string.bluetooth_is_off)
+                link == dev.vibribbonee.backpackart.ble.LinkState.PasswordNeeded || link == dev.vibribbonee.backpackart.ble.LinkState.PasswordWrong -> tr(R.string.backpack_locked)
+                panelToo -> tr(R.string.connect_your_backpack_or_led_panel_to_sh)
+                else -> tr(R.string.live_without_backpack)
+            }, Modifier.weight(1f))
+            when {
+                searching || link == dev.vibribbonee.backpackart.ble.LinkState.BluetoothOff -> Unit
+                link == dev.vibribbonee.backpackart.ble.LinkState.PasswordNeeded || link == dev.vibribbonee.backpackart.ble.LinkState.PasswordWrong ->
+                    FilledTonalButton(connect.home) { Text(tr(R.string.enter_password)) }
+                s.address == null -> Button({ connect.choose(false) }) { Text(tr(R.string.choose)) }
+                else -> Button({ store.update { it.copy(enabled = true, backpacks = true) }; dev.vibribbonee.backpackart.BackpackService.start(context) }) { Text(tr(R.string.connect)) }
+            }
+        }
+    }
+}

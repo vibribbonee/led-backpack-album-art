@@ -138,7 +138,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     /** Bike signs from Make; not in the games list. */
     SIGNS(Controls.CROWD, "SIGNS", listOf("", "", ""), hidden = true, make = { r, _, t -> Signs(r, t) }),
     SAND(Controls.SAND, "SAND BOX", listOf("POUR SAND, WATER", "FIRE AND MORE", "WITH A FINGER"), make = { r, _, _ -> FallingSand(r) }),
-    LIFE(Controls.CROWD, "GAME OF LIFE", listOf("CELLS LIVE ON", "WITH 2 OR 3", "TAP TO SOW"), make = { r, s, t -> Life(r, s.colour, t, s.scale) }),
+    LIFE(Controls.CROWD, "GAME OF LIFE", listOf("CELLS LIVE ON", "WITH 2 OR 3", "TAP TO SOW"), hidden = true, make = { r, s, t -> Life(r, s.colour, t, s.scale) }),
     EIGHTS(Controls.CARDS, "EIGHTS", listOf("MATCH COLOUR", "OR SIGN. 8 WILD", "+2 SKIP TURN"), canVsPhone = true, seats = 4, make = { r, s, _ ->
         // Friends with phones of their own each hold their hand; otherwise one phone goes round, or plays against the phone.
         val own = s.players > 1
