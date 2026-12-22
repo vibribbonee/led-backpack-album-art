@@ -46,6 +46,8 @@ data class Settings(
     val hotNear: Int = -45,
     val hotRange: Int = 35,
     val hotSteady: Float = 0.3f,
+    /** The backpack goes back to its own pictures a minute after the phone is gone, instead of keeping the last for hours. */
+    val safetyNet: Boolean = false,
     /** How many pictures this app has written to the backpack's storage, to keep an eye on its wear. */
     val storageWrites: Int = 0,
     /** Go dark when nothing is playing, instead of showing the default picture. */

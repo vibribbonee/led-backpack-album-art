@@ -74,6 +74,8 @@ class Director(
     /** Gets a copy of every picture that is saved on the backpack, with its key. */
     private val keep: (String, PanelPicture) -> Unit = { _, _ -> },
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Seconds a picture stays without the phone; [Packets.LONGEST] keeps it up for hours. */
+    private val hold: () -> Int = { Packets.LONGEST },
     private val log: (String) -> Unit = {},
 ) {
     /** The file on the panel right now, so an unchanged cover is not sent twice. Null when unknown. */
@@ -120,6 +122,20 @@ class Director(
         dropUnwanted()
     }
 
+    /**
+     * With a short [hold], what this phone put up is shown again for another [hold] before it runs out, so it stays
+     * while the phone is here and the backpack goes back to its own soon after the phone is gone. Nothing otherwise.
+     */
+    suspend fun keepUp() = turn.withLock {
+        val h = hold()
+        // Switched off: the picture on show still has its minute, so it gets the long time once.
+        val wasShort = keptFor < Packets.LONGEST
+        keptFor = h
+        if (h >= Packets.LONGEST && !wasShort || onPanel == null || status.value.showing !in KEPT) return@withLock
+        panel.request(Packets.keepShowing(memory.now.slotOnShow, h))
+    }
+    @Volatile private var keptFor = Packets.LONGEST
+
     /** Call when something else changed the panel, or a transfer failed half way. */
     fun forget() { onPanel = null }
 
@@ -152,7 +168,7 @@ class Director(
             val started = System.nanoTime()
             // Sending starts by clearing the slot. Clearing the one on show would let the saved program through.
             val slot = if (memory.now.slotOnShow == Packets.OTHER_PREVIEW_ID) Packets.PREVIEW_ID else Packets.OTHER_PREVIEW_ID
-            panel.send(Packets.preview(p.width, p.height, file, slot)) { f -> status.update { it.copy(progress = f) } }
+            panel.send(Packets.preview(p.width, p.height, file, slot, hold())) { f -> status.update { it.copy(progress = f) } }
             log("Sent ${file.size} bytes to slot $slot, ${p.frames.size} frame(s), in ${(System.nanoTime() - started) / 1_000_000} ms")
             onPanel = file
             memory.update { it.copy(slotOnShow = slot) }
@@ -164,7 +180,7 @@ class Director(
         val mark = byteArrayOf(number.toByte()) // we do not have its file, only its number
         if (!mark.contentEquals(onPanel)) {
             forget()
-            panel.request(Packets.showStored(number))
+            panel.request(Packets.showStored(number, hold()))
             onPanel = mark
             memory.update { it.copy(slotOnShow = number - 1) }
         }
@@ -352,7 +368,7 @@ class Director(
     }
 
     private suspend fun store(slot: Int, p: PanelPicture, file: ByteArray, key: ByteArray, stay: Boolean, seconds: Int = 0) {
-        panel.send(Packets.store(slot, p.width, p.height, file, key, stay, seconds)) { f -> status.update { it.copy(progress = f) } }
+        panel.send(Packets.store(slot, p.width, p.height, file, key, stay, seconds, hold())) { f -> status.update { it.copy(progress = f) } }
         memory.update { it.copy(storageWrites = it.storageWrites + 1) }
         keys?.put(slot, key)
         keep(key.hex(), p)
@@ -382,6 +398,12 @@ class Director(
     }
 
     companion object {
+        /** What [keepUp] keeps showing: pictures this phone sent, not the backpack's own, timers or games. */
+        private val KEPT = setOf(Showing.COVER, Showing.PICTURE, Showing.BLANK, Showing.CLOCK)
+        /** With the safety net on: a minute after the phone is gone, the backpack shows its own again. */
+        const val SAFETY_HOLD_S = 60
+        /** Three tries before it runs out, so one lost packet does not let it go. */
+        const val KEEP_UP_MS = SAFETY_HOLD_S * 1000L / 3
         /** Enough to send a score or drawing once instead of at every tap. */
         const val PIN_GRACE_MS = 150L
         const val SKIP_GRACE_MS = 600L

@@ -107,28 +107,34 @@ object Packets {
     fun deleteStored(id: Int) = set(0x08, 2, 0, id - 1)
 
     /** Shows [image] (a GIF file or [Ystp] picture) straight away without writing it to storage. */
-    fun preview(width: Int, height: Int, image: ByteArray, id: Int = PREVIEW_ID) = program(
-        id = id, stored = false, width = width, height = height, image = image, key = null,
+    /** @param hold seconds it stays before the backpack goes back to its own; [LONGEST] is about 9 hours. */
+    fun preview(width: Int, height: Int, image: ByteArray, id: Int = PREVIEW_ID, hold: Int = LONGEST) = program(
+        id = id, stored = false, width = width, height = height, image = image, key = null, hold = hold,
     )
 
     /**
      * Saves [image] in the backpack as program [id] (1-based) and plays it. [key] lets us recognise it later.
      * @param stay show it for as long as possible, like a preview.
      */
-    fun store(id: Int, width: Int, height: Int, image: ByteArray, key: ByteArray?, stay: Boolean = false, seconds: Int = 0) = program(
-        id = id - 1, stored = true, width = width, height = height, image = image, key = key, stay = stay, seconds = seconds,
+    fun store(id: Int, width: Int, height: Int, image: ByteArray, key: ByteArray?, stay: Boolean = false, seconds: Int = 0, hold: Int = LONGEST) = program(
+        id = id - 1, stored = true, width = width, height = height, image = image, key = key, stay = stay, seconds = seconds, hold = hold,
     )
 
-    /** Plays stored program [id] (1-based) until something else is shown. */
-    fun showStored(id: Int) = Command(TYPE_SET, showLong(id - 1))
+    /** Plays stored program [id] (1-based) for [hold] seconds, or until something else is shown. */
+    fun showStored(id: Int, hold: Int = LONGEST) = Command(TYPE_SET, showLong(id - 1, hold))
+
+    /** Shows slot [rawId] (0-based, as [PREVIEW_ID]) for another [hold] seconds: what keeps a picture up while the phone is there. */
+    fun keepShowing(rawId: Int, hold: Int) = Command(TYPE_SET, showLong(rawId, hold))
 
     const val MIN_PLAY_SECONDS = 3
 
     /** 32767 is the longest time there is. */
-    private fun showLong(id: Int) = bytes(0x18, 6, 2, id, 0, 1) + le16(0x7FFF)
+    const val LONGEST = 0x7FFF
+
+    private fun showLong(id: Int, hold: Int = LONGEST) = bytes(0x18, 6, 2, id, 0, 1) + le16(hold.coerceIn(1, LONGEST))
 
     private fun program(
-        id: Int, stored: Boolean, width: Int, height: Int, image: ByteArray, key: ByteArray?, stay: Boolean = true, seconds: Int = 0,
+        id: Int, stored: Boolean, width: Int, height: Int, image: ByteArray, key: ByteArray?, stay: Boolean = true, seconds: Int = 0, hold: Int = LONGEST,
     ): List<Command> {
         val save = if (stored) 1 else 0
         // 0x1C: background, then 0 = play so many times, 1 = play for so many seconds (LOY's least is 3), 2 = until told.
@@ -153,7 +159,7 @@ object Packets {
                 bytes(0, 0x13) + length(chunk.size) + chunk
         }
         // Without a time the backpack may go back to its saved programs by itself.
-        parts += if (stay) showLong(id) else bytes(0x18, 4, 2, id, 0, 0xFF)
+        parts += if (stay) showLong(id, hold) else bytes(0x18, 4, 2, id, 0, 0xFF)
         if (key != null) {
             require(key.size == 20)
             parts += bytes(0x35, 25, id) + key + bytes(0, 0, 0, 0)

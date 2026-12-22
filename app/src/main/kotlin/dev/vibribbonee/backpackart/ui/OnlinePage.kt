@@ -54,6 +54,7 @@ internal fun Settings.onlineSummary(): String = listOfNotNull(
 internal fun BackpackPage(s: Settings, status: Status, store: SettingsStore) {
     if (status.link !is dev.vibribbonee.backpackart.ble.LinkState.Ready && status.link != dev.vibribbonee.backpackart.ble.LinkState.PasswordNeeded && status.link != dev.vibribbonee.backpackart.ble.LinkState.PasswordWrong) Hint(tr(R.string.backpack_page_offline))
     Panel(status)
+    Toggle(tr(R.string.safety_net), tr(R.string.safety_net_hint), s.safetyNet) { on -> store.update { it.copy(safetyNet = on) } }
     Password(s, status, store)
     HorizontalDivider()
     Heading(tr(R.string.saving_pictures))

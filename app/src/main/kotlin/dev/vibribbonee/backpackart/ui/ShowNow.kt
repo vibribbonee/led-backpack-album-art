@@ -298,13 +298,16 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     // A light effect behind the letters, as a loop: -1 for none.
     var moving by rememberSaveable { mutableIntStateOf(-1) }
     var sideways by rememberSaveable { mutableStateOf(false) }
-    val words by produceState<PanelPicture?>(null, text, colour, effect, size, background, font, align, fill, moving, sideways) {
+    // Letters a fixed number of LEDs tall, or 0 for as large as fits.
+    var letters by rememberSaveable { mutableIntStateOf(0) }
+    val words by produceState<PanelPicture?>(null, text, colour, effect, size, background, font, align, fill, moving, sideways, letters) {
         delay(150) // not for every letter
         // An empty field shows the example, so the preview is never a black square.
         val say = text.trim().ifEmpty { SAMPLE_TEXT }
         value = withContext(Dispatchers.Default) {
             val flat = TextPicture.fill(
-                if (sideways) TextPicture.draw(say, colour, effect, size.second, size.first, font, align) else TextPicture.draw(say, colour, effect, size.first, size.second, font, align), fill)
+                if (sideways) TextPicture.draw(say, colour, effect, size.second, size.first, font, align, letters.takeIf { it > 0 })
+                else TextPicture.draw(say, colour, effect, size.first, size.second, font, align, letters.takeIf { it > 0 }), fill)
             val letters = if (sideways) TextPicture.turn(flat) else flat
             val e = dev.vibribbonee.backpackart.play.Effect.entries.getOrNull(moving)
             if (e == null) TextPicture.behind(letters, background)
@@ -335,6 +338,12 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
         if (effect != TextEffect.SCROLL) Choice(all.map { it.title }, all.indexOf(align), Modifier.weight(1f)) { align = all[it] }
         FilterChip(sideways, { sideways = !sideways }, { Text(tr(R.string.text_sideways)) })
     }
+    if (effect != TextEffect.SCROLL) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr(R.string.text_size), Modifier.weight(1f))
+        val sizes = listOf(0, 16, 24, 32)
+        Choice(sizes.map { if (it == 0) tr(R.string.text_size_fit) else "$it" }, sizes.indexOf(letters).coerceAtLeast(0), Modifier) { letters = sizes[it] }
+    }
+    if (letters > 0 && effect == TextEffect.STILL && (words?.frames?.size ?: 1) > 1) Hint(tr(R.string.text_pages, words!!.frames.size))
     Heading(tr(R.string.text_background))
     Colours(if (moving < 0) background else null, BACKGROUNDS, camera = false) { background = it; moving = -1 }
     // Moving backgrounds: the light effects that look good behind words.

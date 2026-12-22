@@ -75,6 +75,7 @@ class BackpackService : Service() {
             },
             covers,
             store, _status, keep = { key, p -> store.now.address?.let { programs.keep(it, key, p) } },
+            hold = { if (store.now.safetyNet) Director.SAFETY_HOLD_S else Packets.LONGEST },
         ) { Log.i(TAG, it) }
     }
     private val covers by lazy { PhoneCovers(scope, contentResolver, ownCovers, _status) { Log.i(TAG, it) } }
@@ -121,6 +122,7 @@ class BackpackService : Service() {
             // Game buttons go straight to the backpack. Presses it cannot keep up with are dropped, not queued.
             scope.launch { for (k in keys) quietly { if (link.state.value is LinkState.Ready) link.request(Packets.gameKey(k)) } }
             scope.launch(oneAtATime) { playLive() }
+            scope.launch { keepUp() }
         }
         return START_STICKY
     }
@@ -141,6 +143,15 @@ class BackpackService : Service() {
     private fun stopIfDone() {
         // Not when it was switched on again meanwhile: hanging up takes a few seconds.
         if (!backpackBusy && !matrixBusy && !store.now.let { it.enabled && it.hasDisplay }) stopSelf(lastStart)
+    }
+
+    /** The safety net: what is on show is shown again before its minute runs out, while connected. */
+    private suspend fun keepUp() {
+        while (true) {
+            delay(Director.KEEP_UP_MS)
+            // Also when off: the director then gives a picture still on its minute the long time, once.
+            if (link.state.value is LinkState.Ready) quietly { director.keepUp() }
+        }
     }
 
     private suspend fun manageLink() {

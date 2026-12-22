@@ -46,13 +46,23 @@ enum class TextFill(@StringRes private val res: Int) { ONE(R.string.fill_one), R
 object TextPicture {
     private const val STEP_MS = 80
     private const val MAX_FRAMES = 110
+    /** How long a page stays when text turns pages. */
+    const val PAGE_MS = 2500
+    private const val MAX_PAGES = 20
 
     fun draw(text: String, rgb: Int, scroll: Boolean, width: Int, height: Int): PanelPicture =
         if (scroll) moving(text.replace('\n', ' '), rgb, width, height) else still(text, rgb, width, height)
 
-    fun draw(text: String, rgb: Int, effect: TextEffect, width: Int, height: Int, font: TextFont = TextFont.BOLD, align: TextAlign = TextAlign.CENTRE): PanelPicture {
+    /** @param size lines this many LEDs tall (16, 24, 32), or null for as large as fits; text that does not fit then turns pages, still only. */
+    fun draw(text: String, rgb: Int, effect: TextEffect, width: Int, height: Int, font: TextFont = TextFont.BOLD, align: TextAlign = TextAlign.CENTRE, size: Int? = null): PanelPicture {
         if (effect == TextEffect.SCROLL) return moving(text.replace('\n', ' '), rgb, width, height, font)
-        fun still(text: String, rgb: Int, width: Int, height: Int, until: Int = text.length) = still(text, rgb, width, height, until, font, align)
+        fun still(text: String, rgb: Int, width: Int, height: Int, until: Int = text.length) =
+            if (size == null) still(text, rgb, width, height, until, font, align)
+            else PanelPicture(width, height, listOf(GifEncoder.Frame(pages(text, rgb, width, height, size, font, align, until)[0], 0)))
+        if (size != null && effect == TextEffect.STILL) {
+            val all = pages(text, rgb, width, height, size, font, align)
+            return PanelPicture(width, height, all.map { GifEncoder.Frame(it, if (all.size > 1) PAGE_MS else 0) })
+        }
         val still = still(text, rgb, width, height)
         val px = still.frames[0].rgb
         fun loop(n: Int, ms: Int, frame: (Int) -> IntArray) = PanelPicture(width, height, (0 until n).map { GifEncoder.Frame(frame(it), ms) })
@@ -173,6 +183,60 @@ object TextPicture {
         return PanelPicture(width, height, listOf(GifEncoder.Frame(pixels(width, height) { c ->
             layout(size).let { c.translate(0f, (height - it.height) / 2f); it.draw(c) }
         }, 0)))
+    }
+
+    /**
+     * The text at a fixed [size], cut into as many screens as it needs, whole lines each, every one centred.
+     * [size] is the height of a line, as in LOY's 16, 24 and 32 fonts: about 8, 5 or 4 letters a line on 64 LEDs.
+     * The pixel letters come in whole steps, 4 LEDs wide each per step.
+     */
+    fun pages(text: String, rgb: Int, width: Int, height: Int, size: Int, font: TextFont = TextFont.BOLD, align: TextAlign = TextAlign.CENTRE, until: Int = text.length): List<IntArray> {
+        if (font == TextFont.PIXEL) return pixelPages(text, rgb, width, height, (size / 8).coerceAtLeast(1), align, until)
+        val words = if (until == text.length) text else SpannableString(text).apply { setSpan(ForegroundColorSpan(Color.TRANSPARENT), until, text.length, 0) }
+        val side = when (align) { TextAlign.LEFT -> Layout.Alignment.ALIGN_NORMAL; TextAlign.RIGHT -> Layout.Alignment.ALIGN_OPPOSITE; else -> Layout.Alignment.ALIGN_CENTER }
+        // The letters fill about four fifths of the line, the rest is the gap between lines.
+        val layout = StaticLayout.Builder.obtain(words, 0, text.length, paint(rgb, size * 0.8f, font), width).setAlignment(side).setIncludePad(false).build()
+        // Lines that fit one screen go together; a line taller than the screen gets one to itself.
+        val groups = mutableListOf<IntRange>()
+        var first = 0
+        for (i in 0 until layout.lineCount) {
+            if (i > first && layout.getLineBottom(i) - layout.getLineTop(first) > height) { groups += first until i; first = i }
+        }
+        groups += first until layout.lineCount
+        return groups.take(MAX_PAGES).map { g ->
+            val top = layout.getLineTop(g.first); val tall = layout.getLineBottom(g.last) - top
+            pixels(width, height) { c ->
+                c.clipRect(0, 0, width, height)
+                c.translate(0f, (height - tall) / 2f - top)
+                c.clipRect(0, top, width, top + tall)
+                layout.draw(c)
+            }
+        }
+    }
+
+    internal fun pixelPages(text: String, rgb: Int, width: Int, height: Int, scale: Int, align: TextAlign, until: Int): List<IntArray> {
+        val words = text.uppercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val perLine = maxOf(1, (width + scale) / (4 * scale))
+        val lines = mutableListOf<String>()
+        for (w in words) for (piece in w.chunked(perLine)) {
+            val joined = lines.lastOrNull()?.let { "$it $piece" }
+            if (joined != null && joined.length <= perLine) lines[lines.size - 1] = joined else lines += piece
+        }
+        if (lines.isEmpty()) lines += ""
+        val perPage = maxOf(1, (height + scale) / (6 * scale))
+        var shown = until
+        return lines.chunked(perPage).take(MAX_PAGES).map { page ->
+            val s = dev.vibribbonee.backpackart.play.Screen(width, height)
+            var top = (height - (page.size * 6 * scale - scale)) / 2
+            for (l in page) {
+                val w = (l.length * 4 - 1) * scale
+                val left = when (align) { TextAlign.LEFT -> 0; TextAlign.RIGHT -> width - w; else -> (width - w) / 2 }
+                l.forEachIndexed { k, ch -> if (shown-- > 0) s.text(ch.toString(), left + k * 4 * scale, top, rgb, scale) }
+                shown--
+                top += 6 * scale
+            }
+            s.pixels.copyOf()
+        }
     }
 
     class Line(val text: String, val rgb: Int, val share: Float)

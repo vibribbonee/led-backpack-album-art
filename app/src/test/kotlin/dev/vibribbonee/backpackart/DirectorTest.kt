@@ -33,6 +33,9 @@ private class FakeBackpack : Panel {
     /** As after a timer: a full picture only fits once the one on show is gone. */
     var tight = false
     var sendMs = 0L
+    /** Seconds the last show command asked for, and how many show commands came on their own. */
+    var held = -1
+    var shows = 0
 
     override suspend fun playback() = playing.also { asked++ }
     override suspend fun play(p: Playback) { playing = p; onShow = PROGRAM }
@@ -53,12 +56,12 @@ private class FakeBackpack : Panel {
                 slots.remove(f[13].toInt())
                 if (onShow == f[13].toInt()) { flashes++; onShow = PROGRAM }
             }
-            if (f[10].toInt() == 0x18) onShow = f[13].toInt()
+            if (f[10].toInt() == 0x18) { onShow = f[13].toInt(); if (f[11].toInt() == 6) held = (f[16].toInt() and 255) or ((f[17].toInt() and 255) shl 8) }
         }
     }
     override suspend fun request(command: Packets.Command) {
         val f = command.frame(1)
-        if (f[10].toInt() == 0x18) onShow = f[13].toInt()
+        if (f[10].toInt() == 0x18) { onShow = f[13].toInt(); shows++; if (f[11].toInt() == 6) held = (f[16].toInt() and 255) or ((f[17].toInt() and 255) shl 8) }
         if (f[10].toInt() == 0x08) { keys.remove(f[13] + 1); if (onShow == f[13].toInt()) { flashes++; onShow = PROGRAM } }
     }
     override suspend fun storedKeys() = keys.toMap()
@@ -110,6 +113,35 @@ class DirectorTest {
         advanceTimeBy(Director.PAUSE_GRACE_MS - 1); pause.cancel()
         director.update(playing("One", true))
         assertEquals("the same cover is not sent again", 1, backpack.sent)
+    }
+
+    @Test fun `without the safety net a picture stays for hours and nothing is kept up`() = runTest {
+        covers.local = still(1); director.update(playing("One"))
+        assertEquals(Packets.LONGEST, backpack.held)
+        director.keepUp()
+        assertEquals(0, backpack.shows)
+    }
+
+    @Test fun `with the safety net a picture holds a minute and is kept up while the phone is there`() = runTest {
+        var net = true
+        director = Director(backpack, covers, memory, status, hold = { if (net) Director.SAFETY_HOLD_S else Packets.LONGEST })
+        covers.local = still(1); director.update(playing("One"))
+        assertEquals(Director.SAFETY_HOLD_S, backpack.held)
+        val slot = backpack.onShow
+        director.keepUp()
+        assertEquals(1, backpack.shows); assertEquals(slot, backpack.onShow); assertEquals(Director.SAFETY_HOLD_S, backpack.held)
+        // Switched off: the picture gets the long time once, then nothing more.
+        net = false
+        director.keepUp(); director.keepUp()
+        assertEquals(2, backpack.shows); assertEquals(Packets.LONGEST, backpack.held)
+        assertEquals(0, backpack.flashes)
+    }
+
+    @Test fun `the safety net leaves the backpack's own picture alone`() = runTest {
+        director = Director(backpack, covers, memory, status, hold = { Director.SAFETY_HOLD_S })
+        director.update(idle(false))
+        director.keepUp()
+        assertEquals(0, backpack.shows)
     }
 
     @Test fun `goes dark soon after a reconnect`() = runTest {

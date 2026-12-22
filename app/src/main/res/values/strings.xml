@@ -444,6 +444,11 @@
     <string name="live_simon_hard">Hard: only the new colour shows</string>
     <string name="live_maze_hard">Hard: walls fade, red holes end it</string>
     <string name="live_maze_hidden">Walls hidden from the start</string>
+    <string name="safety_net">Its own pictures without the phone</string>
+    <string name="safety_net_hint">A minute after the phone is gone.</string>
+    <string name="text_size">Size</string>
+    <string name="text_size_fit">Fit</string>
+    <string name="text_pages">%1$d pages, turning by themselves.</string>
     <string name="live_side_red">Red</string>
     <string name="live_side_blue">Blue</string>
     <string name="live_side_white">White</string>
