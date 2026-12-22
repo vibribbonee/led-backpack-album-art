@@ -17,6 +17,9 @@ import dev.vibribbonee.backpackart.Pin
 import dev.vibribbonee.backpackart.Program
 import dev.vibribbonee.backpackart.ProgramStore
 import dev.vibribbonee.backpackart.Settings
+import dev.vibribbonee.backpackart.SettingsStore
+import dev.vibribbonee.backpackart.PlayGroups
+import androidx.compose.foundation.clickable
 import dev.vibribbonee.backpackart.Status
 import dev.vibribbonee.backpackart.ble.LinkState
 import dev.vibribbonee.backpackart.image.PanelPicture
@@ -74,6 +77,7 @@ internal fun Programs(s: Settings, status: Status) {
         LoyPictures(s, all, ready, backpack, copies) { note = it }
         BackToCovers()
         val chosen = looping
+        Groups(s, backpack, all.map { it.number }, chosen) { looping = it }
         if (chosen == null) OutlinedButton({
             val now = Playback.parse(s.normalPlayback)?.takeIf { s.defaultSlot == null }
             looping = now?.let { if (it.mode == 0) it.ids else listOfNotNull(it.ids.getOrNull(it.index)) }.orEmpty().filter { n -> all.any { it.number == n } }
@@ -180,3 +184,30 @@ internal fun SavingSettings(s: Settings) {
 
 /** Once through, or for so many seconds: for pictures saved from then on. */
 private val PLAY_SECONDS = listOf(0, 5, 10, 30)
+
+/**
+ * Play groups: a tap loops one. While choosing what loops, the choice can be kept under a name, and groups can go.
+ * [pick] fills the choice from a group, to change it.
+ */
+@Composable
+private fun Groups(s: Settings, backpack: String, saved: List<Int>, chosen: List<Int>?, pick: (List<Int>) -> Unit) {
+    val store = SettingsStore.get(LocalContext.current)
+    val groups = PlayGroups.of(s.playGroups, backpack)
+    val now = Playback.parse(s.normalPlayback)?.takeIf { s.defaultSlot == null && it.mode == 0 }?.ids
+    if (groups.isNotEmpty()) ScrollRow {
+        for (g in groups) {
+            val plays = PlayGroups.playable(g, saved)
+            if (chosen == null) FilterChip(plays.isNotEmpty() && plays == now, { BackpackService.perform(Action.Loop(plays)) }, { Text(g.name) }, enabled = plays.isNotEmpty())
+            else InputChip(false, { pick(plays) }, { Text(g.name) }, trailingIcon = {
+                Icon(ToolSymbols.REMOVE, tr(R.string.delete_group, g.name), Modifier.size(18.dp).clickable { store.update { it.copy(playGroups = PlayGroups.without(it.playGroups, backpack, g.name)) } })
+            })
+        }
+    }
+    if (chosen != null && chosen.isNotEmpty()) {
+        var name by remember { mutableStateOf("") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(name, { name = it.take(30) }, Modifier.weight(1f), label = { Text(tr(R.string.group_name)) }, singleLine = true)
+            OutlinedButton({ store.update { it.copy(playGroups = PlayGroups.with(it.playGroups, backpack, PlayGroups.Group(name, chosen))) }; name = "" }, enabled = name.isNotBlank()) { Text(tr(R.string.keep_group)) }
+        }
+    }
+}

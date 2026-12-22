@@ -445,6 +445,9 @@
     <string name="live_maze_hard">Hard: walls fade, red holes end it</string>
     <string name="live_maze_hidden">Walls hidden from the start</string>
     <string name="safety_net">Its own pictures without the phone</string>
+    <string name="group_name">Group name</string>
+    <string name="keep_group">Keep</string>
+    <string name="delete_group">Remove %1$s</string>
     <string name="safety_net_hint">A minute after the phone is gone.</string>
     <string name="text_size">Size</string>
     <string name="text_size_fit">Fit</string>
