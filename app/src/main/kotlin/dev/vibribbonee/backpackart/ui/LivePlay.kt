@@ -203,7 +203,12 @@ internal fun GameControls(
         Controls.BATS -> Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             for (p in if (guest || vsPhone || seats < 2) listOf(player) else listOf(0, 1)) SlidePad(p, Modifier.weight(1f).heightIn(max = 420.dp).fillMaxHeight(), send)
         }
-        Controls.TILT -> { Sensing(Sensor.TYPE_GRAVITY, player = player, send = send); Pad(m, colour.copy(alpha = 0.5f), tr(R.string.live_tilt)) { send(Input.Touch(32, 32, player)) } }
+        Controls.TILT -> {
+            // A guide (Maze with friends) gets the game's map to tap on instead of rolling.
+            val map by BackpackService.livePhone.collectAsState()
+            if (!guest && map != null) Crowd(map, player, send)
+            else { Sensing(Sensor.TYPE_GRAVITY, player = player, send = send); Pad(m, colour.copy(alpha = 0.5f), tr(R.string.live_tilt)) { send(Input.Touch(32, 32, player)) } }
+        }
         Controls.SHAKE -> { Sensing(Sensor.TYPE_LINEAR_ACCELERATION, player = player, send = send); Pad(m, colour, tr(R.string.live_shake_now)) {} }
         Controls.RAISE -> { Sensing(Sensor.TYPE_GRAVITY, raise = true, player = player, send = send); Pad(m, colour.copy(alpha = 0.5f), tr(R.string.live_raise_now)) {} }
         Controls.PHOTO -> PhotoPad(player, colour, send)

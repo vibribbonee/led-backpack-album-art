@@ -817,6 +817,7 @@
     <string name="loy_pictures_got">%1$d pictures from LOY, also in your library.</string>
     <string name="loy_pictures_none">LOY has none of these pictures.</string>
     <string name="colour_from_camera">Colour from the camera</string>
+    <string name="live_maze_guide">You guide, they roll in the dark</string>
     <string name="shades">Colours</string>
     <string name="shades_all">All</string>
     <string name="shades_green">4 greens</string>

@@ -135,9 +135,15 @@ class Targets(random: Random, now: Long) : LiveGame(random) {
     companion object { const val PX_PER_RAD = 90f }
 }
 
-/** Tilt the phone to roll the marble out of the maze. */
-/** @param hard the walls fade away (they still stop you, and show where you bump them), and red holes end the run */
-class Maze(random: Random, now: Long, private val hard: Boolean = false, players: Int = 1) : LiveGame(random) {
+/**
+ * Tilt the phone to roll the marble out of the maze. With friends it is a race, each tilting their own; with [guide],
+ * this phone does not roll: it shows the whole maze, the backpack shows only the walls near each ball, and a tap on the
+ * map flashes a marker there.
+ * @param hard the walls fade away (they still stop you, and show where you bump them), and red holes end the run
+ */
+class Maze(random: Random, now: Long, private val hard: Boolean = false, players: Int = 1, guide: Boolean = false) : LiveGame(random) {
+    /** Only with someone to guide. */
+    val guiding = guide && players >= 2
     val wall = BooleanArray(64 * 64)
     /** Top left corners of the 2×2 holes. */
     val holes = mutableListOf<Pair<Int, Int>>()
@@ -145,6 +151,9 @@ class Maze(random: Random, now: Long, private val hard: Boolean = false, players
     private class Ball { var x = 2.5f; var y = 2.5f; var vx = 0f; var vy = 0f; var ax = 0f; var ay = 0f; var fell = false; var home = 0L }
     private val balls = List(players.coerceIn(1, Staged.MAX_PLAYERS)) { Ball() }
     private var bumpX = 0f; private var bumpY = 0f; private var bumpUntil = 0L
+    private var markX = 0; private var markY = 0; private var markUntil = 0L
+    /** The guide has no ball. */
+    private fun rolls(i: Int) = !(guiding && i == 0)
     /** On your own: -1 once home. In a race: the first home; -1 if nobody made it. */
     override fun result(): Int? = when {
         done == 0L -> null
@@ -191,7 +200,10 @@ class Maze(random: Random, now: Long, private val hard: Boolean = false, players
     override fun input(e: Input, now: Long) {
         when (e) {
             is Input.Tilt -> balls.getOrNull(e.player)?.let { it.ax = -e.x; it.ay = e.y }
-            is Input.Touch -> if (done != 0L) { build(); start = now }
+            is Input.Touch -> when {
+                done != 0L -> { build(); start = now }
+                guiding && e.player == 0 -> { markX = e.x.coerceIn(0, 62); markY = e.y.coerceIn(0, 62); markUntil = now + MARK_MS }
+            }
             else -> {}
         }
     }
@@ -200,7 +212,7 @@ class Maze(random: Random, now: Long, private val hard: Boolean = false, players
         val dt = (now - last).coerceIn(0, 100) / 1000f; last = now; this.now = now
         if (done != 0L) return
         for ((i, b) in balls.withIndex()) {
-            if (b.fell || b.home != 0L) continue
+            if (b.fell || b.home != 0L || !rolls(i)) continue
             b.vx = (b.vx + b.ax * dt * 4f) * 0.97f; b.vy = (b.vy + b.ay * dt * 4f) * 0.97f
             val steps = (maxOf(abs(b.vx), abs(b.vy)) * dt / 0.5f).toInt() + 1
             repeat(steps) {
@@ -213,22 +225,40 @@ class Maze(random: Random, now: Long, private val hard: Boolean = false, players
             else if (b.x > (N - 1) * C && b.y > (N - 1) * C) { b.home = now; if (winner < 0) winner = i }
         }
         // Over when someone is home, or when every ball fell.
-        if (winner >= 0 || balls.all { it.fell }) done = now
+        if (winner >= 0 || balls.withIndex().all { (i, b) -> b.fell || !rolls(i) }) done = now
     }
 
-    override fun draw(s: Screen) {
+    /** The guide's map: everything, always lit, and the marker. */
+    override fun phone(): Screen? {
+        if (!guiding) return null
+        map.clear(); drawMaze(map, all = true)
+        return map
+    }
+    private val map = Screen()
+
+    override fun draw(s: Screen) = drawMaze(s, all = false)
+
+    private fun drawMaze(s: Screen, all: Boolean) {
         s.clear()
         // In hard mode the walls fade out after two seconds; a bump lights the wall nearby for a moment.
-        val fade = if (!hard) 1f else (1f - (now - start - 2000) / 8000f).coerceIn(0f, 1f)
+        // Guided, the backpack shows only the walls a few steps round each ball, like a lantern.
+        val fade = if (all) 1f else if (guiding) 0f else if (!hard) 1f else (1f - (now - start - 2000) / 8000f).coerceIn(0f, 1f)
         val near = now < bumpUntil
+        val lanterns = if (guiding && !all) balls.withIndex().filter { (i, b) -> rolls(i) && !b.fell } .map { it.value } else emptyList()
         for (i in wall.indices) if (wall[i]) {
-            val lit = if (near && abs(i % 64 - bumpX) < 6 && abs(i / 64 - bumpY) < 6) 1f else fade
+            val x = i % 64; val y = i / 64
+            val lit = when {
+                near && abs(x - bumpX) < 6 && abs(y - bumpY) < 6 -> 1f
+                lanterns.any { abs(x - it.x - 1) < LANTERN && abs(y - it.y - 1) < LANTERN } -> 1f
+                else -> fade
+            }
             if (lit > 0f) s.pixels[i] = ((0x20 * lit).toInt() shl 16) or ((0x30 * lit).toInt() shl 8) or (0x80 * lit).toInt()
         }
-        for ((hx, hy) in holes) s.fill(hx, hy, 2, 2, Colours.RED)
+        if (now < markUntil && (now / 150) % 2 == 0L) s.fill(markX, markY, 2, 2, Colours.WHITE)
+        for ((hx, hy) in holes) if (all || !guiding || lanterns.any { abs(hx - it.x) < LANTERN && abs(hy - it.y) < LANTERN }) s.fill(hx, hy, 2, 2, Colours.RED)
         s.fill((N - 1) * C + 2, (N - 1) * C + 2, C - 3, C - 3, Colours.GREEN)
         val solo = balls.size == 1
-        for ((i, b) in balls.withIndex()) if (!b.fell) s.fill(b.x.toInt(), b.y.toInt(), 2, 2, if (solo) Colours.YELLOW else Colours.PLAYER[i])
+        for ((i, b) in balls.withIndex()) if (!b.fell && rolls(i)) s.fill(b.x.toInt(), b.y.toInt(), 2, 2, if (solo) Colours.YELLOW else Colours.PLAYER[i])
         if (done == 0L) return
         s.fill(4, 22, 56, 20, Colours.BLACK)
         when {
@@ -240,5 +270,5 @@ class Maze(random: Random, now: Long, private val hard: Boolean = false, players
 
     private fun bump(px: Float, py: Float) { if (hard) { bumpX = px; bumpY = py; bumpUntil = now + 500 } }
 
-    companion object { const val N = 9; const val C = 7; const val HOLES = 7 }
+    companion object { const val N = 9; const val C = 7; const val HOLES = 7; private const val LANTERN = 6; private const val MARK_MS = 2000L }
 }

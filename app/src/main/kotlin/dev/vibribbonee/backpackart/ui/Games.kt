@@ -87,19 +87,23 @@ private fun LiveTool(g: LiveGames, status: Status, live: Pin.Live?, ready: Boole
     var seats by rememberSaveable(g) { mutableStateOf(live?.setup?.seats?.takeIf { live.game == g } ?: g.minSeats) }
     var word by rememberSaveable(g) { mutableStateOf("") }
     var faces by remember { mutableStateOf(live?.setup?.faces ?: emptyList()) }
+    var guide by rememberSaveable(g) { mutableStateOf(live?.setup?.guide ?: false) }
     // A friend who joined Rally takes the other bat.
     val joined by dev.vibribbonee.backpackart.party.PartyHost.joined.collectAsState()
     val friend = g == LiveGames.RALLY && 1 in joined
     fun start(vs: Boolean = vsPhone, tr: Boolean = tricky, n: Int = seats) = BackpackService.pin(Pin.Live(g, Setup(vs && !friend, tr, needsIntro(context, g), players = if (g.friends) dev.vibribbonee.backpackart.party.PartyHost.players else 1,
         apart = friend && dev.vibribbonee.backpackart.party.PartyHost.secondBackpack, seats = if (friend) 1 else n.coerceAtMost(g.seats),
         word = word.takeIf { g == LiveGames.HANGMAN && it.length >= 2 }, faces = if (g == LiveGames.LOOKOUT) faces else emptyList(),
-        pictures = if (g == LiveGames.PIXEL_GUESS || g == LiveGames.HOT_COLD) guessPictures() else emptyList()), System.currentTimeMillis()))
+        pictures = if (g == LiveGames.PIXEL_GUESS || g == LiveGames.HOT_COLD) guessPictures() else emptyList(),
+        guide = guide && g == LiveGames.MAZE), System.currentTimeMillis()))
     // While it runs, the game covers the whole screen; its rules are on the backpack.
     if (playing) LiveScreen(g, live!!.setup.vsPhone, { start() }, { BackpackService.pin(null) }, live.setup.seats)
     else Hint(g.hint())
     if (g.friends) PartyCard(ready)
     if (g == LiveGames.HANGMAN) SecretWord(word) { word = it }
     if (g == LiveGames.LOOKOUT) FacePicker(faces) { faces = it }
+    // Only once someone joined: there is nobody to guide before.
+    if (g == LiveGames.MAZE && joined.isNotEmpty()) Toggle(tr(R.string.live_maze_guide), null, guide) { guide = it; if (playing) start() }
     // Against the phone first: it decides whether the player count matters (duels are you against one bot).
     val vs = vsPhone && g.canVsPhone && !friend
     if (g.canVsPhone && !friend) Toggle(tr(R.string.live_vs_phone), null, vsPhone) { setVs(it); if (playing) start(vs = it) }
