@@ -26,6 +26,12 @@
   .key { flex: 1; border-radius: 8px; background: #3a3a48; display: flex; align-items: center; justify-content: center; font-size: 20px; }
   .key:active { outline: 2px solid #fff; }
   div.small { padding: 14px; color: #ccc; }
+  #start { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 20px; text-align: center; }
+  #applink, #here { padding: 16px; border-radius: 12px; font-size: 18px; font-weight: 600; text-decoration: none; border: 0; }
+  #applink { background: var(--c); color: #fff; }
+  #here { background: #26263a; color: #fff; }
+  #applink:active, #here:active { outline: 3px solid #fff; outline-offset: -3px; }
+  #start .note { color: #aaa; font-size: 14px; }
   #hand { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
   .status { font-size: 20px; }
   .fan { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; overflow-y: auto; touch-action: pan-y; }
@@ -43,9 +49,15 @@
 </head>
 <body>
 <div id="app">
-  <header><div id="dot"></div><div id="who">Joining…</div><div id="score"></div></header>
+  <header><div id="dot"></div><div id="who">Backpack Art party</div><div id="score"></div></header>
   <div id="news"></div>
-  <div id="pad"><div id="wait">Joining the game…</div></div>
+  <div id="pad">
+    <div id="start">
+      <a id="applink" href="#">Open in the Backpack Art app</a>
+      <button id="here">Play in this browser</button>
+      <div class="note">The app plays on your own backpack too. The browser is just a controller.</div>
+    </div>
+  </div>
 </div>
 <script>
 "use strict";
@@ -55,6 +67,10 @@ const NEWS = { HOLD: "Thumb down to start", READY: "Get ready…", POINT: "Point
 let me = null, token = null, queue = [], layout = "", frame = null, stage = "", lastNews = "";
 
 const pad = document.getElementById("pad");
+// "Open in the app": the same host and port this page came from, handed to the app so it joins straight away.
+const applink = document.getElementById("applink");
+applink.href = `backpackart://join?h=${location.hostname}&p=${location.port || 80}`;
+document.getElementById("here").addEventListener("click", () => { pad.innerHTML = ""; const w = el("div", null, "Joining…"); w.id = "wait"; pad.append(w); join(); });
 function send(line) { queue.push(line); }
 setInterval(() => {
   if (!token || !queue.length) return;
@@ -282,7 +298,6 @@ function show(spec) {
     default: pad.append(hold("Tap", () => send("D"), () => send("U")));
   }
 }
-join();
 </script>
 </body>
 </html>

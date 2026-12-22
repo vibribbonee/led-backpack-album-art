@@ -75,6 +75,10 @@ class MainActivity : ComponentActivity() {
 
     /** A picture shared from another app: copied here first, as the right to read it may not last. */
     private fun shared(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            dev.vibribbonee.backpackart.party.PartyLink.parse(intent.data)?.let { dev.vibribbonee.backpackart.party.PartyLink.pending.value = it }
+            return
+        }
         if (intent?.action != Intent.ACTION_SEND) return
         val from = intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java) ?: return
         val app = applicationContext
@@ -143,6 +147,7 @@ private fun App(resumed: Int) {
     // Something shared from another app opens in Make → Picture.
     val incoming by Shared.incoming.collectAsState()
     LaunchedEffect(incoming) { if (incoming != null) { tab = Tab.MAKE; tool = MakeTool.FILE } }
+    dev.vibribbonee.backpackart.ui.JoinFromLink() // a tapped "Open in the app" party link joins over whatever is open
     val inner = when (tab) { Tab.NOW, Tab.SETTINGS -> page != null; Tab.MAKE -> tool != null; Tab.PLAY -> game != null }
     fun back() { when (tab) { Tab.NOW, Tab.SETTINGS -> page = null; Tab.MAKE -> tool = null; Tab.PLAY -> gameKey = null } }
     BackHandler(inner || tab != Tab.NOW) { if (inner) back() else tab = Tab.NOW }

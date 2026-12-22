@@ -84,16 +84,24 @@ internal fun PartyCard(ready: Boolean) {
     if (joining) GuestScreen { joining = false }
 }
 
-/** A phone that joined someone's party: find them, then be a controller. */
+/** Opens the guest screen when a tapped "Open in the app" link is waiting, and joins that host straight away. */
 @Composable
-private fun GuestScreen(close: () -> Unit) = Dialog(
+internal fun JoinFromLink() {
+    val pending by dev.vibribbonee.backpackart.party.PartyLink.pending.collectAsState()
+    pending?.let { (address, port) -> GuestScreen(direct = address to port) { dev.vibribbonee.backpackart.party.PartyLink.pending.value = null } }
+}
+
+/** A phone that joined someone's party: find them (or go straight to [direct] from a link), then be a controller. */
+@Composable
+private fun GuestScreen(direct: Pair<String, Int>? = null, close: () -> Unit) = Dialog(
     { PartyGuest.leave(); PartyGuest.stopLooking(); close() },
     DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     DisposableEffect(Unit) {
-        PartyGuest.look(context); view.keepScreenOn = true
+        if (direct != null) PartyGuest.join(direct.first, direct.second) else PartyGuest.look(context)
+        view.keepScreenOn = true
         onDispose { PartyGuest.leave(); PartyGuest.stopLooking(); view.keepScreenOn = false }
     }
     val state by PartyGuest.state.collectAsState()
