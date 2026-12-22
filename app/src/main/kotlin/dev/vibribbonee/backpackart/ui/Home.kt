@@ -28,7 +28,7 @@ import dev.vibribbonee.backpackart.Updater
 import dev.vibribbonee.backpackart.ble.LinkState
 
 internal enum class Page(@StringRes private val res: Int) {
-    SHOW(R.string.page_show_something_now), OWN(R.string.page_your_own_covers), DAY(R.string.page_brightness_through_the_day), LOOK(R.string.page_picture_look), APPS(R.string.page_music_sources), IDLE(R.string.page_when_nothing_is_playing), ONLINE(R.string.page_online_covers), DISPLAYS(R.string.page_displays), ABOUT(R.string.page_about_and_updates), BATTERY(R.string.page_power_bank), FLASH(R.string.flash_heading);
+    SHOW(R.string.page_show_something_now), OWN(R.string.page_your_own_covers), DAY(R.string.page_brightness_through_the_day), LOOK(R.string.page_picture_look), APPS(R.string.page_music_sources), IDLE(R.string.page_when_nothing_is_playing), ONLINE(R.string.page_online_covers), DISPLAYS(R.string.page_displays), ABOUT(R.string.page_about_and_updates), BATTERY(R.string.page_power_bank), FLASH(R.string.flash_heading), BACKPACK(R.string.page_backpack), NET(R.string.page_online);
 
     val title get() = tr(res)
 }
@@ -100,7 +100,15 @@ internal fun ColumnScope.SettingsHub(s: Settings, status: Status, open: (Page) -
     val update by updater.status.collectAsState()
     Group(tr(R.string.display)) {
         PageRow(Page.DISPLAYS.title, listOfNotNull(tr(R.string.backpack).takeIf { s.activeBackpack != null }, tr(R.string.led_panel).takeIf { s.activeMatrix != null }).joinToString(tr(R.string.list_and)).ifEmpty { tr(R.string.none_chosen_yet) }) { open(Page.DISPLAYS) }
+        if (s.activeBackpack != null) PageRow(Page.BACKPACK.title, s.name ?: tr(R.string.backpack)) { open(Page.BACKPACK) }
         PageRow(Page.DAY.title, if (s.dayOn) tr(R.string.on_time_points, s.day.points.size) else tr(R.string.off)) { open(Page.DAY) }
+    }
+    Group(tr(R.string.album_art)) {
+        PageRow(Page.APPS.title, remember(s) { s.appsSummary(context) }) { open(Page.APPS) }
+        PageRow(Page.LOOK.title, s.lookSummary()) { open(Page.LOOK) }
+        PageRow(Page.IDLE.title, s.idleSummary()) { open(Page.IDLE) }
+    }
+    Group(tr(R.string.extras)) {
         PageRow(Page.FLASH.title, if (s.flashApps.isEmpty()) tr(R.string.off) else tr(R.string.flash_apps_n, s.flashApps.size)) { open(Page.FLASH) }
         if (s.activeBackpack != null) {
             val tracker = remember { BatteryTracker.get(context) }
@@ -109,18 +117,10 @@ internal fun ColumnScope.SettingsHub(s: Settings, status: Status, open: (Page) -
             PageRow(Page.BATTERY.title, battery.summary(watts)) { open(Page.BATTERY) }
         }
     }
-    Group(tr(R.string.album_art)) {
-        PageRow(Page.APPS.title, remember(s) { s.appsSummary(context) }) { open(Page.APPS) }
-        PageRow(Page.ONLINE.title, when {
-            s.findMissing && s.findAnimated -> tr(R.string.missing_and_animated_covers)
-            s.findMissing -> tr(R.string.missing_covers)
-            s.findAnimated -> tr(R.string.animated_covers)
-            else -> tr(R.string.off)
-        }) { open(Page.ONLINE) }
-        PageRow(Page.LOOK.title, s.lookSummary()) { open(Page.LOOK) }
-        PageRow(Page.IDLE.title, s.idleSummary()) { open(Page.IDLE) }
+    Group(null) {
+        PageRow(Page.NET.title, s.onlineSummary()) { open(Page.NET) }
+        PageRow(Page.ABOUT.title, update.newer?.let { tr(R.string.version_is_available, it.version) } ?: tr(R.string.version, updater.installed)) { open(Page.ABOUT) }
     }
-    Group(null) { PageRow(Page.ABOUT.title, update.newer?.let { tr(R.string.version_is_available, it.version) } ?: tr(R.string.version, updater.installed)) { open(Page.ABOUT) } }
 }
 
 @Composable

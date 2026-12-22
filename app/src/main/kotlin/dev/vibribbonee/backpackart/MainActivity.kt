@@ -29,6 +29,8 @@ import dev.vibribbonee.backpackart.ui.About
 import dev.vibribbonee.backpackart.ui.Connect
 import dev.vibribbonee.backpackart.ui.LocalConnect
 import dev.vibribbonee.backpackart.ui.BatteryPage
+import dev.vibribbonee.backpackart.ui.BackpackPage
+import dev.vibribbonee.backpackart.ui.OnlinePage
 import dev.vibribbonee.backpackart.ui.DayPage
 import dev.vibribbonee.backpackart.ui.DefaultPicture
 import dev.vibribbonee.backpackart.ui.Home
@@ -189,6 +191,8 @@ private fun App(resumed: Int) {
                     Page.ONLINE -> OnlineCovers(settings, status, store)
                     Page.ABOUT -> About()
                     Page.BATTERY -> BatteryPage()
+                    Page.BACKPACK -> BackpackPage(settings, status, store)
+                    Page.NET -> OnlinePage(settings, status, store)
                     Page.DISPLAYS -> Displays(settings, status, matrix, track, store, ::choose) { BackpackService.start(context) }
                 }
                 tab == Tab.SETTINGS -> SettingsHub(settings, status, open)

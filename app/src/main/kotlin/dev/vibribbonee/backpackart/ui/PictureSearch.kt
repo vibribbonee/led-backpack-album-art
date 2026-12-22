@@ -50,7 +50,7 @@ import kotlin.random.Random
  * What was searched and found, kept while the app runs: picking a picture and coming back finds the results as
  * they were, instead of an empty search.
  */
-private object Searched {
+internal object Searched {
     var source by mutableStateOf(Source.OPENVERSE)
     var moving by mutableStateOf(true)
     var words by mutableStateOf("")
@@ -176,12 +176,7 @@ internal fun PictureSearchCard(s: Settings, store: SettingsStore, size: Pair<Int
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(q.source.credit(), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                when (q.source) {
-                    Source.KLIPY -> if (s.klipyKey.isNotBlank()) TextButton({ store.update { it.copy(klipyKey = "") }; q.reset() }) { Text(tr(R.string.giphy_forget_key)) }
-                    Source.GIPHY -> if (s.giphyKey.isNotBlank()) TextButton({ store.update { it.copy(giphyKey = "") }; q.reset() }) { Text(tr(R.string.giphy_forget_key)) }
-                    Source.LOY -> if (loy != null) TextButton({ store.update { it.copy(loyGuest = "") }; q.reset() }) { Text(tr(R.string.search_loy_stop)) }
-                    else -> TextButton({ store.update { it.copy(pictureSearch = false) }; q.reset() }) { Text(tr(R.string.search_turn_off)) }
-                }
+                // Turning off and forgetting keys: Settings → Online, the one place for all of it.
             }
         }
     }

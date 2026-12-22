@@ -587,7 +587,6 @@
     <string name="search_title">Picture and GIF search</string>
     <string name="search_explained">Only your search words are sent.</string>
     <string name="search_turn_on">Turn on picture search</string>
-    <string name="search_turn_off">Turn off search</string>
     <string name="search_key_refused">Key refused. Check it or paste it again.</string>
     <string name="search_unreachable">Could not reach the library. Try again later.</string>
     <string name="search_klipy_key">Needs your own free KLIPY key.</string>
@@ -789,6 +788,15 @@
     <string name="text_place_above">Above</string>
     <string name="source_clip">Clip</string>
     <string name="no_camera_app">No camera app found.</string>
+    <string name="page_backpack">Backpack</string>
+    <string name="page_online">Online</string>
+    <string name="extras">Extras</string>
+    <string name="saving_pictures">Saving pictures</string>
+    <string name="online_all_off">Each is off until you turn it on.</string>
+    <string name="online_keys">Your keys</string>
+    <string name="loy_on">On, as a guest.</string>
+    <string name="loy_used_for">Used by picture search and Saved → Get pictures from LOY.</string>
+    <string name="backpack_page_offline">Connect to change these.</string>
     <string name="hide_from_scans">Hide from Bluetooth scans</string>
     <string name="after_minutes">%1$d min</string>
     <string name="hide_from_scans_hint">To connect again, switch the backpack off and on.</string>

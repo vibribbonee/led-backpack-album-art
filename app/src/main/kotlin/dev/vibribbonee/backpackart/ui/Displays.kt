@@ -26,8 +26,6 @@ internal fun Displays(s: Settings, backpack: Status, panel: Status, track: Track
         else {
             s.name?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             ConnectionStatus(s, backpack, track)
-            Panel(backpack)
-            Password(s, backpack, store)
             Paired(tr(R.string.word_backpack), if (s.password.isEmpty()) null else tr(R.string.this_also_forgets_its_password_make_sure), { choose(false) }) { change { it.copy(address = null, name = null, password = "") } }
         }
     }

@@ -38,11 +38,6 @@ internal fun Programs(s: Settings, status: Status) {
     val backpack = s.address
     val pinned by BackpackService.pinned.collectAsState()
     var deleting by remember { mutableStateOf<Program?>(null) }
-    // Storage wears out with writes; only saving does that, never showing, drawing live or games.
-    val store = remember { dev.vibribbonee.backpackart.SettingsStore.get(context) }
-    Toggle(tr(R.string.spare_storage), tr(R.string.spare_storage_detail, s.storageWrites), s.spareStorage) { on -> store.update { it.copy(spareStorage = on) } }
-    Text(tr(R.string.each_plays))
-    Choice(PLAY_SECONDS.map { if (it == 0) tr(R.string.play_once) else "$it s" }, PLAY_SECONDS.indexOf(s.playSeconds).coerceAtLeast(0)) { i -> store.update { it.copy(playSeconds = PLAY_SECONDS[i]) } }
     var looping by remember { mutableStateOf<List<Int>?>(null) } // in the order they were chosen
     var about by remember { mutableStateOf<Program?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -170,6 +165,17 @@ private fun LoyPictures(s: Settings, all: List<Program>, ready: LinkState.Ready,
             busy = false
         }
     }, Modifier.fillMaxWidth(), enabled = !busy) { Text(if (busy) tr(R.string.loy_pictures_busy) else tr(R.string.loy_pictures)) }
+}
+
+/** How saving works, for every picture saved: sparing the storage, and how long each plays. On the Backpack page. */
+@Composable
+internal fun SavingSettings(s: Settings) {
+    val context = LocalContext.current
+    // Storage wears out with writes; only saving does that, never showing, drawing live or games.
+    val store = remember { dev.vibribbonee.backpackart.SettingsStore.get(context) }
+    Toggle(tr(R.string.spare_storage), tr(R.string.spare_storage_detail, s.storageWrites), s.spareStorage) { on -> store.update { it.copy(spareStorage = on) } }
+    Text(tr(R.string.each_plays))
+    Choice(PLAY_SECONDS.map { if (it == 0) tr(R.string.play_once) else "$it s" }, PLAY_SECONDS.indexOf(s.playSeconds).coerceAtLeast(0)) { i -> store.update { it.copy(playSeconds = PLAY_SECONDS[i]) } }
 }
 
 /** Once through, or for so many seconds: for pictures saved from then on. */
