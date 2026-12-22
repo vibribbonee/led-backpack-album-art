@@ -3,6 +3,7 @@ package dev.vibribbonee.backpackart.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.DirectionsBike
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -60,4 +61,12 @@ internal val MakeTool.icon get() = with(Icons.Filled) {
         MakeTool.CLOCK -> Schedule; MakeTool.SIGNS -> Icons.AutoMirrored.Filled.DirectionsBike; MakeTool.SCORE -> Scoreboard; MakeTool.TIMER -> Timer
         MakeTool.FUN -> Casino; MakeTool.QR -> QrCode2; MakeTool.SAVED -> Backpack
     }
+}
+
+/** The drawing page's actions. */
+internal object DrawSymbols {
+    val UNDO = Icons.AutoMirrored.Filled.Undo
+    val CLEAR = Icons.Filled.DeleteOutline
+    val FILL = Icons.Filled.FormatColorFill
+    val FLIP = Icons.Filled.Flip
 }

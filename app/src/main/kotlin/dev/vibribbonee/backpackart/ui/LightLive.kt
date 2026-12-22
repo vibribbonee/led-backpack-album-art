@@ -96,10 +96,7 @@ internal fun LiveLight(canShow: Boolean, colours: @Composable (Int, (Int) -> Uni
             picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None) }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ start() }, Modifier.weight(1f), enabled = canShow) { Text(if (running) tr(R.string.start_over) else tr(R.string.show_now)) }
-        if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
-    }
+    ShowRow(if (running) tr(R.string.start_over) else tr(R.string.show_now), canShow) { start() }
     // The backpack can keep a loop of it and play it without the phone.
     val status by BackpackService.status.collectAsState()
     val scope = rememberCoroutineScope()

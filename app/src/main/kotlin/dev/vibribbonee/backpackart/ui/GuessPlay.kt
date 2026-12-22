@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -141,8 +142,13 @@ internal fun SecretWord(word: String, change: (String) -> Unit) = OutlinedTextFi
 @Composable
 internal fun FacePicker(faces: List<Face>, change: (List<Face>) -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // Off the main thread and read small: eight full phone photos would stall the app or run it out of memory.
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(8)) { uris: List<Uri> ->
-        change(uris.mapNotNull { u -> runCatching { context.contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()?.let(::faceOf) })
+        if (uris.isNotEmpty()) scope.launch {
+            val read = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { uris.mapNotNull { dev.vibribbonee.backpackart.image.Media.still(context.contentResolver, it, 256)?.let(::faceOf) } }
+            if (read.isNotEmpty()) change(read)
+        }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.weight(1f)) {

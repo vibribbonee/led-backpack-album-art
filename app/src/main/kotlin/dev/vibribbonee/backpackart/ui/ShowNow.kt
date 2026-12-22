@@ -20,6 +20,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
+import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -72,7 +73,7 @@ internal enum class MakeTool(@StringRes private val res: Int, @StringRes private
 @Composable
 internal fun MakeHub(s: Settings, open: (MakeTool) -> Unit) {
     val pinned by BackpackService.pinned.collectAsState()
-    if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
+    BackToCovers()
     // Timers and saved pictures are the backpack's own; an LED panel has neither.
     TileGrid(MakeTool.entries.filter { it != MakeTool.TIMER && it != MakeTool.SAVED || s.backpacks }) { t, m -> HubTile(t.icon, t.title, t.detail, m) { open(t) } }
 }
@@ -115,16 +116,15 @@ private fun Stage(p: PanelPicture?, s: Settings, status: Status, canShow: Boolea
 
 @Composable
 private fun Buttons(p: PanelPicture?, status: Status, canShow: Boolean, shown: Boolean, keep: Boolean) {
-    val pinned by BackpackService.pinned.collectAsState()
-    val ready = status.link is LinkState.Ready
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ BackpackService.pin(p?.let(Pin::Picture)) }, Modifier.weight(1f), enabled = canShow && p != null && !shown) { Text(if (shown) tr(R.string.on_show) else tr(R.string.show_now)) }
-        if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
-    }
-    Row(Modifier.fillMaxWidth()) {
-        TextButton({ p?.let { BackpackService.perform(Action.SaveProgram(it)) } }, enabled = ready && p != null && status.progress == null) { Text(tr(R.string.save_on_the_backpack_2)) }
-        if (keep) Keep(p)
-    }
+    ShowRow(if (shown) tr(R.string.on_show) else tr(R.string.show_now), canShow && p != null && !shown) { BackpackService.pin(p?.let(Pin::Picture)) }
+    SaveRow(p, status, keep)
+}
+
+/** Keeping a picture: on the backpack, so it plays without the phone, and in the library. */
+@Composable
+private fun SaveRow(p: PanelPicture?, status: Status, keep: Boolean = true) = Row(Modifier.fillMaxWidth()) {
+    TextButton({ p?.let { BackpackService.perform(Action.SaveProgram(it)) } }, enabled = status.link is LinkState.Ready && p != null && status.progress == null) { Text(tr(R.string.save_on_the_backpack_2)) }
+    if (keep) Keep(p)
 }
 
 /** Puts [p] in the library. */
@@ -289,18 +289,22 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     var sideways by rememberSaveable { mutableStateOf(false) }
     val words by produceState<PanelPicture?>(null, text, colour, effect, size, background, font, align, fill, moving, sideways) {
         delay(150) // not for every letter
-        value = if (text.isBlank()) null else withContext(Dispatchers.Default) {
+        // An empty field shows the example, so the preview is never a black square.
+        val say = text.trim().ifEmpty { SAMPLE_TEXT }
+        value = withContext(Dispatchers.Default) {
             val flat = TextPicture.fill(
-                if (sideways) TextPicture.draw(text.trim(), colour, effect, size.second, size.first, font, align) else TextPicture.draw(text.trim(), colour, effect, size.first, size.second, font, align), fill)
+                if (sideways) TextPicture.draw(say, colour, effect, size.second, size.first, font, align) else TextPicture.draw(say, colour, effect, size.first, size.second, font, align), fill)
             val letters = if (sideways) TextPicture.turn(flat) else flat
             val e = dev.vibribbonee.backpackart.play.Effect.entries.getOrNull(moving)
             if (e == null) TextPicture.behind(letters, background)
             else dev.vibribbonee.backpackart.image.Zones.over(letters, PanelPicture(64, 64, dev.vibribbonee.backpackart.play.EffectLoop.record({ r, t -> e.make(r, 0x2070FF, t) }, kotlin.random.Random(1))))
         }
     }
-    // The text field right under the preview, so you see what you type; the buttons come after the choices.
+    // As on every Make page: what it looks like, what you type, the button, then the choices.
     PanelPreview(remember(words, s.gamma) { words?.asSeen(s.gamma) }, status.progress, 240.dp)
-    OutlinedTextField(text, { text = it.take(100) }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.text)) })
+    OutlinedTextField(text, { text = it.take(100) }, Modifier.fillMaxWidth(), label = { Text(tr(R.string.text)) }, placeholder = { Text(SAMPLE_TEXT) }, singleLine = false)
+    val pinned by BackpackService.pinned.collectAsState()
+    Buttons(words, status, canShow, (pinned as? Pin.Picture)?.picture === words && words != null, keep = true)
     // Ready-made looks: one tap sets everything below, which can still be changed after.
     Chips(TextLook.entries, null, { it.title }) { l ->
         colour = l.colour; effect = l.effect; font = l.font; fill = l.fill; background = l.background
@@ -329,8 +333,6 @@ private fun TextTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
         moving = if (moving == it.ordinal) -1 else it.ordinal
     }
     if (effect != TextEffect.STILL) SlowHint()
-    val pinned by BackpackService.pinned.collectAsState()
-    Buttons(words, status, canShow, (pinned as? Pin.Picture)?.picture === words && words != null, keep = true)
 }
 
 @Composable
@@ -428,18 +430,23 @@ private fun DrawTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     fun change(to: IntArray) { undo = (undo + px).takeLast(30); set(to); haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick) }
 
     DrawPad(px, w, h, if (erase) 0 else colour, brush, mode, acrossX, acrossY, picked = { if (it != 0) colour = it; erase = it == 0; mode = DrawMode.PEN }) { change(it) }
-    ScrollRow {
-        OutlinedButton({ set(undo.last()); undo = undo.dropLast(1) }, enabled = undo.isNotEmpty()) { Text(tr(R.string.undo)) }
-        OutlinedButton({ change(IntArray(w * h)) }) { Text(tr(R.string.clear)) }
-        OutlinedButton({ change(IntArray(w * h) { if (px[it] == 0) colour else px[it] }) }) { Text(tr(R.string.fill_behind)) }
-        OutlinedButton({ change(flipped(px, w, h, true)) }) { Text(tr(R.string.flip_across)) }
-        OutlinedButton({ change(flipped(px, w, h, false)) }) { Text(tr(R.string.flip_down)) }
+    // Five icons fit one row on any phone; their names are read out and shown on a long press.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        DrawAction(DrawSymbols.UNDO, tr(R.string.undo), undo.isNotEmpty()) { set(undo.last()); undo = undo.dropLast(1) }
+        DrawAction(DrawSymbols.CLEAR, tr(R.string.clear), px.any { it != 0 }) { change(IntArray(w * h)) }
+        DrawAction(DrawSymbols.FILL, tr(R.string.fill_behind)) { change(IntArray(w * h) { if (px[it] == 0) colour else px[it] }) }
+        DrawAction(DrawSymbols.FLIP, tr(R.string.flip_across)) { change(flipped(px, w, h, true)) }
+        DrawAction(DrawSymbols.FLIP, tr(R.string.flip_down), turn = 90f) { change(flipped(px, w, h, false)) }
     }
+    // The pen next to the canvas; the button after it, the rarer choices last.
     Colours(if (erase) null else colour) { colour = it; erase = false }
     ScrollRow {
         for (n in listOf(1, 2, 4, 8)) FilterChip(brush == n, { brush = n }, { Text("$n") }, Modifier.semantics { contentDescription = tr(R.string.brush_of_leds, n) })
         FilterChip(erase, { erase = !erase }, { Text(tr(R.string.eraser)) })
     }
+    val shown = mine != null && pinned === mine
+    ShowRow(if (shown) tr(R.string.follows_your_drawing) else tr(R.string.show_now), canShow && !shown) { BackpackService.pin(Pin.Picture(picture).also { mine = it }) }
+    SaveRow(picture, status)
     ScrollRow {
         FilterChip(mode == DrawMode.BOX, { mode = if (mode == DrawMode.BOX) DrawMode.PEN else DrawMode.BOX }, { Text(tr(R.string.draw_box)) })
         FilterChip(mode == DrawMode.PICK, { mode = if (mode == DrawMode.PICK) DrawMode.PEN else DrawMode.PICK }, { Text(tr(R.string.draw_pick)) })
@@ -459,15 +466,6 @@ private fun DrawTool(s: Settings, status: Status, canShow: Boolean, size: Pair<I
     }
     val speeds = listOf(400, 200, 100)
     if (frames.size > 1) Choice(listOf(tr(R.string.speed_slow), tr(R.string.speed_normal), tr(R.string.speed_fast)), speeds.indexOf(frameMs)) { frameMs = speeds[it] }
-    val shown = mine != null && pinned === mine
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ BackpackService.pin(Pin.Picture(picture).also { mine = it }) }, Modifier.weight(1f), enabled = canShow && !shown) { Text(if (shown) tr(R.string.follows_your_drawing) else tr(R.string.show_now)) }
-        if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
-    }
-    Row {
-        TextButton({ BackpackService.perform(Action.SaveProgram(picture)) }, enabled = status.link is LinkState.Ready && status.progress == null) { Text(tr(R.string.save_on_the_backpack_2)) }
-        Keep(picture)
-    }
 }
 
 @Composable
@@ -479,10 +477,7 @@ private fun ClockTool(s: Settings, status: Status, canShow: Boolean, size: Pair<
         Faces.clock(LocalDateTime.now(), DateFormat.is24HourFormat(context), s.clockDate, s.clockColour, size.first, size.second)
     }
     PanelPreview(remember(face, s.gamma) { face.asSeen(s.gamma) }, status.progress, 240.dp)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ BackpackService.pin(Pin.Clock) }, Modifier.weight(1f), enabled = canShow && pinned != Pin.Clock) { Text(if (pinned == Pin.Clock) tr(R.string.on_show) else tr(R.string.show_now)) }
-        if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
-    }
+    ShowRow(if (pinned == Pin.Clock) tr(R.string.on_show) else tr(R.string.show_now), canShow && pinned != Pin.Clock) { BackpackService.pin(Pin.Clock) }
     ClockLook(s, store)
 }
 
@@ -510,7 +505,7 @@ private fun TimerTool(status: Status) {
         Text(if (on is Pin.Countdown) text(on.end - now + 999) else text(now - (on as Pin.Stopwatch).start), style = MaterialTheme.typography.displayMedium)
         Hint(tr(R.string.the_backpack_counts_by_itself_a_lost_con))
     }
-    if (on != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
+    BackToCovers()
     if (!ready) NotConnected(status)
     Heading(tr(R.string.countdown))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -558,7 +553,7 @@ private fun SignsTool(canShow: Boolean, carSignals: Boolean) {
         }
     }
     RideCard()
-    OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
+    BackToCovers(on = true)
 }
 
 /** Ride mode: speed, distance and time from the phone's location, and the speed on the backpack if wanted. Location only while on. */
@@ -638,10 +633,7 @@ private fun ScoreTool(s: Settings, canShow: Boolean, size: Pair<Int, Int>) {
     LaunchedEffect(picture) { if (mine != null && pinned === mine) BackpackService.pin(Pin.Picture(picture).also { mine = it }) }
     val shown = mine != null && pinned === mine
     PanelPreview(remember(picture, s.gamma) { picture.asSeen(s.gamma) }, null, 240.dp)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ BackpackService.pin(Pin.Picture(picture).also { mine = it }) }, Modifier.weight(1f), enabled = canShow && !shown) { Text(if (shown) tr(R.string.follows_the_score) else tr(R.string.show_now)) }
-        if (pinned != null) OutlinedButton({ BackpackService.pin(null) }) { Text(tr(R.string.back_to_album_art)) }
-    }
+    ShowRow(if (shown) tr(R.string.follows_the_score) else tr(R.string.show_now), canShow && !shown) { BackpackService.pin(Pin.Picture(picture).also { mine = it }) }
     Side(tr(R.string.left), left, leftRgb, { left = it }) { leftRgb = it }
     Side(tr(R.string.right), right, rightRgb, { right = it }) { rightRgb = it }
     OutlinedButton({ left = 0; right = 0 }, enabled = left + right > 0) { Text(tr(R.string.start_over)) }
@@ -713,7 +705,7 @@ private fun ChanceTool(s: Settings, status: Status, canShow: Boolean, size: Pair
     }, Modifier.fillMaxWidth().height(64.dp)) { Text(tr(when (kind) { Chance.BALL -> R.string.chance_ask; Chance.COIN -> R.string.chance_flip; Chance.DIE -> R.string.chance_roll; Chance.SLOTS -> R.string.chance_pull; Chance.WHEEL -> R.string.chance_spin }), style = MaterialTheme.typography.titleLarge) }
     last?.let { Text(if (kind == Chance.DIE) tr(R.string.chance_rolled, it.answer) else it.answer.lowercase().replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.headlineSmall) }
     val pinned by BackpackService.pinned.collectAsState()
-    if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
+    BackToCovers()
 }
 
 private fun Chance.title() = tr(when (this) { Chance.BALL -> R.string.chance_ball; Chance.COIN -> R.string.chance_coin; Chance.DIE -> R.string.chance_die; Chance.SLOTS -> R.string.chance_slots; Chance.WHEEL -> R.string.chance_wheel })
@@ -734,3 +726,14 @@ private enum class TextLook(
     ;
     val title get() = tr(res)
 }
+
+/** One of the drawing actions: an icon, its name under a long press. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DrawAction(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, enabled: Boolean = true, turn: Float = 0f, act: () -> Unit) =
+    TooltipBox(TooltipDefaults.rememberPlainTooltipPositionProvider(), { PlainTooltip { Text(name) } }, rememberTooltipState()) {
+        OutlinedIconButton(act, enabled = enabled) { Icon(icon, name, Modifier.rotate(turn)) }
+    }
+
+/** What the Text page shows before you type. */
+private const val SAMPLE_TEXT = "Hello"

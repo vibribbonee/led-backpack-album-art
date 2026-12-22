@@ -50,6 +50,15 @@ internal fun ColumnScope.Home(
     if (s.hasDisplay) PanelPreview(remember(main.picture, s.gamma) { main.picture?.asSeen(s.gamma) }, main.progress)
     if (s.activeBackpack != null) ConnectionStatus(s, status, track)
     if (s.activeMatrix != null) MatrixConnection(s, matrix, track)
+    // What you reach for most comes first: a lock to open, then the screen and its brightness.
+    if (locked && s.backpacks) Password(s, status, store)
+    (status.link as? LinkState.Ready)?.let {
+        if (!it.on) Button({ BackpackService.perform(Action.Power(true)) }, Modifier.fillMaxWidth()) { Text(tr(R.string.turn_the_screen_on)) }
+        Brightness(it, s, status)
+    }
+    if (matrix.link is LinkState.Ready) MatrixBrightness(s, store)
+    val pinned by BackpackService.pinned.collectAsState()
+    BackToCovers()
     if (!s.hasDisplay) {
         Text(tr(R.string.where_should_your_album_art_go), style = MaterialTheme.typography.titleMedium)
         Button({ if (s.address == null) choose() else { store.update { it.copy(backpacks = true) }; BackpackService.start(context) } }, Modifier.fillMaxWidth()) {
@@ -66,20 +75,11 @@ internal fun ColumnScope.Home(
         Toggle(tr(R.string.show_album_art), tr(if (s.albumArt) R.string.album_art_on else R.string.album_art_off), s.albumArt) { on -> store.update { it.copy(albumArt = on) } }
         TextButton({ store.update { it.copy(enabled = false) } }) { Text(tr(R.string.disconnect)) }
     }
-    if (locked && s.backpacks) Password(s, status, store)
     if (!canSeeMusic) MusicAccess()
     asking?.let { NewApp(it, store) }
     if (canSeeMusic) NearbyHidden(s)
     PowerAsk()
     NewVersion(updater, update)
-    (status.link as? LinkState.Ready)?.let {
-        if (!it.on) Button({ BackpackService.perform(Action.Power(true)) }, Modifier.fillMaxWidth()) { Text(tr(R.string.turn_the_screen_on)) }
-        Brightness(it, s, status)
-    }
-    if (matrix.link is LinkState.Ready) MatrixBrightness(s, store)
-
-    val pinned by BackpackService.pinned.collectAsState()
-    if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
 
     // Today's song may want a cover of the user's own.
     val own by remember { OwnCoverStore.get(context) }.flow.collectAsState()

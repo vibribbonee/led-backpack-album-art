@@ -69,12 +69,19 @@ class Media private constructor(private val resolver: ContentResolver, private v
                 val size = if (delays.size > 60) 192f else 384f
                 gifFrames(data, delays, MOST_FRAMES) { b -> frames += smaller(b, size) }?.let { Clip(frames, it) }
             } else null
-            val clip = gif ?: Clip(listOf(ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data))) { d, info, _ ->
-                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 1024))
-            }), listOf(0))
+            val clip = gif ?: Clip(listOf(still(data, 1024)), listOf(0))
             return Media(resolver, uri, data, if (clip.frames.size > 1) clip.delays.sumOf { it.toLong() } else 0, clip)
         }
+
+        /** A photo read at about [most] pixels across, never at full size: a phone photo is too big to hold many of. */
+        fun still(data: ByteArray, most: Int): Bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data))) { d, info, _ ->
+            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            d.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / most))
+        }
+
+        /** [still], from a file the user picked; null when it cannot be read. */
+        fun still(resolver: ContentResolver, uri: Uri, most: Int): Bitmap? =
+            runCatching { resolver.openInputStream(uri)?.use { it.readBytes() }?.let { still(it, most) } }.getOrNull()
 
         /** Always a copy, as [b] is used again for the next frame. */
         private fun smaller(b: Bitmap, most: Float): Bitmap {

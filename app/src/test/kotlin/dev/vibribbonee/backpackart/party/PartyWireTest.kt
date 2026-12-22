@@ -22,6 +22,12 @@ class PartyWireTest {
         assertEquals(Input.Button(1, 31), PartyWire.input("B 400", 1)) // up to the keyboard's keys
     }
 
+    @Test fun tapsReachTallPhonePictures() {
+        // Sea battle's phone picture is 104 tall, Lookout's 120: a friend's tap low down must arrive as it is.
+        assertEquals(Input.Touch(40, 100, 1), PartyWire.input(PartyWire.input(Input.Touch(40, 100))!!, 1))
+        assertEquals(Input.Touch(0, 255, 1), PartyWire.input("P -5 900", 1))
+    }
+
     @Test fun hostNewsRoundTrips() {
         val news = listOf(News2.You(3), News2.Game("SHAKE_RACE"), News2.Game(null), News2.At(Stage(Stage.Step.OVER, 0, 2)), News2.At(Stage(Stage.Step.COUNTDOWN, 3)),
             News2.Doing(Feedback(4, News.POINT)), News2.Doing(null), News2.Players(4))

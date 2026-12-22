@@ -76,7 +76,7 @@ internal fun Programs(s: Settings, status: Status) {
         Text(tr(R.string.of_in_use, all.size, Packets.PROGRAMS), style = MaterialTheme.typography.titleMedium)
         Hint(tr(R.string.the_backpack_cannot_send_its_pictures_ba))
         note?.let { Text(it) }
-        if (pinned != null) OutlinedButton({ BackpackService.pin(null) }, Modifier.fillMaxWidth()) { Text(tr(R.string.back_to_album_art)) }
+        BackToCovers()
         val chosen = looping
         if (chosen == null) OutlinedButton({
             val now = Playback.parse(s.normalPlayback)?.takeIf { s.defaultSlot == null }

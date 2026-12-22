@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.vibribbonee.backpackart.BackpackService
 import dev.vibribbonee.backpackart.R
 import dev.vibribbonee.backpackart.image.PanelPicture
 import kotlin.math.roundToInt
@@ -134,3 +135,18 @@ internal fun NotConnected(status: dev.vibribbonee.backpackart.Status, panelToo: 
         }
     }
 }
+
+/** The way back to the covers: shown while anything else is on the backpack, or when [on] says so. */
+@Composable
+internal fun BackToCovers(modifier: Modifier = Modifier.fillMaxWidth(), on: Boolean? = null) {
+    val pinned by BackpackService.pinned.collectAsState()
+    if (on ?: (pinned != null)) OutlinedButton({ BackpackService.pin(null) }, modifier) { Text(tr(R.string.back_to_album_art)) }
+}
+
+/** A page's main button, wide, with the way back to the covers beside it. Every page that shows something uses it. */
+@Composable
+internal fun ShowRow(label: String, enabled: Boolean, back: Boolean? = null, show: () -> Unit) =
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(show, Modifier.weight(1f), enabled = enabled) { Text(label) }
+        BackToCovers(Modifier, back)
+    }

@@ -38,7 +38,8 @@ object PartyWire {
             "U" -> Input.Up(player)
             "B" -> n(1)?.let { Input.Button(player, it.toInt().coerceIn(0, 31)) }
             "H" -> n(1)?.let { Input.Colour(player, it.toInt() and 0xFFFFFF) }
-            "P" -> { val x = n(1); val y = n(2); if (x == null || y == null) null else Input.Touch(x.toInt().coerceIn(0, 63), y.toInt().coerceIn(0, 63), player) }
+            // Up to a phone picture's size (Phone allows 128 × 256); the host fits it to what that player sees.
+            "P" -> { val x = n(1); val y = n(2); if (x == null || y == null) null else Input.Touch(x.toInt().coerceIn(0, 255), y.toInt().coerceIn(0, 255), player) }
             "A" -> { val x = n(1); val y = n(2); if (x == null || y == null) null else Input.Aim(x.coerceIn(-1f, 1f), y.coerceIn(-1f, 1f), player) }
             "T" -> { val x = n(1); val y = n(2); if (x == null || y == null) null else Input.Tilt(x.coerceIn(-20f, 20f), y.coerceIn(-20f, 20f), player) }
             "K" -> n(1)?.let { Input.Shake(player, it.coerceIn(0f, 100f)) }

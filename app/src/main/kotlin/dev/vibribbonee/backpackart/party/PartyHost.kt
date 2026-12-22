@@ -35,7 +35,7 @@ object PartyHost {
 
     private class Guest(val player: Int, val socket: Socket, val out: PrintWriter) { /** They have a backpack connected too. */ @Volatile var backpack = false }
     /** A friend playing in a browser: known by a token, gone after a while without asking for news. */
-    private class WebGuest(val player: Int, val token: String) { @Volatile var seen = System.currentTimeMillis(); var frameHash = 0 }
+    private class WebGuest(val player: Int, val token: String) { @Volatile var seen = System.currentTimeMillis(); var frameHash = 0; var phoneHash = 0 }
 
     private val guests = arrayOfNulls<Guest>(MAX_GUESTS)
     private val web = arrayOfNulls<WebGuest>(MAX_GUESTS)
@@ -130,7 +130,7 @@ object PartyHost {
             while (true) {
                 val line = lines.readLine() ?: break
                 if (line.startsWith("V ")) { g.backpack = line == "V 1"; continue }
-                PartyWire.input(line, g.player)?.takeIf { it !is Input.Court || g.player == 1 }?.let(BackpackService::play)
+                PartyWire.input(line, g.player)?.takeIf { it !is Input.Court || g.player == 1 }?.let { BackpackService.play(fit(it, g.player)) }
             }
         } catch (_: Exception) {
         } finally {
@@ -168,7 +168,7 @@ object PartyHost {
             "/in" -> {
                 if (me == null) return text("WHO", 409)
                 me.seen = System.currentTimeMillis()
-                r.body.lineSequence().take(64).forEach { line -> PartyWire.input(line, me.player)?.takeIf { it !is Input.Court }?.let(BackpackService::play) }
+                r.body.lineSequence().take(64).forEach { line -> PartyWire.input(line, me.player)?.takeIf { it !is Input.Court }?.let { BackpackService.play(fit(it, me.player)) } }
                 text("OK")
             }
             "/news" -> {
@@ -178,6 +178,25 @@ object PartyHost {
             }
             else -> text("", 404)
         }
+    }
+
+    /**
+     * The phone picture [player] plays on: their own (Sea battle gives each side one), or, in a game whose only picture
+     * is the main phone's (Lookout, Pixel guess, Memory…), that one, shared as if the phone went round.
+     */
+    private fun pictureFor(player: Int): BackpackService.Companion.PhoneFrame? {
+        val all = BackpackService.livePhones.value
+        all.getOrNull(player)?.let { return it }
+        val crowd = (BackpackService.pinned.value as? Pin.Live)?.game?.controls == dev.vibribbonee.backpackart.play.Controls.CROWD
+        return if (crowd && all.drop(1).all { it == null }) all.getOrNull(0) else null
+    }
+
+    /** A tap lands on what that player sees, and on the shared picture it is the main phone's tap. Else the backpack's 64 × 64. */
+    internal fun fit(e: Input, player: Int): Input {
+        if (e !is Input.Touch) return e
+        val own = BackpackService.livePhones.value.getOrNull(player)
+        val seen = own ?: pictureFor(player)
+        return e.copy(x = e.x.coerceIn(0, (seen?.width ?: 64) - 1), y = e.y.coerceIn(0, (seen?.height ?: 64) - 1), player = if (own == null && seen != null) 0 else e.player)
     }
 
     /** The same news a joined phone gets, plus what buttons to show, and the picture when it changed. */
@@ -197,6 +216,11 @@ object PartyHost {
             if (frame != null && game.controls.name in setOf("TOUCH", "DRAW")) {
                 val h = frame.contentHashCode()
                 if (h != g.frameHash) { g.frameHash = h; lines += PartyWire.encode(News2.Frame(frame)) }
+            }
+            // Games played on a picture of the phone's own (Lookout, Pixel guess, Memory…): that player's picture, when it changed.
+            if (game.controls == dev.vibribbonee.backpackart.play.Controls.CROWD) pictureFor(g.player)?.let { p ->
+                val h = p.rgb.contentHashCode() * 31 + p.width
+                if (h != g.phoneHash) { g.phoneHash = h; lines += PartyWire.encode(News2.Phone(p.width, p.height, p.rgb)) }
             }
         }
         return lines.joinToString("\n")
@@ -238,7 +262,7 @@ object PartyHost {
                     BackpackService.liveHands.value.getOrNull(g.player)?.let { send(g, News2.Cards(it)) }
                     if (sendFrame) send(g, News2.Frame(frame!!))
                     // Pictures of the player's own, for games where each has their own phone or backpack.
-                    BackpackService.livePhones.value.getOrNull(g.player)?.let { p ->
+                    pictureFor(g.player)?.let { p ->
                         val h = p.rgb.contentHashCode()
                         if (sentPhone[g.player] != h) { sentPhone[g.player] = h; send(g, News2.Phone(p.width, p.height, p.rgb)) }
                     }

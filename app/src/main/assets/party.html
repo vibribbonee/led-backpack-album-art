@@ -93,6 +93,7 @@ function take(w) {
     }
     case "W": show(w.slice(1).join(" ")); break;
     case "C": frame = w[1]; paint(); break;
+    case "P": phonePic = [+w[1], +w[2], w[3]]; crowd(); break;
     case "R": cards(w); break;
     case "L": w[1].split(",").forEach((c, i) => { const k = document.getElementById("key" + i); if (k) k.style.background = c === "0" ? "" : "#" + c.padStart(6, "0"); }); break;
   }
@@ -133,6 +134,20 @@ function face(c, small) {
   card.append(el("b", null, a ? a[0] : String(n)));
   if (a && !small) card.append(el("small", null, a[1]));
   return card;
+}
+
+// The game's picture of this player's own, sized to fit, sharp.
+let phonePic = null;
+function crowd() {
+  const c = document.getElementById("crowd"); if (!c) return;
+  document.getElementById("wait").style.display = phonePic ? "none" : "";
+  c.style.display = phonePic ? "" : "none"; if (!phonePic) return;
+  const [w, h, data] = phonePic, b = atob(data);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const k = Math.min(pad.clientWidth / w, pad.clientHeight / h); c.style.width = w * k + "px"; c.style.height = h * k + "px";
+  const x = c.getContext("2d"), img = x.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) { img.data[i * 4] = b.charCodeAt(i * 3); img.data[i * 4 + 1] = b.charCodeAt(i * 3 + 1); img.data[i * 4 + 2] = b.charCodeAt(i * 3 + 2); img.data[i * 4 + 3] = 255; }
+  x.putImageData(img, 0, 0);
 }
 
 // Draws what the backpack shows into the canvas, if the layout has one.
@@ -231,7 +246,12 @@ function show(spec) {
       pad.append(input, hold("📷 Take a photo", () => input.click()), swatch); break;
     }
     case "CARDS": { const h = el("div"); h.id = "hand"; pad.append(h); lastHand = ""; break; }
-    case "CROWD": pad.append(el("div", null, "This one is played on the main phone.")); pad.lastChild.id = "wait"; break;
+    case "CROWD": { // the game's picture for this player: tap on it
+      const c = el("canvas"); c.id = "crowd"; pad.append(c);
+      const wait = el("div", null, "This one is played on the main phone."); wait.id = "wait"; pad.append(wait);
+      c.addEventListener("pointerdown", e => { if (!phonePic) return; const r = c.getBoundingClientRect(); send(`P ${Math.floor((e.clientX - r.left) / r.width * phonePic[0])} ${Math.floor((e.clientY - r.top) / r.height * phonePic[1])}`); if (navigator.vibrate) navigator.vibrate(10); });
+      crowd(); break;
+    }
     default: pad.append(hold("Tap", () => send("D"), () => send("U")));
   }
 }
