@@ -140,8 +140,9 @@ class Targets(random: Random, now: Long) : LiveGame(random) {
  * this phone does not roll: it shows the whole maze, the backpack shows only the walls near each ball, and a tap on the
  * map flashes a marker there.
  * @param hard the walls fade away (they still stop you, and show where you bump them), and red holes end the run
+ * @param hidden with [hard], the walls are dark from the start: no look first
  */
-class Maze(random: Random, now: Long, private val hard: Boolean = false, players: Int = 1, guide: Boolean = false) : LiveGame(random) {
+class Maze(random: Random, now: Long, private val hard: Boolean = false, players: Int = 1, guide: Boolean = false, private val hidden: Boolean = false) : LiveGame(random) {
     /** Only with someone to guide. */
     val guiding = guide && players >= 2
     val wall = BooleanArray(64 * 64)
@@ -242,7 +243,7 @@ class Maze(random: Random, now: Long, private val hard: Boolean = false, players
         s.clear()
         // In hard mode the walls fade out after two seconds; a bump lights the wall nearby for a moment.
         // Guided, the backpack shows only the walls a few steps round each ball, like a lantern.
-        val fade = if (all) 1f else if (guiding) 0f else if (!hard) 1f else (1f - (now - start - 2000) / 8000f).coerceIn(0f, 1f)
+        val fade = if (all) 1f else if (guiding) 0f else if (!hard) 1f else if (hidden) 0f else (1f - (now - start - 2000) / 8000f).coerceIn(0f, 1f)
         val near = now < bumpUntil
         val lanterns = if (guiding && !all) balls.withIndex().filter { (i, b) -> rolls(i) && !b.fell } .map { it.value } else emptyList()
         for (i in wall.indices) if (wall[i]) {

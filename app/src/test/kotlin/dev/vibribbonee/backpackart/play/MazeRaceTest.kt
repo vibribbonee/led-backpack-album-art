@@ -54,4 +54,10 @@ class MazeRaceTest {
         val s = Screen(); m.draw(s)
         assertEquals(4, s.pixels.count { it == Colours.YELLOW })
     }
+
+    @Test fun hiddenWallsAreDarkFromTheStart() {
+        val wall = { m: Maze -> Screen().also { m.tick(500); m.draw(it) }.pixels.count { it == 0x203080 } }
+        assertEquals(true, wall(Maze(Random(1), 0, hard = true)) > 100) // fading: still there at first
+        assertEquals(0, wall(Maze(Random(1), 0, hard = true, hidden = true)))
+    }
 }

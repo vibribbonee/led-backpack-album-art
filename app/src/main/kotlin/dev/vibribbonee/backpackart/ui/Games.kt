@@ -88,6 +88,7 @@ private fun LiveTool(g: LiveGames, status: Status, live: Pin.Live?, ready: Boole
     var word by rememberSaveable(g) { mutableStateOf("") }
     var faces by remember { mutableStateOf(live?.setup?.faces ?: emptyList()) }
     var guide by rememberSaveable(g) { mutableStateOf(live?.setup?.guide ?: false) }
+    var hidden by rememberSaveable(g) { mutableStateOf(live?.setup?.hidden ?: false) }
     // A friend who joined Rally takes the other bat.
     val joined by dev.vibribbonee.backpackart.party.PartyHost.joined.collectAsState()
     val friend = g == LiveGames.RALLY && 1 in joined
@@ -95,7 +96,7 @@ private fun LiveTool(g: LiveGames, status: Status, live: Pin.Live?, ready: Boole
         apart = friend && dev.vibribbonee.backpackart.party.PartyHost.secondBackpack, seats = if (friend) 1 else n.coerceAtMost(g.seats),
         word = word.takeIf { g == LiveGames.HANGMAN && it.length >= 2 }, faces = if (g == LiveGames.LOOKOUT) faces else emptyList(),
         pictures = if (g == LiveGames.PIXEL_GUESS || g == LiveGames.HOT_COLD) guessPictures() else emptyList(),
-        guide = guide && g == LiveGames.MAZE), System.currentTimeMillis()))
+        guide = guide && g == LiveGames.MAZE, hidden = hidden && g == LiveGames.MAZE), System.currentTimeMillis()))
     // While it runs, the game covers the whole screen; its rules are on the backpack.
     if (playing) LiveScreen(g, live!!.setup.vsPhone, { start() }, { BackpackService.pin(null) }, live.setup.seats)
     else Hint(g.hint())
@@ -114,6 +115,8 @@ private fun LiveTool(g: LiveGames, status: Status, live: Pin.Live?, ready: Boole
         Choice(counts.map { "$it" }, counts.indexOf(seats).coerceAtLeast(0), Modifier) { seats = counts[it]; if (playing) start(n = counts[it]) }
     }
     if (g.hasTricks) Toggle(tr(when (g) { LiveGames.SIMON -> R.string.live_simon_hard; LiveGames.MAZE -> R.string.live_maze_hard; LiveGames.CANVAS -> R.string.live_canvas_place; LiveGames.HOT_COLD -> R.string.hot_dark; else -> R.string.live_fake_outs }), null, tricky) { setTricky(it); if (playing) start(tr = it) }
+    // Under hard, as it only changes how the walls fade.
+    if (g == LiveGames.MAZE && tricky) Toggle(tr(R.string.live_maze_hidden), null, hidden) { hidden = it; if (playing) start() }
     ShowRow(if (playing) tr(R.string.start_over) else tr(R.string.game_play), ready || playing, back = playing) { start() }
 }
 

@@ -443,6 +443,7 @@
     <string name="live_tap_again">Tap to play again</string>
     <string name="live_simon_hard">Hard: only the new colour shows</string>
     <string name="live_maze_hard">Hard: walls fade, red holes end it</string>
+    <string name="live_maze_hidden">Walls hidden from the start</string>
     <string name="live_side_red">Red</string>
     <string name="live_side_blue">Blue</string>
     <string name="live_side_white">White</string>
