@@ -39,4 +39,20 @@ class LoyLiveTest {
         assertTrue("found $url", url != null)
         assertTrue(PictureSearch.download(url!!).copyOfRange(0, 3).contentEquals("GIF".toByteArray()))
     }
+
+    /** An account signs in with its password's MD5 only; a wrong one is refused, not made into a new account. */
+    @Test fun anAccountSignsInAndShowsItsOwnTabs() {
+        assumeTrue(live)
+        val name = "bpatest" + List(12) { "0123456789abcdef".random() }.joinToString("")
+        val hash = LoyLibrary.md5("pw-$name")
+        // A throwaway account with its own password, made the way LOY's apps register one.
+        PictureSearch.get(LoyLibrary.BASE + "register", 64 * 1024, "user=$name&pwd=$hash")
+        assertEquals(false, LoyLibrary(name, LoyLibrary.md5("not it")).signsIn())
+        val me = LoyLibrary(name, hash)
+        assertTrue(me.account && me.signsIn())
+        val tabs = me.categories()
+        assertEquals(listOf(LoyLibrary.MINE, LoyLibrary.FAVOURITES), tabs.take(2).map { it.type })
+        assertEquals(0, me.page(tabs[1], 0).found.size) // no favourites yet
+        assertTrue(tabs.size > 2)
+    }
 }

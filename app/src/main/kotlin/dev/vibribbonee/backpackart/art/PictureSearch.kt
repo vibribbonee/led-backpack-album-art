@@ -158,9 +158,11 @@ object PictureSearch {
  * Each request is signed: the fields sorted by name as `name=value&` (empty ones left out), then `key=` and the key the
  * login answered, all through MD5.
  */
-class LoyLibrary(val guest: String) {
+class LoyLibrary(val guest: String, val pass: String = md5(guest)) {
     private var user = ""
     private var key = ""
+    /** Signed in with the user's own LOY PLAY account (email or phone), not as a made-up guest. */
+    val account get() = pass != md5(guest)
 
     /** A tab of LOY's library: its tag, the kind of list it asks for, and its English name. */
     data class Category(val tag: String, val type: String, val name: String)
@@ -169,15 +171,17 @@ class LoyLibrary(val guest: String) {
      * The tabs, as LOY SPACE makes them: the list in `get_config` (asked without signing in), keeping those that
      * `query_material_count_groupby_tags` says have pictures at this size.
      */
-    fun categories(): List<Category> {
+    fun categories(mine: String = "Mine", favourites: String = "Favourites"): List<Category> {
         val all = parseCategories(JSONObject(post("get_config", mapOf("tags_type" to "2"))))
         val filled = runCatching { call("query_material_count_groupby_tags", mapOf("w" to "64", "h" to "64", "lang" to "2", "shape" to "0")).optJSONArray("data") }.getOrNull()
         val tags = filled?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("tag")?.ifEmpty { null } }.toSet() }
-        return if (tags.isNullOrEmpty()) all else all.filter { it.tag in tags }.ifEmpty { all }
+        val shown = if (tags.isNullOrEmpty()) all else all.filter { it.tag in tags }.ifEmpty { all }
+        // With an account, its own uploads and favourites first, as LOY PLAY's profile lists them (types 5 and 3).
+        return if (account) listOf(Category("", MINE, mine), Category("", FAVOURITES, favourites)) + shown else shown
     }
 
     fun page(c: Category, page: Int): Results {
-        val o = call("query_material_list", mapOf("page_count" to "${PictureSearch.PAGE}", "page_index" to "$page", "w" to "64", "h" to "64", "type" to c.type, "tags" to c.tag, "lang" to "2"))
+        val o = call("query_material_list", mapOf("page_count" to "${PictureSearch.PAGE}", "page_index" to "$page", "w" to "64", "h" to "64", "type" to c.type, "lang" to "2") + (if (c.tag.isEmpty()) emptyMap() else mapOf("tags" to c.tag)))
         val list = parseMaterials(o)
         return Results(list, list.size == PictureSearch.PAGE)
     }
@@ -213,11 +217,16 @@ class LoyLibrary(val guest: String) {
         call("pgm_log_add", mapOf("url" to url, "key" to programKey, "data" to JSONObject().put("id_res", programKey).toString()))
     }
 
+    /** Signs in now, to check an account: false for a wrong email, phone or password. */
+    fun signsIn(): Boolean = try { login(); true } catch (e: SearchException) { if (e.message == WRONG) false else throw e }
+
     private fun login() {
-        val pass = md5(guest)
         var o = JSONObject(post("login", mapOf("user" to guest, "pwd" to pass)))
-        // 202: no such guest yet, so make it, as LOY SPACE does.
-        if (o.optInt("status") == 202) o = JSONObject(post("register", mapOf("user" to guest, "pwd" to pass)))
+        // 202: no such user, or the wrong password. A guest is made then, as LOY SPACE does; an account is not.
+        if (o.optInt("status") == 202) {
+            if (account) throw SearchException(WRONG)
+            o = JSONObject(post("register", mapOf("user" to guest, "pwd" to pass)))
+        }
         val d = o.optJSONObject("data")
         if (o.optInt("status", -1) != 0 || d == null) throw SearchException("LOY's server did not let us in (${o.optInt("status", -1)})")
         user = d.optString("userid"); key = d.optString("key")
@@ -238,6 +247,9 @@ class LoyLibrary(val guest: String) {
 
     companion object {
         const val BASE = "https://wxbtapp-cdn.popled.cn/"
+        private const val WRONG = "Wrong email, phone or password"
+        const val MINE = "5"
+        const val FAVOURITES = "3"
         /** LOY's user agreement and privacy policy, as LOY PLAY links them. */
         const val TERMS = "https://app.popled.cn/loy/privacy/en-US/userPrivacy.html"
         const val PRIVACY = "https://app.popled.cn/loy/privacy/en-US/index.html"

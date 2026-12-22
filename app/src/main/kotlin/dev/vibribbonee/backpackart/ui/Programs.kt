@@ -17,6 +17,7 @@ import dev.vibribbonee.backpackart.Pin
 import dev.vibribbonee.backpackart.Program
 import dev.vibribbonee.backpackart.ProgramStore
 import dev.vibribbonee.backpackart.Settings
+import dev.vibribbonee.backpackart.loy
 import dev.vibribbonee.backpackart.SettingsStore
 import dev.vibribbonee.backpackart.PlayGroups
 import androidx.compose.foundation.clickable
@@ -162,7 +163,7 @@ private fun LoyPictures(s: Settings, all: List<Program>, ready: LinkState.Ready,
         scope.launch {
             val got = withContext(Dispatchers.IO) {
                 runCatching {
-                    val urls = dev.vibribbonee.backpackart.art.LoyLibrary(s.loyGuest).programs(others.map { it.key })
+                    val urls = s.loy().programs(others.map { it.key })
                     val pictures = Pictures(ready.width, ready.height, s.crop, s.scaling, s.autoContrast)
                     val library = dev.vibribbonee.backpackart.Library.get(context)
                     others.count { p ->

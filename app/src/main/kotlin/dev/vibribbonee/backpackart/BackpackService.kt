@@ -307,7 +307,7 @@ class BackpackService : Service() {
         val s = store.now
         if (!s.loyKeepsPictures || s.loyGuest.isEmpty() || !director.savedByHand(key)) return
         scope.launch(Dispatchers.IO) {
-            runCatching { dev.vibribbonee.backpackart.art.LoyLibrary(s.loyGuest).keepProgram(key, ProgramStore.file(p), p.width, p.height, p.animated) }
+            runCatching { s.loy().keepProgram(key, ProgramStore.file(p), p.width, p.height, p.animated) }
                 .onFailure { Log.i(TAG, "LOY did not keep a picture: ${it.message}") }
         }
     }

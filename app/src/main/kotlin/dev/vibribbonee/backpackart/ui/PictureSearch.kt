@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.vibribbonee.backpackart.R
 import dev.vibribbonee.backpackart.Settings
+import dev.vibribbonee.backpackart.loy
 import dev.vibribbonee.backpackart.SettingsStore
 import dev.vibribbonee.backpackart.art.Found
 import dev.vibribbonee.backpackart.art.LoyLibrary
@@ -81,8 +82,8 @@ internal fun PictureSearchCard(s: Settings, store: SettingsStore, size: Pair<Int
     // Long-press picks several, to keep them all in the library at once.
     var chosen by remember { mutableStateOf(emptyList<Found>()) }
     var keeping by remember { mutableStateOf(false) }
-    val loy = remember(s.loyGuest) {
-        s.loyGuest.takeIf { it.isNotEmpty() }?.let { g -> q.loy?.takeIf { q.loy?.guest == g } ?: LoyLibrary(g).also { q.loy = it; q.categories = null; q.category = null } }
+    val loy = remember(s.loyGuest, s.loyPass) {
+        s.loyGuest.takeIf { it.isNotEmpty() }?.let { g -> q.loy?.takeIf { it.guest == g && it.account == s.loyPass.isNotEmpty() } ?: s.loy().also { q.loy = it; q.categories = null; q.category = null } }
     }
 
     fun run(next: Int, job: () -> Results) {
@@ -141,7 +142,7 @@ internal fun PictureSearchCard(s: Settings, store: SettingsStore, size: Pair<Int
                     }
                     if (q.source == Source.LOY && loy != null) {
                         LaunchedEffect(loy) {
-                            if (q.categories == null) try { q.categories = withContext(Dispatchers.IO) { loy.categories() } } catch (e: Exception) { problem = e.message ?: tr(R.string.search_unreachable) }
+                            if (q.categories == null) try { q.categories = withContext(Dispatchers.IO) { loy.categories(tr(R.string.loy_mine), tr(R.string.loy_favourites)) } } catch (e: Exception) { problem = e.message ?: tr(R.string.search_unreachable) }
                         }
                         q.categories?.let { list ->
                             Chips(list, q.category, { it.name }) { c -> q.category = c; q.reset(); run(0) { loy.page(c, 0) } }

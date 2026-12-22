@@ -824,6 +824,16 @@
     <string name="layout_columns">Columns</string>
     <string name="layout_big_left">One big</string>
     <string name="password_recover_loy">Forgot it? Recover from LOY</string>
+    <string name="loy_sign_in">Sign in to your LOY account</string>
+    <string name="loy_sign_in_go">Sign in</string>
+    <string name="loy_sign_out">Sign out</string>
+    <string name="loy_signed_in">Signed in as %1$s</string>
+    <string name="loy_account_user">Email or phone</string>
+    <string name="loy_account_password">LOY password</string>
+    <string name="loy_account_hint">Your uploads and favourites show in picture search. WeChat, QQ, Apple and Google sign-ins can\'t be used here.</string>
+    <string name="loy_account_wrong">Wrong email, phone or password.</string>
+    <string name="loy_mine">Mine</string>
+    <string name="loy_favourites">Favourites</string>
     <string name="loy_keep_pictures">Keep saved pictures with LOY</string>
     <string name="loy_keep_pictures_hint">Other phones get them with Get pictures from LOY. LOY\'s server isn\'t private.</string>
     <string name="loy_key_needed">Needs LOY SPACE or LOY PLAY on this phone.</string>
