@@ -446,6 +446,10 @@
     <string name="live_maze_hidden">Walls hidden from the start</string>
     <string name="safety_net">Its own pictures without the phone</string>
     <string name="group_name">Group name</string>
+    <string name="listen_for_beat">Listen to the music</string>
+    <string name="listen_needs_mic">Needs the microphone. Nothing is recorded.</string>
+    <string name="beat_offset">Pulse %1$+d ms</string>
+    <string name="reset">Reset</string>
     <string name="keep_group">Keep</string>
     <string name="delete_group">Remove %1$s</string>
     <string name="safety_net_hint">A minute after the phone is gone.</string>
