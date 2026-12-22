@@ -114,6 +114,7 @@ class BackpackService : Service() {
             scope.launch { manageBrightness() }
             scope.launch { endCountdown() }
             scope.launch { manageTempo() }
+            scope.launch { manageHeart() }
             scope.launch { BatteryTracker.get(this@BackpackService).run(_status) }
             // Left behind when the app stopped while showing a long one. Not if one was chosen just now.
             if (_pinned.value == null) director.dropSaved(Director.PINNED)
@@ -299,6 +300,17 @@ class BackpackService : Service() {
                 val bpm = withContext(Dispatchers.IO) { runCatching { OnlineArt(key).bpm(title, artist, album) }.getOrNull() }
                 dev.vibribbonee.backpackart.play.Tempo.set(bpm ?: 0, android.os.SystemClock.elapsedRealtime())
             }
+    }
+
+    /** The watch is followed while the Heart light shows on the backpack or its page is open, and only then. */
+    private suspend fun manageHeart() {
+        val heart = dev.vibribbonee.backpackart.play.Effect.HEART.ordinal
+        combine(_pinned, dev.vibribbonee.backpackart.play.Heart.wanted, store.flow.map { it.heartWatch }) { pin, wanted, watch ->
+            watch?.takeIf { wanted > 0 || (pin as? Pin.Live)?.let { it.game == dev.vibribbonee.backpackart.play.LiveGames.EFFECT && it.setup.effect == heart } == true }
+        }.distinctUntilChanged().collectLatest { watch ->
+            if (watch == null) dev.vibribbonee.backpackart.play.Heart.clear()
+            else dev.vibribbonee.backpackart.ble.HeartWatch.follow(this, watch)
+        }
     }
 
     private suspend fun manageBrightness() {

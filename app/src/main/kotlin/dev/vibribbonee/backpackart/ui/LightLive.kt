@@ -49,6 +49,7 @@ internal fun Effect?.title() = tr(when (this) {
     Effect.LAVA_LAMP -> R.string.effect_lava
     Effect.LIQUID -> R.string.effect_liquid
     Effect.BEAT -> R.string.effect_beat
+    Effect.HEART -> R.string.effect_heart
     null -> R.string.pattern_life
 })
 
@@ -114,6 +115,7 @@ internal fun LiveLight(canShow: Boolean, colours: @Composable (Int, (Int) -> Uni
         }
     }, enabled = status.link is LinkState.Ready && status.progress == null && !saving) { Text(tr(R.string.effect_save_loop)) }
     if (effect == Effect.BEAT) ListenForBeat()
+    if (effect == Effect.HEART) HeartWatchRow()
     if (effect == null || effect.takesColour) colours(colour) { colour = it; if (running) start(c = it) }
     if (effect == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(tr(R.string.life_cell_size), Modifier.weight(1f))
@@ -122,5 +124,26 @@ internal fun LiveLight(canShow: Boolean, colours: @Composable (Int, (Int) -> Uni
     }
     // The liquid follows the phone while this page is open.
     if (running && effect?.tilts == true && live?.game == LiveGames.EFFECT) { Sensing(Sensor.TYPE_GRAVITY); Sensing(Sensor.TYPE_LINEAR_ACCELERATION) }
-    Hint(tr(when (effect) { null -> R.string.life_live_hint; Effect.LIQUID -> R.string.effect_liquid_hint; Effect.BEAT -> R.string.effect_beat_hint; else -> R.string.effects_live_hint }))
+    Hint(tr(when (effect) { null -> R.string.life_live_hint; Effect.LIQUID -> R.string.effect_liquid_hint; Effect.BEAT -> R.string.effect_beat_hint; Effect.HEART -> R.string.effect_heart_hint; else -> R.string.effects_live_hint }))
+}
+
+/** Which watch the Heart light follows, and the pulse it sends. Keeps the watch connected while this is on screen. */
+@Composable
+private fun HeartWatchRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val store = remember { dev.vibribbonee.backpackart.SettingsStore.get(context) }
+    val s by store.flow.collectAsState()
+    val bpm by dev.vibribbonee.backpackart.play.Heart.bpm.collectAsState()
+    DisposableEffect(Unit) { dev.vibribbonee.backpackart.play.Heart.wanted.value++; onDispose { dev.vibribbonee.backpackart.play.Heart.wanted.value-- } }
+    var picking by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(if (s.heartWatch == null) tr(R.string.heart_no_watch) else s.heartWatchName.ifEmpty { tr(R.string.heart_watch) })
+            if (s.heartWatch != null) Hint(if (bpm > 0) tr(R.string.heart_bpm, bpm) else tr(R.string.heart_waiting))
+        }
+        OutlinedButton({ picking = true }) { Text(tr(R.string.choose)) }
+    }
+    if (picking) Picker(tr(R.string.heart_watch), emptyList(), tr(R.string.heart_pick_hint), { picking = false }, dev.vibribbonee.backpackart.ble.HeartWatch.SERVICE) { name, address ->
+        store.update { it.copy(heartWatch = address, heartWatchName = name) }; picking = false
+    }
 }

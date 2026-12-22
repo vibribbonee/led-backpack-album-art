@@ -18,15 +18,20 @@ val BACKPACK_NAMES = listOf("YS", "TL")
 /** LED panels the app can drive, by the app they come with. One that speaks another language needs its own [dev.vibribbonee.backpackart.Matrix]. */
 enum class PanelKind(val app: String, val names: List<String>) { IPIXEL("iPixel Color", listOf("LED_BLE_")) }
 
-/** Nearby displays with such a name, strongest signal first, for as long as the flow is collected. */
+/**
+ * Nearby displays with such a name, strongest signal first, for as long as the flow is collected. With [service],
+ * devices offering that Bluetooth service instead, whatever their name (a nameless one is called [service]'s [unnamed]).
+ */
 @SuppressLint("MissingPermission") // the picker asks for Nearby devices first
-fun scanForDisplays(context: Context, names: List<String>): Flow<List<FoundDisplay>> = callbackFlow {
+fun scanForDisplays(context: Context, names: List<String>, service: java.util.UUID? = null, unnamed: String = ""): Flow<List<FoundDisplay>> = callbackFlow {
     val scanner = context.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner
     val found = LinkedHashMap<String, FoundDisplay>()
     val callback = object : ScanCallback() {
         override fun onScanResult(type: Int, r: ScanResult) {
-            val name = r.scanRecord?.deviceName ?: return
-            if (names.none(name::startsWith)) return
+            val name = if (service != null) {
+                if (r.scanRecord?.serviceUuids?.any { it.uuid == service } != true) return
+                r.scanRecord?.deviceName ?: unnamed
+            } else (r.scanRecord?.deviceName ?: return).takeIf { n -> names.any(n::startsWith) } ?: return
             found[r.device.address] = FoundDisplay(name, r.device.address, r.rssi)
             trySend(found.values.sortedByDescending { it.rssi })
         }

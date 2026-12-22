@@ -194,9 +194,9 @@ private fun LoyRecover(s: Settings, store: SettingsStore, found: (String) -> Uni
 }
 
 @Composable
-internal fun Picker(display: String, names: List<String>, hint: String, close: () -> Unit, pick: (String, String) -> Unit) {
+internal fun Picker(display: String, names: List<String>, hint: String, close: () -> Unit, service: java.util.UUID? = null, pick: (String, String) -> Unit) {
     val context = LocalContext.current
-    val found by remember { scanForDisplays(context, names) }.collectAsState(emptyList())
+    val found by remember { scanForDisplays(context, names, service, display) }.collectAsState(emptyList())
     // Checked every second, so turning Bluetooth on while this is open just works.
     val off by produceState(false) { while (true) { value = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled != true; kotlinx.coroutines.delay(1000) } }
     val slow by produceState(false) { kotlinx.coroutines.delay(NOTHING_YET_MS); value = true }

@@ -811,6 +811,13 @@
     <string name="loy_used_for">Used by picture search and Saved → Get pictures from LOY.</string>
     <string name="backpack_page_offline">Connect to change these.</string>
     <string name="effect_beat">Beat</string>
+    <string name="effect_heart">Heart</string>
+    <string name="effect_heart_hint">Beats with your pulse, from a watch or chest strap that shares heart rate.</string>
+    <string name="heart_watch">Heart rate watch</string>
+    <string name="heart_no_watch">No watch chosen</string>
+    <string name="heart_bpm">%1$d beats a minute</string>
+    <string name="heart_waiting">Waiting for the watch…</string>
+    <string name="heart_pick_hint">Turn on heart rate sharing on the watch (often called broadcast heart rate).</string>
     <string name="effect_beat_hint">Pulses to the song’s tempo. Turn on online covers so it can look the tempo up.</string>
     <string name="layout_auto">Auto</string>
     <string name="layout_rows">Rows</string>

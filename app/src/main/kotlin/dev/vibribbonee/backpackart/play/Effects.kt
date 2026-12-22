@@ -21,6 +21,7 @@ enum class Effect(val takesColour: Boolean, val tilts: Boolean = false, val make
     LAVA_LAMP(true, make = { r, c, t -> LavaLamp(r, c, t) }),
     LIQUID(true, tilts = true, make = { r, c, t -> Liquid(r, c, t) }),
     BEAT(true, make = { r, c, t -> BeatPulse(r, c, t) }),
+    HEART(true, make = { r, c, t -> HeartBeat(r, c, t) }),
 }
 
 /**

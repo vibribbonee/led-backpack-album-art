@@ -28,7 +28,7 @@ Friends join on the same Wi-Fi or your hotspot, with the app or by scanning a QR
 - **Picture:** from your phone, another app's Share button, or a search on Openverse, Wikimedia Commons, KLIPY, GIPHY or LOY. KLIPY and GIPHY need your own free key.
 - **Text:** eight fonts, colours and gradients, and moving backgrounds.
 - **Draw:** mirror, boxes, colour picker, flips and frame-by-frame animation.
-- **Light:** fire, plasma, rain, stars, ripples, lava lamp, liquid and more. Tap the preview to stir them up.
+- **Light:** fire, plasma, rain, stars, ripples, lava lamp, liquid and more. Tap the preview to stir them up. Beat pulses to the music (its tempo looked up, or heard by the mic); Heart beats with your pulse from a watch or chest strap.
 - **Library:** favourites, 2 to 4 pictures on one screen, and a home-screen widget.
 - **Bike signs:** turn arrows, hazards, brake light, and speed and distance in ride mode.
 - **Also:** clock, scoreboard, countdown, stopwatch, QR code, coin, dice, slots and a wheel.
