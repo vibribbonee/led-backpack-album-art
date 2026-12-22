@@ -106,7 +106,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     TARGETS(Controls.AIM, "TARGETS", listOf("POINT THE PHONE", "TO AIM", "TAP TO SHOOT"), make = { r, _, t -> Targets(r, t) }),
     HOT_COLD(Controls.SIGNAL, "HOT OR COLD", listOf("HIDE ME. THEN", "WALK ABOUT: I", "GET CLEARER"), make = { r, s, t -> HotCold(r, s.pictures, s.tricky, t) }, hasTricks = true, tricksOn = false),
     STAR_SWARM(Controls.STICK, "STAR SWARM", listOf("STEER WITH THE", "STICK. YOU FIRE", "BY YOURSELF"), make = { r, _, t -> StarSwarm(r, t) }),
-    MAZE(Controls.TILT, "MAZE", listOf("TILT THE PHONE", "TO ROLL", "FIND THE EXIT"), hasTricks = true, tricksOn = false, make = { r, s, t -> Maze(r, t, hard = s.tricky) }),
+    MAZE(Controls.TILT, "MAZE", listOf("TILT THE PHONE", "TO ROLL", "FIND THE EXIT"), hasTricks = true, tricksOn = false, make = { r, s, t -> Maze(r, t, hard = s.tricky, players = s.players) }),
     REVERSI(Controls.TOUCH, "REVERSI", listOf("FLIP DISCS", "BETWEEN YOURS", "MOST WINS"), canVsPhone = true, grid = TapGrid(8, 8, 8), make = { r, s, _ -> Reversi(r, s.vsPhone) }),
     CHECKERS(Controls.TOUCH, "CHECKERS", listOf("TAP A PIECE", "THEN A SQUARE", "JUMPS A MUST"), canVsPhone = true, grid = TapGrid(8, 8, 8), make = { r, s, _ -> Checkers(r, s.vsPhone) }),
     GO(Controls.TOUCH, "GO", listOf("SURROUND", "STONES TO TAKE", "TWO PASSES END"), canVsPhone = true, grid = TapGrid(9, 9, 7), canPass = true, make = { r, s, _ -> Go(r, s.vsPhone) }),
@@ -147,7 +147,7 @@ enum class LiveGames(val controls: Controls, /** For the backpack. */ val name16
     }),
     ;
     /** Friends can join in with phones of their own. */
-    val friends get() = party || this == EIGHTS || this == SEA_BATTLE || this == RALLY
+    val friends get() = party || this == EIGHTS || this == SEA_BATTLE || this == RALLY || this == SAND || this == MAZE
     /** Played against the clock, so all start together after a countdown. Board games start at once. */
     val countdown get() = (controls != Controls.TOUCH || this == WHACK || this == CHAIRS) && controls != Controls.DRAW && controls != Controls.LETTERS && this != CODE_BREAKER && this != EVENING && this != EIGHTS && this != MEMORY && this != SLIDING_PUZZLE && this != LIFE && this != EFFECT && this != SIGNS && this != MIRROR && this != SAND && this != SEA_BATTLE
 }

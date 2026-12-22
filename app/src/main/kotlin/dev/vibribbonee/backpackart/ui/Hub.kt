@@ -68,6 +68,7 @@ private fun LiveGames.players() = when {
     this == LiveGames.RHYTHM -> tr(R.string.play_on_one_phone, seats)
     this == LiveGames.SAND -> tr(R.string.play_sand)
     this == LiveGames.HOT_COLD -> tr(R.string.play_hot_cold)
+    this == LiveGames.MAZE -> tr(R.string.play_race)
     minSeats == 1 && seats > 1 -> tr(R.string.play_alone_or_turns, seats)
     seats > 2 -> tr(R.string.play_on_one_phone, seats)
     canVsPhone -> tr(R.string.play_vs_phone_or_two)

@@ -137,15 +137,21 @@ class Targets(random: Random, now: Long) : LiveGame(random) {
 
 /** Tilt the phone to roll the marble out of the maze. */
 /** @param hard the walls fade away (they still stop you, and show where you bump them), and red holes end the run */
-class Maze(random: Random, now: Long, private val hard: Boolean = false) : LiveGame(random) {
+class Maze(random: Random, now: Long, private val hard: Boolean = false, players: Int = 1) : LiveGame(random) {
     val wall = BooleanArray(64 * 64)
     /** Top left corners of the 2×2 holes. */
     val holes = mutableListOf<Pair<Int, Int>>()
-    private var fell = false
+    /** One ball per phone: with friends it is a race, each tilting their own. */
+    private class Ball { var x = 2.5f; var y = 2.5f; var vx = 0f; var vy = 0f; var ax = 0f; var ay = 0f; var fell = false; var home = 0L }
+    private val balls = List(players.coerceIn(1, Staged.MAX_PLAYERS)) { Ball() }
     private var bumpX = 0f; private var bumpY = 0f; private var bumpUntil = 0L
-    override fun result() = if (done != 0L && !fell) -1 else null
-    private var x = 2.5f; private var y = 2.5f; private var vx = 0f; private var vy = 0f
-    private var ax = 0f; private var ay = 0f
+    /** On your own: -1 once home. In a race: the first home; -1 if nobody made it. */
+    override fun result(): Int? = when {
+        done == 0L -> null
+        balls.size == 1 -> if (balls[0].fell) null else -1
+        else -> winner
+    }
+    private var winner = -1
     private var start = now; private var done = 0L; private var last = now; private var now = now
 
     init { build() }
@@ -165,7 +171,10 @@ class Maze(random: Random, now: Long, private val hard: Boolean = false) : LiveG
             else { val wy = maxOf(cy, ny) * C; for (p in 1 until C) wall[wy * 64 + cx * C + p] = false }
             seen[ny * N + nx] = true; stack += ny * N + nx
         }
-        x = 2.5f; y = 2.5f; vx = 0f; vy = 0f; done = 0L; fell = false
+        // Racers start side by side in the first cell; they roll through each other.
+        balls.forEachIndexed { i, b -> b.x = 1.5f + (i % 2) * 2; b.y = 1.5f + (i / 2) * 2; b.vx = 0f; b.vy = 0f; b.fell = false; b.home = 0L }
+        if (balls.size == 1) { balls[0].x = 2.5f; balls[0].y = 2.5f }
+        done = 0L; winner = -1
         holes.clear()
         // In the middle of a corridor, with just room to pass beside; never at the start or the end.
         if (hard) for (c in (1 until N * N - 1).shuffled(random).take(HOLES)) holes += (c % N * C + 3) to (c / N * C + 3)
@@ -181,7 +190,7 @@ class Maze(random: Random, now: Long, private val hard: Boolean = false) : LiveG
 
     override fun input(e: Input, now: Long) {
         when (e) {
-            is Input.Tilt -> { ax = -e.x; ay = e.y }
+            is Input.Tilt -> balls.getOrNull(e.player)?.let { it.ax = -e.x; it.ay = e.y }
             is Input.Touch -> if (done != 0L) { build(); start = now }
             else -> {}
         }
@@ -190,16 +199,21 @@ class Maze(random: Random, now: Long, private val hard: Boolean = false) : LiveG
     override fun tick(now: Long) {
         val dt = (now - last).coerceIn(0, 100) / 1000f; last = now; this.now = now
         if (done != 0L) return
-        vx = (vx + ax * dt * 4f) * 0.97f; vy = (vy + ay * dt * 4f) * 0.97f
-        val steps = (maxOf(abs(vx), abs(vy)) * dt / 0.5f).toInt() + 1
-        repeat(steps) {
-            val nx = x + vx * dt / steps
-            if (blocked(nx, y)) { bump(nx, y); vx *= -0.3f } else x = nx
-            val ny = y + vy * dt / steps
-            if (blocked(x, ny)) { bump(x, ny); vy *= -0.3f } else y = ny
+        for ((i, b) in balls.withIndex()) {
+            if (b.fell || b.home != 0L) continue
+            b.vx = (b.vx + b.ax * dt * 4f) * 0.97f; b.vy = (b.vy + b.ay * dt * 4f) * 0.97f
+            val steps = (maxOf(abs(b.vx), abs(b.vy)) * dt / 0.5f).toInt() + 1
+            repeat(steps) {
+                val nx = b.x + b.vx * dt / steps
+                if (blocked(nx, b.y)) { bump(nx, b.y); b.vx *= -0.3f } else b.x = nx
+                val ny = b.y + b.vy * dt / steps
+                if (blocked(b.x, ny)) { bump(b.x, ny); b.vy *= -0.3f } else b.y = ny
+            }
+            if (holes.any { (hx, hy) -> b.x + 1.5f > hx && b.x < hx + 1.5f && b.y + 1.5f > hy && b.y < hy + 1.5f }) b.fell = true
+            else if (b.x > (N - 1) * C && b.y > (N - 1) * C) { b.home = now; if (winner < 0) winner = i }
         }
-        if (holes.any { (hx, hy) -> x + 1.5f > hx && x < hx + 1.5f && y + 1.5f > hy && y < hy + 1.5f }) { fell = true; done = now; return }
-        if (x > (N - 1) * C && y > (N - 1) * C) done = now
+        // Over when someone is home, or when every ball fell.
+        if (winner >= 0 || balls.all { it.fell }) done = now
     }
 
     override fun draw(s: Screen) {
@@ -213,9 +227,15 @@ class Maze(random: Random, now: Long, private val hard: Boolean = false) : LiveG
         }
         for ((hx, hy) in holes) s.fill(hx, hy, 2, 2, Colours.RED)
         s.fill((N - 1) * C + 2, (N - 1) * C + 2, C - 3, C - 3, Colours.GREEN)
-        s.fill(x.toInt(), y.toInt(), 2, 2, Colours.YELLOW)
-        if (fell) { s.fill(4, 22, 56, 20, Colours.BLACK); s.frame(4, 22, 56, 20, Colours.RED); s.centred("OOPS!", 26, Colours.RED, 2); return }
-        if (done != 0L) { s.fill(4, 22, 56, 20, Colours.BLACK); s.centred("%.1f".format((done - start) / 1000f).replace(',', '.'), 26, Colours.WHITE, 2) }
+        val solo = balls.size == 1
+        for ((i, b) in balls.withIndex()) if (!b.fell) s.fill(b.x.toInt(), b.y.toInt(), 2, 2, if (solo) Colours.YELLOW else Colours.PLAYER[i])
+        if (done == 0L) return
+        s.fill(4, 22, 56, 20, Colours.BLACK)
+        when {
+            winner >= 0 && !solo -> { s.frame(4, 22, 56, 20, Colours.PLAYER[winner]); s.centred("P${winner + 1} WINS", 28, Colours.PLAYER[winner]) }
+            winner < 0 -> { s.frame(4, 22, 56, 20, Colours.RED); s.centred("OOPS!", 26, Colours.RED, 2) }
+            else -> s.centred("%.1f".format((done - start) / 1000f).replace(',', '.'), 26, Colours.WHITE, 2)
+        }
     }
 
     private fun bump(px: Float, py: Float) { if (hard) { bumpX = px; bumpY = py; bumpUntil = now + 500 } }

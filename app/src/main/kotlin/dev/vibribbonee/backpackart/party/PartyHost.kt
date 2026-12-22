@@ -213,7 +213,7 @@ object PartyHost {
             BackpackService.liveHands.value.getOrNull(g.player)?.let { lines += PartyWire.encode(News2.Cards(it)) }
             BackpackService.liveKeys.value?.let { k -> lines += "L " + k.joinToString(",") { Integer.toHexString(it) } }
             val frame = BackpackService.liveFrame.value
-            if (frame != null && game.controls.name in setOf("TOUCH", "DRAW")) {
+            if (frame != null && game.controls.name in setOf("TOUCH", "DRAW", "SAND")) {
                 val h = frame.contentHashCode()
                 if (h != g.frameHash) { g.frameHash = h; lines += PartyWire.encode(News2.Frame(frame)) }
             }

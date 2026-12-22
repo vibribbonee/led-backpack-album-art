@@ -221,11 +221,12 @@ internal fun GameControls(
             val f by (if (guest) dev.vibribbonee.backpackart.party.PartyGuest.phone else BackpackService.livePhone).collectAsState()
             if (guest && f == null) HostPlays() else Crowd(f, player, send)
         }
+        // Everyone pours into one sand box, each with a pen of their own.
+        Controls.SAND -> { val f by frames.collectAsState(null); SandPad(f, player, send) }
         else -> if (guest) HostPlays() else when (game.controls) {
             Controls.STEER -> Steer(if (vsPhone) 1 else seats)
             Controls.COLOURS -> ColourPad(edit = game == LiveGames.CODE_BREAKER)
             Controls.LETTERS -> Keyboard(0, enter = game == LiveGames.WORD_GUESS, send = send)
-            Controls.SAND -> { val f by frames.collectAsState(null); SandPad(f, send) }
             Controls.SIGNAL -> HotColdPad()
             else -> {}
         }
@@ -546,9 +547,9 @@ private fun side(game: LiveGames, player: Int) = tr(when (game) {
 private fun outcome(game: LiveGames, result: Int?, vsPhone: Boolean): String {
     val solo = game == LiveGames.SIMON || game == LiveGames.COLOUR_WORDS || game == LiveGames.TARGETS || game == LiveGames.MAZE || game == LiveGames.STAR_SWARM || game == LiveGames.HOT_COLD
     return when {
-        solo || game == LiveGames.CANVAS || result == null -> tr(R.string.live_over)
+        game == LiveGames.CANVAS || result == null || solo && result < 0 -> tr(R.string.live_over)
         result < 0 -> tr(R.string.live_draw)
-        game.party -> tr(R.string.party_player_wins, result + 1)
+        game.party || solo -> tr(R.string.party_player_wins, result + 1)
         vsPhone && game.canVsPhone -> tr(if (result == 0) R.string.live_news_won else R.string.live_phone_wins)
         else -> tr(R.string.live_side_wins, side(game, result))
     }

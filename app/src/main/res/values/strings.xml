@@ -631,7 +631,8 @@
     <string name="play_on_one_phone">1–%1$d players</string>
     <string name="play_vs_phone_or_two">Vs phone or 2</string>
     <string name="play_two_on_one_phone">2 players</string>
-    <string name="play_sand">Pour and mix</string>
+    <string name="play_sand">Pour and mix, friends too</string>
+    <string name="play_race">Alone, or race friends</string>
     <string name="play_one_player">Solo</string>
     <string name="play_on_the_backpack">On the backpack</string>
     <string name="tab_now">Now</string>

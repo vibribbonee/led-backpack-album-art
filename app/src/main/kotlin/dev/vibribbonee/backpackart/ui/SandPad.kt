@@ -34,27 +34,27 @@ import dev.vibribbonee.backpackart.tr
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SandPad(frame: IntArray?, send: (Input) -> Unit) = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+internal fun SandPad(frame: IntArray?, player: Int, send: (Input) -> Unit) = Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     var picked by remember { mutableIntStateOf(0) }
     var penSize by remember { mutableIntStateOf(1) }
     val image = remember(frame) { frameImage(frame) }
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         // The sand box draws its own lines between touches.
         LedCanvas(64, 64, image, Modifier.size(minOf(maxWidth, maxHeight)), ghost = GHOST,
-            down = { x, y -> send(Input.Down(0)); send(Input.Touch(x, y)) },
-            move = { _, _, x, y -> send(Input.Touch(x, y)) },
-            up = { send(Input.Up(0)) })
+            down = { x, y -> send(Input.Down(player)); send(Input.Touch(x, y, player)) },
+            move = { _, _, x, y -> send(Input.Touch(x, y, player)) },
+            up = { send(Input.Up(player)) })
     }
     ScrollRow(6.dp) {
-        Grain.pens.forEachIndexed { i, g -> GrainChip(g.label(), Color(g.colour or 0xFF000000.toInt()), picked == i) { picked = i; send(Input.Button(0, i)) } }
-        GrainChip(tr(R.string.sand_eraser), Color.Black, picked == FallingSand.ERASER) { picked = FallingSand.ERASER; send(Input.Button(0, FallingSand.ERASER)) }
+        Grain.pens.forEachIndexed { i, g -> GrainChip(g.label(), Color(g.colour or 0xFF000000.toInt()), picked == i) { picked = i; send(Input.Button(player, i)) } }
+        GrainChip(tr(R.string.sand_eraser), Color.Black, picked == FallingSand.ERASER) { picked = FallingSand.ERASER; send(Input.Button(player, FallingSand.ERASER)) }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         listOf(R.string.sand_small, R.string.sand_medium, R.string.sand_large).forEachIndexed { i, res ->
-            FilterChip(penSize == i, { penSize = i; send(Input.Button(0, FallingSand.SIZES + i)) }, { Text(tr(res)) })
+            FilterChip(penSize == i, { penSize = i; send(Input.Button(player, FallingSand.SIZES + i)) }, { Text(tr(res)) })
         }
         Spacer(Modifier.weight(1f))
-        TextButton({ send(Input.Button(0, FallingSand.CLEAR)) }) { Text(tr(R.string.sand_clear)) }
+        TextButton({ send(Input.Button(player, FallingSand.CLEAR)) }) { Text(tr(R.string.sand_clear)) }
     }
 }
 

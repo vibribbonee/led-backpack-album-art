@@ -34,30 +34,36 @@ class FallingSand(random: Random) : LiveGame(random) {
     val grid = Array(64 * 64) { Grain.EMPTY }
     private val life = IntArray(64 * 64)
     private val moved = BooleanArray(64 * 64)
-    var pen: Grain? = Grain.SAND; private set
-    var size = 1; private set
-    private var down = false
-    private var x = -1; private var y = -1
+    /** Each player's pen, so friends with phones of their own pour side by side. */
+    private val pens = arrayOfNulls<Grain>(Staged.MAX_PLAYERS).also { it.fill(Grain.SAND) }
+    private val sizes = IntArray(Staged.MAX_PLAYERS) { 1 }
+    private val down = BooleanArray(Staged.MAX_PLAYERS)
+    private val xs = IntArray(Staged.MAX_PLAYERS) { -1 }
+    private val ys = IntArray(Staged.MAX_PLAYERS) { -1 }
     private var frame = 0
+    val pen: Grain? get() = pens[0]
+    val size: Int get() = sizes[0]
 
     override fun input(e: Input, now: Long) {
         when (e) {
-            is Input.Button -> when (e.button) {
-                in Grain.pens.indices -> pen = Grain.pens[e.button]
-                ERASER -> pen = null
+            is Input.Button -> { val p = e.player.coerceIn(0, Staged.MAX_PLAYERS - 1); when (e.button) {
+                in Grain.pens.indices -> pens[p] = Grain.pens[e.button]
+                ERASER -> pens[p] = null
                 CLEAR -> { grid.fill(Grain.EMPTY); life.fill(0) }
-                in SIZES until SIZES + 3 -> size = e.button - SIZES
-            }
-            is Input.Down -> down = true
+                in SIZES until SIZES + 3 -> sizes[p] = e.button - SIZES
+            } }
+            is Input.Down -> down[e.player.coerceIn(0, Staged.MAX_PLAYERS - 1)] = true
             // A new touch starts where it lands, not with a line from the last one.
-            is Input.Up -> { down = false; x = -1; y = -1 }
+            is Input.Up -> { val p = e.player.coerceIn(0, Staged.MAX_PLAYERS - 1); down[p] = false; xs[p] = -1; ys[p] = -1 }
             is Input.Touch -> {
+                val p = e.player.coerceIn(0, Staged.MAX_PLAYERS - 1)
                 // Pour along the way from the last point, so a quick stroke leaves no gaps.
-                val sx = x; val sy = y
-                x = e.x.coerceIn(0, 63); y = e.y.coerceIn(0, 63); down = true
-                if (sx < 0) { pour(x, y); return }
+                val sx = xs[p]; val sy = ys[p]
+                val x = e.x.coerceIn(0, 63); val y = e.y.coerceIn(0, 63)
+                xs[p] = x; ys[p] = y; down[p] = true
+                if (sx < 0) { pour(x, y, p); return }
                 val n = maxOf(kotlin.math.abs(x - sx), kotlin.math.abs(y - sy)).coerceAtLeast(1)
-                for (k in 1..n) pour(sx + (x - sx) * k / n, sy + (y - sy) * k / n)
+                for (k in 1..n) pour(sx + (x - sx) * k / n, sy + (y - sy) * k / n, p)
             }
             else -> {}
         }
@@ -70,15 +76,15 @@ class FallingSand(random: Random) : LiveGame(random) {
         val steps = if (last < 0) 1 else ((now - last) / STEP_MS).toInt().coerceIn(1, 4)
         last = now
         repeat(steps) {
-            if (down && x >= 0) pour(x, y)
+            for (p in down.indices) if (down[p] && xs[p] >= 0) pour(xs[p], ys[p], p)
             step()
         }
     }
 
-    /** One pour of the pen at ([cx], [cy]). Things that flow come out sprinkled; walls and the eraser draw solid. */
-    fun pour(cx: Int, cy: Int) {
-        val r = intArrayOf(0, 1, 3)[size]
-        val g = pen
+    /** One pour of [player]'s pen at ([cx], [cy]). Things that flow come out sprinkled; walls and the eraser draw solid. */
+    fun pour(cx: Int, cy: Int, player: Int = 0) {
+        val r = intArrayOf(0, 1, 3)[sizes[player]]
+        val g = pens[player]
         for (dy in -r..r) for (dx in -r..r) {
             if (dx * dx + dy * dy > r * r + r) continue
             val px = cx + dx; val py = cy + dy
@@ -240,12 +246,15 @@ class FallingSand(random: Random) : LiveGame(random) {
             Grain.FIRE -> if (life[i] % BURNING > 8) 0xFFB020 else g.colour
             else -> g.colour
         }
+        // With friends pouring too, each finger shows in its player's colour, blinking.
+        if (down.count { it } > 1 || down.indices.any { it > 0 && down[it] }) for (p in down.indices)
+            if (down[p] && xs[p] >= 0 && frame / 4 % 2 == 0) s.pixels[ys[p] * 64 + xs[p]] = Colours.PLAYER[p]
     }
 
     companion object {
         val ERASER = Grain.pens.size
-        const val SIZES = 40
-        const val CLEAR = 50
+        const val SIZES = 20
+        const val CLEAR = 30
         /** About 30 steps a second, whatever the frame rate. */
         private const val STEP_MS = 33L
         /** Fire's life from here up is something burning in place, with [life] - [BURNING] steps to go. */
