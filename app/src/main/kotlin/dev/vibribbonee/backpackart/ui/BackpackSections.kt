@@ -9,6 +9,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -129,6 +131,7 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
             }
             if (changing) TextButton({ changing = false; typed = "" }) { Text(tr(R.string.cancel)) }
             if (locked) TextButton({ openFile.launch(arrayOf("text/plain", "*/*")) }) { Text(tr(R.string.password_from_file)) }
+            if (locked && s.name != null) LoyRecover(s, store) { typed = it }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (visible) s.password else "••••••", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
@@ -147,6 +150,46 @@ internal fun Password(s: Settings, status: Status, store: SettingsStore) {
         text = { Text(tr(R.string.write_it_down_there_is_no_known_way_to_r)) },
         confirmButton = { TextButton({ confirm = false; BackpackService.perform(Action.SetPassword(typed)); typed = ""; changing = false }) { Text(tr(R.string.set_password)) } },
         dismissButton = { TextButton({ confirm = false }) { Text(tr(R.string.cancel)) } },
+    )
+}
+
+/**
+ * "Forgot it?": if the password was set through LOY SPACE with a phone or email, LOY's server can hand it back to
+ * whoever gives that same contact. Behind the LOY consent, since it reaches LOY's server. On success it fills the box.
+ */
+@Composable
+private fun LoyRecover(s: Settings, store: SettingsStore, found: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var asking by remember { mutableStateOf(false) }
+    var contact by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+    if (!asking) { TextButton({ asking = true }) { Text(tr(R.string.password_recover_loy)) }; return }
+    if (s.loyGuest.isEmpty()) { LoyConsent(store); return }
+    AlertDialog(
+        onDismissRequest = { if (!busy) asking = false },
+        title = { Text(tr(R.string.password_recover_loy)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr(R.string.password_recover_hint))
+                OutlinedTextField(contact, { contact = it.trim().take(60) }, singleLine = true, label = { Text(tr(R.string.password_recover_contact)) })
+                note?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = contact.isNotBlank() && !busy, onClick = {
+                busy = true; note = null
+                scope.launch {
+                    val pwd = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { dev.vibribbonee.backpackart.art.LoyLibrary.recoverPassword(s.name!!, contact) }.getOrNull()
+                    }
+                    busy = false
+                    if (pwd != null) { found(pwd); asking = false } else note = tr(R.string.password_recover_none)
+                }
+            }) { Text(if (busy) tr(R.string.password_recover_busy) else tr(R.string.password_recover_get)) }
+        },
+        dismissButton = { TextButton({ if (!busy) asking = false }) { Text(tr(R.string.cancel)) } },
     )
 }
 

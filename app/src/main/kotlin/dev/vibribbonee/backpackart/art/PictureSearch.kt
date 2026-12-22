@@ -210,6 +210,33 @@ class LoyLibrary(val guest: String) {
         const val PRIVACY = "https://app.popled.cn/loy/privacy/en-US/index.html"
         private const val PUBLIC = "https://store-cdn.popled.cn/"
 
+        /** Where LOY SPACE keeps a password against the contact set with it. Static key, no guest login. */
+        private const val DEVICE_INFO = PUBLIC + "api/device/get_device_info"
+        private const val INFO_KEY = "REMOVED"
+
+        /**
+         * The Bluetooth password LOY SPACE saved for the backpack named [bleName] (e.g. "YS1234567890"), but only to
+         * whoever gives the phone or email [contact] stored with it. Null when the server has none, the id is odd, or
+         * the contact does not match. This is LOY SPACE's own "retrieve password": the server hands back the stored
+         * phone and password to any signed request for the id, and the match is checked here, exactly as LOY SPACE does.
+         */
+        fun recoverPassword(bleName: String, contact: String): String? {
+            val device = deviceId(bleName) ?: return null
+            if (contact.isBlank()) return null
+            val ts = System.currentTimeMillis().toString()
+            val form = "device=${PictureSearch.enc(device)}&type=1&ts=$ts&token=${md5(INFO_KEY + ts)}"
+            return matchPassword(String(PictureSearch.get(DEVICE_INFO, 64 * 1024, form), Charsets.UTF_8), contact)
+        }
+
+        /** The 10-digit id LOY addresses the backpack by: the digits after its name prefix ("YS", "TL"). */
+        internal fun deviceId(bleName: String) = bleName.dropWhile { !it.isDigit() }.take(10).takeIf { it.length >= 6 }
+
+        /** The stored password from [answer], only if the stored contact equals [contact]; the match is LOY SPACE's own. */
+        internal fun matchPassword(answer: String, contact: String): String? {
+            val inner = JSONObject(answer).optJSONObject("data")?.optString("data")?.takeIf { it.isNotBlank() }?.let { JSONObject(it) } ?: return null
+            return inner.optString("pwd").takeIf { it.length == 6 && inner.optString("phone").trim().equals(contact.trim(), ignoreCase = true) }
+        }
+
         internal fun sign(fields: Map<String, String>, key: String) =
             md5(fields.toSortedMap().filterValues { it.isNotEmpty() }.entries.joinToString("") { "${it.key}=${it.value}&" } + "key=" + key)
 

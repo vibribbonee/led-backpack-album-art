@@ -24,3 +24,19 @@ class LoyProgramsTest {
         assertEquals(emptyMap<String, String>(), LoyLibrary("bpa0000000000000000").programs(listOf("0000000000000000000000000000000000000000", "abc")))
     }
 }
+
+class LoyRecoverTest {
+    @Test fun idIsTheDigitsAfterThePrefix() {
+        assertEquals("1234567890", LoyLibrary.deviceId("YS1234567890"))
+        assertEquals("0000000000", LoyLibrary.deviceId("TL0000000000"))
+        assertEquals(null, LoyLibrary.deviceId("YS123")) // too short
+    }
+
+    @Test fun passwordComesBackOnlyForTheMatchingContact() {
+        val answer = """{"data":{"data":"{\"phone\":\"someone@example.test\",\"pwd\":\"246801\"}"}}"""
+        assertEquals("246801", LoyLibrary.matchPassword(answer, "someone@example.test"))
+        assertEquals("246801", LoyLibrary.matchPassword(answer, "  SOMEONE@example.test ")) // trim, case
+        assertEquals(null, LoyLibrary.matchPassword(answer, "wrong@example.test"))
+        assertEquals(null, LoyLibrary.matchPassword("""{"data":{}}""", "x"))
+    }
+}

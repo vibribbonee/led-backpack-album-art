@@ -797,6 +797,12 @@
     <string name="loy_on">On, as a guest.</string>
     <string name="loy_used_for">Used by picture search and Saved → Get pictures from LOY.</string>
     <string name="backpack_page_offline">Connect to change these.</string>
+    <string name="password_recover_loy">Forgot it? Recover from LOY</string>
+    <string name="password_recover_hint">If the password was set in LOY SPACE with a phone or email, enter the same one.</string>
+    <string name="password_recover_contact">Phone or email</string>
+    <string name="password_recover_get">Recover</string>
+    <string name="password_recover_busy">Checking…</string>
+    <string name="password_recover_none">LOY has no saved password for that. Check the phone or email.</string>
     <string name="hide_from_scans">Hide from Bluetooth scans</string>
     <string name="after_minutes">%1$d min</string>
     <string name="hide_from_scans_hint">To connect again, switch the backpack off and on.</string>
